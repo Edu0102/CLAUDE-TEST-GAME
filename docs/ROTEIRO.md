@@ -4,9 +4,8 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-1. **Sangue** (`feat/sangue`): três versões com um menu de teste (respingos, respingos com manchas que somem, bem sangrento). O menu sai quando uma for escolhida.
-2. **Tropas escondidas** (`feat/emboscada`): na floresta ou atrás de picos, o inimigo não vê nem ataca a tropa até chegar bem perto ou ela atacar. Vale para todos os clãs, com ou sem névoa.
-3. **Ragnarök vermelho** (`feat/ragnarok-vermelho`): todos os menus ficam vermelhos quando começa o Ragnarök definitivo.
+1. **Tropas escondidas** (`feat/emboscada`): na floresta ou atrás de picos, o inimigo não vê nem ataca a tropa até chegar bem perto ou ela atacar. Vale para todos os clãs, com ou sem névoa.
+2. **Ragnarök vermelho** (`feat/ragnarok-vermelho`): todos os menus ficam vermelhos quando começa o Ragnarök definitivo.
 
 ## Próxima grande atualização: Rituais/Religião
 
