@@ -23,6 +23,7 @@ export function tickStealth(w) {
     u.spotted = 0;
     u.hidden = u.region > 0 && w.time - u.struck > REVEAL && w.cover[(u.y | 0) * W + (u.x | 0)] > open;
     if (!u.hidden) continue;
+    for (const e of w.eyes) if (Math.hypot(e.x - u.x, e.y - u.y) <= e.radius) u.spotted |= 1 << (e.o + 1);
     for (const e of w.units) if (e.owner !== u.owner && Math.hypot(e.x - u.x, e.y - u.y) <= SPOT) u.spotted |= 1 << (e.owner + 1);
   }
 }

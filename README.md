@@ -40,6 +40,19 @@ Só há uma obra por vez em cada cidade; durante a melhoria a torre continua ati
 
 Dentro da floresta e logo atrás dos picos, uma tropa fica escondida: os outros clãs não a veem nem a atacam até chegarem a 2,5 tiles dela. Quem ataca aparece por 4 segundos. Vale para todos os clãs, com ou sem névoa. As suas tropas escondidas ficam translúcidas, e o painel mostra quantas são.
 
+## Rituais
+
+Um lugar de torre também aceita um **altar** (150 de prata, 20 s, 500 de vida), um por clã. Com ele de pé, o clã junta Fé, até 100: 12 por minuto, mais 2 por cidade extra, 1 por tropa que mata ou morre e 10 por oferenda de 20 de comida. No painel **Rituais** (`B`), escolha um e clique ou toque no lugar.
+
+| Ritual | Fé | Efeito |
+|---|---|---|
+| Olho de Odin | 25 | Revela uma área grande por 20 s, inclusive tropas escondidas |
+| Bênção de Freyr | 35 | Cura 30 de vida das suas tropas na área, em 10 s |
+| Fúria de Tyr | 45 | Suas tropas na área causam +25% de dano por 20 s |
+| Chamado de Thor | 50 | Chuva ou ventania por 60 s, para todos os clãs |
+
+Um círculo aparece no chão 3 s antes do efeito, à vista de quem enxerga o lugar. As bênçãos pegam as tropas que estão na área quando ele se fecha. Depois de cada ritual o clã espera 45 s. Se o altar for destruído ou a cidade dele for tomada, metade da Fé se perde. Os rivais também usam rituais.
+
 ## Clima
 
 O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que duram de 45 a 75. Vale para todos os clãs; o ícone ao lado do relógio mostra o tempo atual.
@@ -60,7 +73,7 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Exército inteiro / capital | `F` / `H` |
 | Recolher às cidades as tropas selecionadas, ou todas (3 para Defesa, 2 para Economia, 1 para Militar) | `G` |
 | Recrutar na cidade selecionada | `Q` `W` `E` `R` |
-| Treinar o clã inteiro / relações entre os clãs / recursos | `T` / `C` / `X` |
+| Treinar o clã inteiro / relações entre os clãs / recursos / rituais | `T` / `C` / `X` / `B` |
 | Criar grupo (cada tropa fica em um só) / chamar grupo | `Shift`+`1`-`9` / `1`-`9` |
 | Câmera | Setas, borda da tela, botão do meio, minimapa |
 | Zoom / velocidade / pausa / som | Roda do mouse / `V` / `P` / `M` |
@@ -124,7 +137,7 @@ Para repetir um mapa, use `?seed=6` no endereço.
 |---|---|
 | `config.js` | Números do jogo: tropas, cidades, focos |
 | `map.js`, `path.js` | Ilhas e rotas |
-| `sim.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `ai.js` | Regras, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres e clãs de IA, sem depender do navegador |
+| `sim.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `rituals.js`, `ai.js` | Regras, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres, rituais e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `fog.js` | O que o jogador enxerga com a névoa |
 | `render.js`, `hud.js`, `main.js`, `touch.js` | Tela, interface, controles e gestos |

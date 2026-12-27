@@ -475,6 +475,27 @@ function stoneTower(b, c, X, F, f) {
   flag(b, X, F - 80, 10, c, 11, 7, f);
 }
 
+// ---------------------------------------------------------------- altar
+const RUNES = [['#..', '##.', '#.#', '#..', '#..'], ['#.#', '#.#', '###', '#.#', '#.#'], ['.#.', '###', '#.#', '.#.', '.#.'], ['#..', '##.', '#.#', '##.', '#..']];
+export function altarSprite(owner, frame = 0) {
+  return memo(`altar${owner},${frame}`, () => {
+    const b = new Pix(48, 60), X = 24, F = 50, c = clanRamp(owner);
+    b.ell(X, F - 7, 17, 9, mat(STONE, 'brick', -1));
+    b.ell(X, F - 9, 15, 7, mat(STONE, 'brick', 1));
+    const stone = (x, y, h, r) => b.stamp((t) => {
+      for (let j = 0; j < h; j++) { const w = j < 3 ? 2 + j : 5; t.rect(x - (w >> 1), y - h + j, w + 1, 1, (i, k) => STONE[clamp((i < x ? 3 : 1) + (rnd(i, k, r) > 0.8 ? 1 : 0), 0, 4)]); }
+      t.art(x - 1, y - h + 6, RUNES[r], { '#': frame === r ? GOLD[4] : GOLD[3] });
+    });
+    stone(X - 12, F - 9, 21, 0); stone(X + 12, F - 9, 21, 1);
+    stone(X, F - 14, 29, 2);
+    b.stamp((t) => { t.rect(X - 7, F - 9, 15, 6, STONE[2]); t.rect(X - 8, F - 11, 17, 3, STONE[4]); t.rect(X - 4, F - 11, 9, 9, (x) => c[x < X ? 3 : x > X + 2 ? 1 : 2]); t.rect(X - 4, F - 2, 9, 1, GOLD[2]); });
+    b.stamp((t) => t.art(X - 1, F - 18, BLAZE[frame], { y: FIRE[3], o: FIRE[2], r: FIRE[1], W: FIRE[4] }));
+    b.outline();
+    b.under(() => b.ell(X + 2, F - 4, 18, 6, SHADOW));
+    return b.sprite(X, F - 12);
+  });
+}
+
 // ---------------------------------------------------------------- casas e lotes
 export function houseSprite(variant, level) {
   return memo(`house${variant},${level}`, () => {
@@ -1045,6 +1066,11 @@ const ICONS = {
   rain(b) { b.ell(5, 6, 4, 3, STEEL[3]); b.ell(9.5, 5, 4.5, 4, (x, y) => STEEL[y < 5 ? 4 : 3]); b.rect(2, 7, 12, 2, STEEL[2]); for (const [x, y] of [[4, 11], [8, 12], [12, 11]]) b.line(x, y, x - 1, y + 2, '#7fc3e8'); },
   wind(b) { for (const [y, n] of [[4, 9], [8, 12], [12, 7]]) b.rect(1, y, n, 1, STEEL[4]); b.line(10, 4, 11, 3, STEEL[4]); b.line(11, 3, 10, 1, STEEL[4]); b.line(13, 8, 14, 7, STEEL[4]); b.line(14, 7, 13, 5, STEEL[4]); b.line(8, 12, 9, 13, STEEL[4]); },
   tower(b) { b.rect(4, 6, 8, 9, (x, y) => STONE[(x + ((y / 3) | 0)) % 4 === 0 ? 1 : x < 8 ? 3 : 2]); b.rect(2, 3, 12, 4, STONE[3]); for (const x of [2, 7, 12]) b.rect(x, 1, 2, 2, STONE[4]); b.rect(3, 6, 10, 1, STONE[0]); b.rect(7, 9, 2, 6, WOOD[0]); },
+  altar(b) { b.poly([[5, 3], [8, 1], [11, 3], [11, 12], [5, 12]], (x) => STONE[x < 8 ? 4 : 2]); b.rect(2, 12, 12, 3, STONE[2]); b.rect(2, 12, 12, 1, STONE[4]); b.art(7, 4, RUNES[2], { '#': FIRE[1] }); },
+  odin(b) { for (let x = 1; x < 15; x++) { const h = Math.round(Math.sin(((x - 0.5) / 14) * Math.PI) * 4.6); b.rect(x, 8 - h, 1, h * 2 + 1, CREAM[4]); } b.ell(7.5, 8, 3.4, 3.4, '#4d8fc4'); b.ell(7.5, 8, 1.4, 1.4, INK); b.set(6, 6, '#ffffff'); },
+  freyr(b) { b.poly([[3, 13], [3, 6], [8, 2], [13, 2], [13, 7], [9, 12]], (x, y) => LEAF[x + y < 15 ? 4 : 2]); b.line(2, 14, 11, 4, CREAM[3]); },
+  tyr(b) { blade(b, 7, 1, 7, 10); b.rect(6, 2, 1, 8, STEEL[3]); b.rect(3, 10, 10, 2, GOLD[3]); b.rect(7, 12, 2, 3, FIRE[1]); for (const x of [3, 12]) { b.rect(x, 4, 1, 4, FIRE[2]); b.set(x, 3, FIRE[3]); } },
+  thor(b) { b.rect(2, 2, 12, 6, (x, y) => STEEL[y < 4 ? 4 : x > 11 ? 1 : 2]); b.rect(7, 8, 2, 6, WOOD[4]); b.rect(8, 8, 1, 6, WOOD[2]); b.rect(6, 14, 4, 1, GOLD[3]); },
   pause(b) { for (const x of [3, 9]) { b.rect(x, 2, 4, 12, CREAM[3]); b.rect(x + 3, 2, 1, 12, CREAM[1]); } },
 };
 export function iconSprite(name) {

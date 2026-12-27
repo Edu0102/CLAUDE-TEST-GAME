@@ -96,6 +96,8 @@ button:disabled { opacity: .45; cursor: default; }
 #sheet td small { margin-left: 4px; }
 #sheet tr.dead { opacity: .45; }
 #sheet .stock { gap: 18px; }
+.faith { flex: 1; min-width: 120px; }
+.rite b { display: flex; align-items: center; gap: 6px; }
 .stock span { display: flex; align-items: center; gap: 5px; }
 .stock b { font-size: 16px; font-variant-numeric: tabular-nums; }
 #sheet small { color: var(--dim); font-weight: 500; }
@@ -169,8 +171,9 @@ body:not(.touch) .only-touch, .touch kbd, .views i[data-icon] { display: none; }
   #clans button { min-height: 36px; }
   .map { padding: 4px 4px 6px; }
   #mini { width: 126px; height: 98px; }
-  .views { position: fixed; top: 54px; left: max(4px, env(safe-area-inset-left)); width: 84px; gap: 4px; margin: 0; pointer-events: auto; }
-  .views button { flex: 0 0 40px; min-height: 38px; padding: 2px; }
+  .views { position: fixed; top: 54px; left: max(4px, env(safe-area-inset-left)); width: 84px; gap: 2px 4px; margin: 0; pointer-events: auto; }
+  .views button { flex: 0 0 40px; min-height: 38px; padding: 2px; position: relative; }
+  .views .ready::after { position: absolute; top: 3px; right: 3px; }
   .views button > span, .views kbd { display: none; }
   .views i[data-icon] { display: block; }
   #groups { flex-wrap: wrap; gap: 4px; }

@@ -4,7 +4,7 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-Nenhuma no momento.
+- **Rituais, parte 1** (`feat/rituais`): altar, Fé, os quatro rituais comuns e os rivais usando. Regras e números no README.
 
 ## Ideias para depois
 
@@ -12,14 +12,19 @@ Nenhuma no momento.
 - **Marcas de batalha**: a chuva lava o sangue do chão e tinge as poças. Onde já houve muito sangue, as próximas batalhas deixam ossos, machados e escudos largados. Só visual.
 - **APK assinado**: o atual é de teste; para distribuir, falta a assinatura definitiva.
 
-## Próxima grande atualização: Rituais/Religião
+## Depois da parte 1: Rituais, parte 2
 
-Nas simulações da v0.20.0, a Serpente foi a primeira a cair em 24 de 32 partidas (15 antes das torres): ela junta para torres cedo e fica com poucas tropas. O reforço dela precisa resolver isso.
+Um ritual exclusivo por clã, em branch próprio:
 
-Atualização de magia, ainda sem desenho nem data. O fortalecimento do Clã da Serpente fica para ela.
+- **Corvo, Asas do Corvo** (60 de Fé): leva até 10 tropas para uma cidade sua.
+- **Lobo, Uivo de Fenrir** (50): inimigos na área 30% mais lentos por 15 s.
+- **Urso, Pele de Urso** (50): tropas na área recebem 30% menos dano por 15 s.
+- **Serpente, Sopro de Jörmungandr** (60): névoa venenosa, até 36 de dano em 12 s.
+
+A Serpente também começa com altar pronto, junta 50% mais Fé, usa o veneno em quem ataca suas cidades e para de juntar para torres cedo. Meta em 32 partidas simuladas: primeira a cair em no máximo 14 e pelo menos 5 vitórias. Sem rituais (v0.20.0) foram 24 e 0; com a parte 1, 18 e 1 (essa vitória com o estilo dela na vaga do jogador).
 
 ## Pendências conhecidas
 
-- Clã da Serpente está fraco: costuma ser um dos primeiros a cair. Fica assim até a atualização de Rituais/Religião.
+- Clã da Serpente está fraco: costuma ser um dos primeiros a cair. Fica assim até a parte 2 dos Rituais.
 - Tropas logo atrás de picos altos ficam parcialmente escondidas.
 - Dificuldade ainda não foi ajustada com uma partida humana completa.
