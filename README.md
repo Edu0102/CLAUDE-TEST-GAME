@@ -96,7 +96,7 @@ Cada ilha tem um recurso, com riqueza de 1 a 3 estrelas. Ter cidades nela dá o 
 
 O arquipélago muda a cada partida: de 6 a 9 ilhas, com tamanhos e posições diferentes. Os quatro clãs começam em ilhas do mesmo tamanho e riqueza, a distâncias parecidas dos rivais, da ilha livre mais próxima e da mais rica. Para repetir um mapa, abra o jogo com `?seed=5` (ou outro número) no endereço.
 
-Ferro, madeira e comida também enchem um estoque. Toda cidade de um clã produz sozinha 1,5 por minuto de cada um, com as roças, os lenhadores e uma mini mina em volta dela; é bem menos que a ilha do recurso, onde uma cidade na ilha mais pobre rende 7,5. No painel `X` você gasta esse estoque em seis pesquisas de três níveis (treinamento, dano, cidades, drakkars, limite de tropas e crescimento) e troca recursos com os outros clãs. O preço sobe quando falta estoque ao vendedor e quando ele não gosta de você. Não há comércio com quem está em guerra com você ou odeia você. Os rivais pesquisam, trocam entre si e às vezes propõem comprar de você.
+Ferro, madeira e comida também enchem um estoque. As roças, os lenhadores e a mini mina em volta das cidades dão uma produção básica de cada um: 8,4 por minuto com a primeira cidade e mais 1,5 por cidade extra. A ilha do recurso soma a isso de 15 (1 estrela) a 45 por minuto quando é toda sua. No painel `X` você gasta esse estoque em seis pesquisas de três níveis (treinamento, dano, cidades, drakkars, limite de tropas e crescimento) e troca recursos com os outros clãs. O preço sobe quando falta estoque ao vendedor e quando ele não gosta de você. Não há comércio com quem está em guerra com você ou odeia você. Os rivais pesquisam, trocam entre si e às vezes propõem comprar de você.
 
 ## Cidadãos
 
