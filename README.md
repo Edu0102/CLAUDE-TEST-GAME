@@ -50,7 +50,9 @@ O painel `T` divide um pedido entre todas as suas cidades: peso 3 para foco Mili
 
 ## Ilhas e recursos
 
-Cada ilha tem um recurso, com riqueza de 1 a 3 estrelas. Ter cidades nela dá o bônus ao clã inteiro, sozinho: Ferro (dano), Madeira (drakkars), Terra fértil (crescimento e tropas) ou Prata (renda). A ilha central é a mais rica e a mais guardada.
+Cada ilha tem um recurso, com riqueza de 1 a 3 estrelas. Ter cidades nela dá o bônus ao clã inteiro, sozinho: Ferro (dano), Madeira (drakkars), Terra fértil (crescimento e tropas) ou Prata (renda). A maior ilha livre é a mais rica e a mais guardada.
+
+O arquipélago muda a cada partida: de 6 a 9 ilhas, com tamanhos e posições diferentes. Os quatro clãs começam em ilhas do mesmo tamanho e riqueza, a distâncias parecidas dos rivais, da ilha livre mais próxima e da mais rica. Para repetir um mapa, abra o jogo com `?seed=5` (ou outro número) no endereço.
 
 Ferro, madeira e comida também enchem um estoque. No painel `X` você gasta esse estoque em seis pesquisas de três níveis (treinamento, dano, cidades, drakkars, limite de tropas e crescimento) e troca recursos com os outros clãs. O preço sobe quando falta estoque ao vendedor e quando ele não gosta de você. Não há comércio com quem está em guerra com você ou odeia você. Os rivais pesquisam, trocam entre si e às vezes propõem comprar de você.
 

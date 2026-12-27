@@ -45,29 +45,74 @@ function flood(start, ok) {
 }
 
 const NAMES = ['Hrafnvik', 'Ulfheim', 'Bjornstad', 'Ormsund', 'Skarholm', 'Frostvik', 'Eldby', 'Tyrsnes',
-  'Grimfjord', 'Sælund', 'Vargness', 'Isborg', 'Kaldvik', 'Runheim', 'Stormey', 'Ravnsund'];
+  'Grimfjord', 'Sælund', 'Vargness', 'Isborg', 'Kaldvik', 'Runheim', 'Stormey', 'Ravnsund', 'Hvalsey', 'Torshavn', 'Myrdal', 'Askvoll'];
 
 // Casas crescem nestes lotes 2x2 (canto superior esquerdo relativo ao centro da cidade)
 export const PLOTS = [[-5, -1], [4, -1], [-2, -5], [1, -5], [-5, 3], [4, 3], [-5, -4], [4, -4], [-1, 4]];
+
+// ---------- posição das ilhas ----------
+const CHANNEL = 4;
+const FAIR = 10; // diferença aceita entre os clãs, em tiles
+const span = (list) => Math.max(...list) - Math.min(...list);
+
+// Diferenças, em tiles, entre o clã mais bem e o mais mal colocado: até a ilha livre mais
+// próxima, até a mais rica, até o rival mais próximo e na média dos rivais.
+export function unfairness(islands) {
+  const homes = islands.filter((i) => i.owner !== NEUTRAL), free = islands.filter((i) => i.owner === NEUTRAL);
+  const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r;
+  const rivals = homes.map((h) => homes.filter((o) => o !== h).map((o) => gap(h, o)));
+  return [
+    span(homes.map((h) => Math.min(...free.map((f) => gap(h, f))))),
+    span(homes.map((h) => gap(h, free.find((f) => f.rich === 3)))),
+    span(rivals.map((d) => Math.min(...d))),
+    span(rivals.map((d) => (d[0] + d[1] + d[2]) / 3)),
+  ];
+}
+
+// 4 ilhas natais do mesmo tamanho e de 2 a 5 livres. Parte de posições sorteadas e move uma
+// ilha por vez, ficando só com o que melhora, até estarem afastadas e o começo ser justo.
+function layout(rng) {
+  const int = (a, b) => a + ((rng() * (b - a + 1)) | 0);
+  const count = int(2, 5), home = int(16, 18);
+  const make = (r, owner, rich) => ({ r, owner, rich });
+  const sizes = [0, 1, 2, 3].map((o) => make(home, o, 1)).concat(make(int(15, 16), NEUTRAL, 3), Array.from({ length: count - 1 }, () => make(int(12, 15), NEUTRAL, 2)));
+  const put = (is) => ({ ...is, x: int(is.r + 5, W - is.r - 6), y: int(is.r + 4, H - is.r - 5) });
+  const cost = (list) => {
+    let crowd = 0;
+    for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) {
+      const a = list[i], b = list[j];
+      crowd += Math.max(0, a.r + b.r + CHANNEL - Math.hypot(a.x - b.x, a.y - b.y));
+    }
+    return crowd * 5 + unfairness(list).reduce((s, d) => s + Math.max(0, d - FAIR), 0);
+  };
+  let best = null, low = Infinity;
+  for (let round = 0; round < 24 && low > 0; round++) {
+    // não coube: tira uma ilha livre e tenta de novo
+    if (round && round % 4 === 0 && sizes.length > 6) { sizes.pop(); low = Infinity; }
+    let now = sizes.map(put), c = cost(now);
+    for (let i = 0; i < 1200 && c > 0; i++) {
+      const k = (rng() * now.length) | 0, is = now[k], q = put(is);
+      // às vezes pula para longe, em geral só dá um passo curto
+      if (rng() > 0.15) { q.x = Math.max(is.r + 5, Math.min(W - is.r - 6, is.x + int(-6, 6))); q.y = Math.max(is.r + 4, Math.min(H - is.r - 5, is.y + int(-6, 6))); }
+      const next = now.with(k, q), d = cost(next);
+      if (d <= c) { now = next; c = d; }
+    }
+    if (c < low) { low = c; best = now; }
+  }
+  return best;
+}
 
 export function makeMap(seed) {
   const rng = makeRng(seed);
   const tiles = new Uint8Array(W * H).fill(DEEP);
   const blocked = new Uint8Array(W * H);
-  const jit = (v, r) => Math.round(v + (rng() * 2 - 1) * r);
-
-  const corners = [[25, 24], [119, 24], [25, 88], [119, 88]];
-  // embaralha quem fica em qual canto
-  for (let i = 3; i > 0; i--) { const j = (rng() * (i + 1)) | 0; [corners[i], corners[j]] = [corners[j], corners[i]]; }
-  const islands = corners.map(([x, y], owner) => ({ x: jit(x, 2), y: jit(y, 2), r: 19, owner }));
-  for (const [x, y, r] of [[72, 18, 12], [72, 56, 16], [72, 95, 12]]) islands.push({ x: jit(x, 3), y: jit(y, 2), r, owner: NEUTRAL });
+  const islands = layout(rng);
 
   for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) {
-    for (const is of islands) {
-      const d = Math.hypot(x - is.x, (y - is.y) * 1.1) / is.r;
-      const edge = 0.68 + noise(x / 6, y / 6, seed) * 0.5 + (noise(x / 2.5, y / 2.5, seed + 1) - 0.5) * 0.14;
-      if (d < edge) tiles[idx(x, y)] = GRASS;
-    }
+    const edge = 0.68 + noise(x / 6, y / 6, seed) * 0.5 + (noise(x / 2.5, y / 2.5, seed + 1) - 0.5) * 0.14;
+    // tiles até a margem de cada ilha; negativo é terra. Perto de duas ilhas fica um canal.
+    const [near, next] = islands.map((is) => Math.hypot(x - is.x, (y - is.y) * 1.1) - edge * is.r).sort((p, q) => p - q);
+    if (near < 0 && next > CHANNEL) tiles[idx(x, y)] = GRASS;
   }
 
   const free = NAMES.slice();
@@ -143,14 +188,14 @@ export function makeMap(seed) {
     }
     t.region = region[gate];
   }
-  // ilhas natais têm riqueza igual e um recurso cada; a central é a mais rica
+  // ilhas natais têm riqueza igual e um recurso cada; a maior ilha livre é a mais rica
   const kinds = Object.keys(RESOURCES);
   for (let i = 3; i > 0; i--) { const j = (rng() * (i + 1)) | 0; [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
   const isles = [];
   islands.forEach((is, i) => {
     const home = is.owner !== NEUTRAL;
     const region = towns.find((t) => Math.hypot(t.x - is.x, t.y - is.y) < 14).region;
-    isles[region] = { region, home: is.owner, kind: home ? kinds[i] : kinds[(rng() * 4) | 0], rich: home ? 1 : is.r > 14 ? 3 : 2, site: is.site };
+    isles[region] = { region, home: is.owner, kind: home ? kinds[i] : kinds[(rng() * 4) | 0], rich: is.rich, site: is.site };
   });
   // bolsões cercados viram pedra para ninguém ficar preso
   for (let i = 0; i < tiles.length; i++) if (region[i] < 0 && !blocked[i]) { tiles[i] = ROCK; blocked[i] = 1; }
@@ -164,7 +209,7 @@ export function makeMap(seed) {
       if (region[idx(x + dx, y + dy)] === 0) coast[r].push({ lx: x, ly: y, wx: x + dx, wy: y + dy });
     }
   }
-  const map = { seed, tiles, blocked, region, coast, towns, isles };
+  const map = { seed, islands, tiles, blocked, region, coast, towns, isles };
   for (const t of towns) t.dock = nearestCoast(map, t.region, t.x, t.y);
   return map;
 }
@@ -173,7 +218,7 @@ export function makeMap(seed) {
 // Ilha apertada aceita praia na folga e, em último caso, no próprio canteiro.
 function placeSite(is, tiles, blocked) {
   for (const [ground, margin] of [[GRASS, GRASS], [GRASS, SAND], [SAND, SAND]]) {
-    let best = null, bd = Infinity;
+    let best = null, bd = is.r - 2; // além disso já pode ser a ilha vizinha
     for (let y = is.y - 14; y <= is.y + 14; y++) for (let x = is.x - 17; x <= is.x + 17; x++) {
       const d = Math.hypot(x + 1 - is.x, y + 0.5 - is.y);
       if (d >= bd) continue;
