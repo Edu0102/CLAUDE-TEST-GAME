@@ -1,4 +1,4 @@
-import { DT, TILE, W, H, clanOf, UNITS, NEUTRAL, LEVELS } from './config.js';
+import { DT, TILE, W, H, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH } from './config.js';
 import {
   createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall,
 } from './sim.js';
@@ -199,6 +199,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyG') actions.recall();
   else if (e.code === 'KeyT') actions.view('train');
   else if (e.code === 'KeyC') actions.view('clans');
+  else if (e.code === 'KeyX') actions.view('goods');
   else if (e.code === 'KeyV') actions.speed();
   else if (e.code === 'KeyF') actions.select(own().filter((u) => u.type !== 'ship'));
   else if (e.code === 'KeyH') {
@@ -237,6 +238,11 @@ const NEWS = {
   refuse: (e) => (e.a === 0 ? `${who(e.b)} recusou sua proposta` : null),
   tribute: (e) => (e.b === 0 ? `${who(e.a)} enviou tributo a você` : e.a === 0 ? `${who(e.b)} recebeu seu tributo` : null),
   offer: (e) => (e.b === 0 ? '' : null),
+  trade: (e) => {
+    if (e.a !== 0 && e.b !== 0) return null;
+    const [out, got] = [`${e.n} de ${GOODS[e.give].toLowerCase()}`, `${e.m} de ${GOODS[e.get].toLowerCase()}`];
+    return `Troca com o ${clanOf(e.a || e.b).name}: você entregou ${e.a === 0 ? out : got} e recebeu ${e.a === 0 ? got : out}`;
+  },
 };
 function onEvent(e) {
   const { sound, w } = game;
@@ -276,10 +282,14 @@ function onEvent(e) {
   } else if (e.type === 'fall' && e.clan !== 0) {
     hud.toast(`${clanOf(e.clan).name} caiu`, { color: clanOf(e.clan).color, life: 9000 });
     sound.play('capture');
+  } else if (e.type === 'research' && e.clan === 0) {
+    const r = RESEARCH[e.id];
+    hud.toast(`${r.name} nível ${e.level}: ${r.hint(r.gain * e.level)}`, { color: '#f0c463' });
+    sound.play('levelup');
   } else if (NEWS[e.type]) {
     const text = NEWS[e.type](e);
     if (text) hud.toast(text, { color: clanOf(e.a || e.b).color, life: 9000 });
-    if (e.a === 0 || e.b === 0) sound.play({ declare: 'horn', war: 'horn', surprise: 'horn', betray: 'lost', refuse: 'error', peace: 'capture', pact: 'capture', offer: 'select', tribute: 'build' }[e.type] ?? 'order');
+    if (e.a === 0 || e.b === 0) sound.play({ declare: 'horn', war: 'horn', surprise: 'horn', betray: 'lost', refuse: 'error', peace: 'capture', pact: 'capture', offer: 'select', tribute: 'build', trade: 'build' }[e.type] ?? 'order');
   } else if (e.type === 'ragnarok') {
     hud.toast(e.final ? 'Ragnarök: todos os pactos caíram, todos estão em guerra e as muralhas enfraquecem' : 'Ragnarök: todos em guerra desde já. Faça as pazes com os três clãs para encerrá-lo', { life: 12000 });
     sound.play('horn');

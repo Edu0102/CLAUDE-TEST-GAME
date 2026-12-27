@@ -5,6 +5,7 @@ import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
 import { think } from './ai.js';
 import { initDiplomacy, tickDiplomacy, foe, surprise, trade, like, others, startDoom } from './diplomacy.js';
+import { initEconomy, tickEconomy, tech } from './economy.js';
 import { createFog } from './fog.js';
 
 const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
@@ -34,6 +35,7 @@ export function createWorld(seed) {
   }
   updateBonus(w);
   initDiplomacy(w);
+  initEconomy(w);
   setMode(w, 'normal');
   return w;
 }
@@ -72,7 +74,7 @@ export function spawn(w, type, owner, x, y) {
 // ---------- consultas ----------
 export const maxHp = (t) => (t.kind === 'town' ? LEVELS[t.level].hp * FOCUS[t.focus].hp : t.maxHp);
 export const townsOf = (w, o) => w.towns.filter((t) => t.owner === o);
-export const popCap = (w, o) => Math.min(POP_MAX, 4 + Math.floor(w.clans[o].bonus.fertile * RESOURCES.fertile.pop)
+export const popCap = (w, o) => Math.min(POP_MAX, 4 + tech(w, o, 'barns') + Math.floor(w.clans[o].bonus.fertile * RESOURCES.fertile.pop)
   + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].pop, 0));
 export const popUsed = (w, o) => w.units.reduce((s, u) => s + (u.owner === o ? u.cargo?.length ?? 1 : 0), 0)
   + townsOf(w, o).reduce((s, t) => s + t.queue.filter((q) => q.type !== 'ship').length, 0);
@@ -328,7 +330,7 @@ export const siege = (w) => (w.doom ? 1 + (w.time - w.doomAt) / 240 : 1);
 
 function damage(w, target, amount, from) {
   if (target.hp <= 0) return;
-  if (target.kind === 'town') amount *= siege(w);
+  if (target.kind === 'town') amount *= siege(w) / (1 + tech(w, target.owner, 'walls'));
   target.hp -= amount;
   target.hurt = target.lastHit = w.time;
   target.hitBy = from.owner;
@@ -380,7 +382,7 @@ function strike(w, u, t) {
   u.cd = s.cd;
   u.struck = w.time;
   u.flip = t.x < u.x;
-  let dmg = s.dmg * (s.beats === t.type ? BONUS : 1) * (1 + (w.clans[u.owner]?.bonus.iron ?? 0) * RESOURCES.iron.dmg);
+  let dmg = s.dmg * (s.beats === t.type ? BONUS : 1) * (1 + (w.clans[u.owner]?.bonus.iron ?? 0) * RESOURCES.iron.dmg) * (1 + tech(w, u.owner, 'blades'));
   if (t.kind === 'town' && s.range > 2) dmg *= 0.6;
   if (s.range > 2) shoot(w, u, t, dmg);
   else damage(w, t, dmg, u);
@@ -409,7 +411,7 @@ function walk(w, u, tx, ty) {
   const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy);
   if (d < 0.01) return;
   const slow = w.map.tiles[idx(u.x | 0, u.y | 0)] === FOREST ? 0.7 : 1;
-  const s = Math.min(d, UNITS[u.type].speed * slow * DT * (u.type === 'ship' ? 1 + w.clans[u.owner].bonus.timber * RESOURCES.timber.speed : 1));
+  const s = Math.min(d, UNITS[u.type].speed * slow * DT * (u.type === 'ship' ? 1 + w.clans[u.owner].bonus.timber * RESOURCES.timber.speed + tech(w, u.owner, 'sails') : 1));
   u.moving = true;
   if (Math.abs(dx) > 0.05) u.flip = dx < 0;
   nudge(w, u, (dx / d) * s, (dy / d) * s);
@@ -569,12 +571,15 @@ function separate(w) {
   }
 }
 
+export const growth = (w, t) => FOCUS[t.focus].grow * w.clans[t.owner].boost
+  * (1 + w.clans[t.owner].bonus.fertile * RESOURCES.fertile.grow + tech(w, t.owner, 'feasts'));
+
 function tickTown(w, t) {
   const L = LEVELS[t.level], F = FOCUS[t.focus], clan = w.clans[t.owner];
   if (w.time - t.lastHit > REPAIR_DELAY) {
     t.hp = Math.min(maxHp(t), t.hp + maxHp(t) * 0.005 * F.repair * DT);
     // aldeias neutras crescem devagar e só até Vila
-    if (clan || t.level < 1) t.grow += DT * (clan ? F.grow * clan.boost * (1 + clan.bonus.fertile * RESOURCES.fertile.grow) : 0.25);
+    if (clan || t.level < 1) t.grow += DT * (clan ? growth(w, t) : 0.25);
     if (t.grow >= L.grow) {
       const frac = t.hp / maxHp(t);
       t.level++;
@@ -591,7 +596,7 @@ function tickTown(w, t) {
   }
   const q = t.queue[0];
   if (!q) return;
-  t.progress += (DT * F.train) / UNITS[q.type].train;
+  t.progress += (DT * F.train * (1 + tech(w, t.owner, 'forge'))) / UNITS[q.type].train;
   if (t.progress < 1) return;
   t.queue.shift();
   t.progress = 0;
@@ -615,6 +620,7 @@ export function tick(w) {
   if (w.winner !== null) return;
   w.time += DT;
   tickDiplomacy(w, DT);
+  tickEconomy(w, DT);
   w.clans.forEach((c, o) => { if (c.alive) c.silver += income(w, o) * c.boost * DT; });
   for (const t of w.towns) tickTown(w, t);
   for (const u of w.units.slice()) {

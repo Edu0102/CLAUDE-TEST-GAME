@@ -1,6 +1,7 @@
 import { W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES } from './config.js';
 import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf } from './sim.js';
 import { foe, others, wars, pacts, relation, declareWar, propose, willing, DISHONOR } from './diplomacy.js';
+import { manage } from './economy.js';
 
 // ecoUntil: nível até o qual a cidade fica em economia
 // warAt: quando começa a pensar em guerra; wars: quantas aguenta ao mesmo tempo
@@ -22,6 +23,8 @@ export function think(w, me) {
   const fog = w.fog?.[me];
   const foes = w.units.filter((u) => foe(w, me, u.owner) && (!fog || fog.shows(u)));
   if (!w.final && w.rng() < 0.2) politics(w, me, st);
+
+  manage(w, me, w.clans[me].style);
 
   const raids = towns.map((t) => [t, foes.filter((f) => f.owner !== NEUTRAL && dist(f, t) < 11)]).filter(([, f]) => f.length);
   for (const t of towns) {
@@ -45,7 +48,8 @@ export function think(w, me) {
     const port = towns.filter((t) => t.region === plan.region)[0] ?? towns[0];
     recruit(w, port, 'ship');
   }
-  if ((!saving && !eyeing) || w.clans[me].silver > UNITS.ship.cost * 2 || raids.length) enlist(w, me, towns, foes);
+  const buying = w.time < (w.clans[me].saving ?? 0);
+  if ((!saving && !eyeing && !buying) || w.clans[me].silver > UNITS.ship.cost * 2 || raids.length) enlist(w, me, towns, foes);
 
   if (!plan || plan.wait) return;
   if (plan.sea) {
