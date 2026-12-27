@@ -692,8 +692,9 @@ export function resourceSprite(kind, richness, frame = 0) {
 }
 
 // ---------------------------------------------------------------- natureza
-export function treeSprite(variant) {
-  return memo('tree' + variant, () => {
+// lean: quantos pixels a copa pende para o lado do vento
+export function treeSprite(variant, lean = 0) {
+  return memo(`tree${variant} ${lean}`, () => {
     const b = new Pix(24, 34), cx = 11, F = 30;
     const [h, hw, tiers, snow] = [[25, 8, 4, 0], [20, 8, 3, 0], [26, 8, 4, 1], [18, 7, 3, 1]][variant];
     b.rect(cx, F - 4, 2, 4, WOOD[2]); b.rect(cx + 1, F - 4, 1, 4, WOOD[1]);
@@ -712,7 +713,7 @@ export function treeSprite(variant) {
           let c = PINE[clamp(i, 0, 4)];
           if (edge && d < 0 && v < 0.8) c = PINE[4];
           if (snow && v < 0.3 + rnd(d + 20, t, 3) * 0.4 && d < w * 0.6) c = SNOW[d < -1 ? 3 : d < 1 ? 2 : 0];
-          b.set(cx + d, y, c);
+          b.set(cx + d + Math.round(lean * ((F - y) / 26) ** 1.5), y, c);
         }
       }
     }
@@ -954,6 +955,9 @@ const ICONS = {
     b.stamp((t) => { t.ell(12, 12, 2.4, 2.4, GOLD[2]); t.ell(12, 12, 1.4, 1.4, GOLD[4]); });
   },
   home(b) { for (let i = 0; i < 6; i++) b.rect(7 - i, 2 + i, 2 + i * 2, 1, CREAM[1]); b.rect(4, 8, 8, 6, CREAM[3]); b.rect(7, 10, 2, 4, CREAM[0]); },
+  sun(b) { for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; b.line(7.5 + Math.cos(a) * 5, 7.5 + Math.sin(a) * 5, 7.5 + Math.cos(a) * 6.6, 7.5 + Math.sin(a) * 6.6, GOLD[3]); } b.ell(7.5, 7.5, 3.6, 3.6, (x, y) => GOLD[x + y < 15 ? 4 : 3]); },
+  rain(b) { b.ell(5, 6, 4, 3, STEEL[3]); b.ell(9.5, 5, 4.5, 4, (x, y) => STEEL[y < 5 ? 4 : 3]); b.rect(2, 7, 12, 2, STEEL[2]); for (const [x, y] of [[4, 11], [8, 12], [12, 11]]) b.line(x, y, x - 1, y + 2, '#7fc3e8'); },
+  wind(b) { for (const [y, n] of [[4, 9], [8, 12], [12, 7]]) b.rect(1, y, n, 1, STEEL[4]); b.line(10, 4, 11, 3, STEEL[4]); b.line(11, 3, 10, 1, STEEL[4]); b.line(13, 8, 14, 7, STEEL[4]); b.line(14, 7, 13, 5, STEEL[4]); b.line(8, 12, 9, 13, STEEL[4]); },
   pause(b) { for (const x of [3, 9]) { b.rect(x, 2, 4, 12, CREAM[3]); b.rect(x + 3, 2, 1, 12, CREAM[1]); } },
 };
 export function iconSprite(name) {
@@ -1397,6 +1401,24 @@ export function buildTerrain(map) {
   const canvas = newCanvas(PW, PH);
   canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer), PW, PH), 0, 0);
   return canvas;
+}
+
+// Chão molhado: escurece a terra e abre poças. ground diz onde o pingo cai: 0 água, 1 terra, 2 poça
+export function buildWet(map) {
+  const { land, dist } = shoreOf(map), { crag } = rangesOf(map);
+  const ground = Uint8Array.from(land), rgb = new Uint8ClampedArray(PW * PH * 4);
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+    const p = y * PW + x;
+    if (!land[p]) continue;
+    const n = crag[p] || dist[p] < 18 ? 0 : noise(x / 24, y / 13, 130) * 0.65 + noise(x / 9, y / 6, 131) * 0.35;
+    if (n > 0.76) ground[p] = 2;
+    // beirada de lama, depois o espelho d'água, com brilho na borda de cima
+    const c = n > 0.76 ? (y && ground[p - PW] !== 2 ? [168, 196, 206, 200] : [84, 118, 138, 190]) : n > 0.735 ? [30, 26, 30, 115] : [16, 24, 44, 64];
+    rgb.set(c, p * 4);
+  }
+  const canvas = newCanvas(PW, PH);
+  canvas.getContext('2d').putImageData(new ImageData(rgb, PW, PH), 0, 0);
+  return { canvas, ground };
 }
 
 // ---------------------------------------------------------------- água animada

@@ -3,6 +3,7 @@ import { maxHp, popCap, popUsed, fleetSize, income, costOf, townIncome, growth, 
 import { relation, declareWar, propose, sendTribute, answer, foe, unsettled, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
 import { have, yieldOf, research, researchCost, missing, refuses, priceToBuy, priceToSell, buy, sell, answerTrade } from './economy.js';
 import { jobs } from './folk.js';
+import { WEATHER } from './weather.js';
 import { iconSprite, logoSprite } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
@@ -254,6 +255,8 @@ export function createHud(game, actions) {
     $('pop').textContent = `${used}/${cap}`;
     $('pop').className = used >= cap ? 'full' : '';
     $('clock').textContent = clock(w.time);
+    const sky = WEATHER[w.weather.type];
+    if ($('weather').title !== `${sky.name}: ${sky.hint}`) { $('weather').title = `${sky.name}: ${sky.hint}`; $('weather').innerHTML = img(sky.icon); }
     const gains = Object.entries(RESOURCES).filter(([k]) => w.clans[0].bonus[k] > 0 || w.clans[0].stock[k] >= 1);
     $('bonus').innerHTML = gains.map(([k, r]) => `<i title="${r.name}: ${r.hint(w.clans[0].bonus[k])}" data-icon style="background-image:url(${icon(r.icon)})"></i>${k === 'silver' ? '' : `<small>${Math.floor(w.clans[0].stock[k])}</small>`}`).join('');
     $('speed').textContent = game.speed + 'x';
