@@ -904,37 +904,56 @@ const GLYPH = {
   D: [23, STEM, [4, 0, 16, 13], [16, 12, 16, 24], [16, 23, 4, 36]],
 };
 // Cabeça de dragão das pontas da trança, olhando para a direita: escamas douradas e chifres varridos para trás
-export function dragonPix() {
-  const b = new Pix(44, 30), skin = GOLD, horn = [FIRE[0], FIRE[0], FIRE[1], FIRE[2]];
-  // ponta clara, base escura
-  const spike = (pts) => b.stamp((t) => t.poly(pts, (x, y) => horn[clamp(Math.round((20 - x) / 6 + (bayer(x, y) - 0.5) * 0.8 + 0.8), 0, 3)]));
-  spike([[17, 24], [6, 28], [13, 19]]);
-  spike([[14, 21], [1, 21], [14, 15]]);
-  spike([[15, 17], [1, 12], [17, 11]]);
-  spike([[17, 13], [5, 3], [21, 8]]);
-  spike([[21, 10], [15, 0], [28, 8]]);
-  const scale = (x, y) => skin[clamp(Math.round(4.4 - (y - 8) * 0.26 + (x - 26) * 0.03 + (rnd(x >> 1, y >> 1, 41) - 0.5) * 1.3), 0, 4)];
-  // mandíbula
-  b.stamp((t) => t.poly([[15, 18], [24, 20], [37, 21], [36, 24], [29, 26], [20, 26], [15, 23]], (x, y) => skin[y > 23 ? 0 : 1]));
-  // crânio, com a sobrancelha saltada e o focinho comprido
-  b.stamp((t) => t.poly([[14, 12], [20, 8], [27, 8], [30, 11], [36, 13], [41, 16], [41, 19], [37, 20], [26, 20], [20, 22], [14, 20]], scale));
-  // chifre pequeno no focinho e espinho da bochecha
-  spike([[36, 13], [35, 9], [40, 15]]);
-  b.stamp((t) => t.poly([[19, 21], [11, 24], [18, 17]], (x) => horn[x < 15 ? 3 : 2]));
-  // sobrancelha, olho e narina
-  b.line(24, 11, 31, 13, skin[0]); b.line(24, 10, 30, 11, skin[4]);
-  b.rect(26, 13, 4, 2, FIRE[1]); b.set(26, 14, skin[0]); b.rect(28, 13, 1, 2, INK); b.set(29, 13, FIRE[3]);
-  b.set(39, 16, INK); b.set(38, 16, INK);
-  // boca e dentes
-  b.line(23, 20, 40, 20, INK);
-  for (const x of [28, 32, 36, 39]) { b.set(x, 20, CREAM[4]); b.set(x, 21, CREAM[3]); }
+// cabeça de dragão de perfil: h/H/i chifre, e/d/g sombra do chifre, c/f/s pele, j/J garganta, k marfim, b contorno
+const DRAGON_HEAD = [
+  '.......aaaaa.....aa..............',
+  '........eeeaaa...eaa.............',
+  '...........eaaa...eaaa...........',
+  '...........eedaa..edaaa..........',
+  '....aaaa....edgia.eggga..........',
+  '...aaddaaaa..bdgkaddggaa.........',
+  '.eeeeeeeeddaaabdggaabggaa........',
+  '........eddebbbdggaibbcac........',
+  '.........eeggdbbdgasssccfb.......',
+  '.........eeggdbbdgasssccfb.......',
+  '........aagegdbccbbfsssfcsc......',
+  '.....aaaaagegagiccfcbbbfffc......',
+  '....aaadddebbbgdbccbddabfccf.....',
+  '...aeeeeeeebbcbbcccfffebcfsfff...',
+  '.eee....ddeebccbbcccfffffbffssfc.',
+  '.......dddebbccbjbbccccccfbbffb..',
+  '.....aaeeeebcccbjjjbbbbbbccccbb..',
+  '....ee...eebfcbjJJJbddeeebkbb....',
+  '..........ebccbjJJbcfekeeekeb....',
+  '...........bbcbbjJJbcffffffsb....',
+  '.............bbcbjJJJJJJJjbb.....',
+  '...............bbbbbbbbbbb.......',
+];
+export const DRAGON_KEYS = {
+  ref: { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: '#111625', c: '#24434c', f: '#4b7881', s: '#7fabbf', j: '#6b5d40', J: '#a39a76', k: '#eee9cd' },
+  ouro: { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: INK, c: GOLD[0], f: GOLD[2], s: GOLD[4], j: GOLD[0], J: GOLD[1], k: CREAM[4] },
+};
+export function dragonPix(key = DRAGON_KEYS.ouro) {
+  const w = DRAGON_HEAD[0].length, h = DRAGON_HEAD.length, s = new Pix(w, h), b = new Pix(w * 2 + 2, h * 2 + 2);
+  s.art(0, 0, DRAGON_HEAD, key);
+  // dobra o tamanho arredondando os cantos (Scale2x), para o pixel ficar igual ao das letras
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = s.get(x, y), up = s.get(x, y - 1), dn = s.get(x, y + 1), lf = s.get(x - 1, y), rt = s.get(x + 1, y);
+    const cut = up !== dn && lf !== rt, X = x * 2 + 1, Y = y * 2 + 1;
+    b.set(X, Y, cut && lf === up ? up : c); b.set(X + 1, Y, cut && up === rt ? rt : c);
+    b.set(X, Y + 1, cut && lf === dn ? lf : c); b.set(X + 1, Y + 1, cut && dn === rt ? rt : c);
+  }
+  // olho e narina refeitos à mão: arredondados, perdiam a cara de bravo
+  b.art(39, 23, ['ccbbbbbbff', 'cbbbbbbbbf', 'bbddddaabb', 'bbddddaabb', 'ffbdddeebb', 'ffffffeebb'], key);
+  b.art(51, 29, ['bbffff', 'bbbfff', 'ffbbbb', 'fffbbb'], key);
+  b.outline();
   return b;
 }
-export function logoSprite() {
-  return memo('logo', () => {
+export function logoSprite(key) {
+  return memo('logo' + key?.f, () => {
     const word = 'SKERGARD', T = 7, gap = 4;
     const total = [...word].reduce((s, ch) => s + GLYPH[ch][0] + gap, -gap);
-    const W0 = total + 84, H0 = 84, x0 = 42, y0 = 8;
+    const W0 = total + 144, H0 = 84, x0 = 72, y0 = 8;
     const m = new Pix(W0, H0);
     let x = x0;
     for (const ch of word) {
@@ -950,12 +969,14 @@ export function logoSprite() {
       b.rect(px, Math.round(y) - 3, 1, 7, INK);
       for (let j = -2; j <= 2; j++) b.set(px, Math.round(y) + j, (s > 0 ? GOLD : SLATE)[clamp(2 - j, 0, 4)]);
     };
-    for (let px = x0 - 6; px < x0 + total + 6; px++) {
+    for (let px = x0 - 16; px < x0 + total + 16; px++) {
       const over = Math.round(((px - x0) * k) / Math.PI) % 2 === 0 ? 1 : -1;
       strand(px, -over); strand(px, over);
     }
-    const head = dragonPix();
-    b.blit(head, x0 + total - 6, cy - 17); head.flip(); b.blit(head, x0 - 38, cy - 17);
+    // sombra da juba: a trança some atrás dos chifres sem deixar buraco
+    for (const px of [x0 - 24, x0 + total + 14]) b.rect(px, cy - 6, 10, 11, INK);
+    const head = dragonPix(key);
+    b.blit(head, x0 + total + 3, cy - 30); head.flip(); b.blit(head, x0 - 3 - head.w, cy - 30);
     const on = (i, j) => m.get(i, j) !== 0;
     for (let y = 0; y < H0; y++) for (let i = 0; i < W0; i++) {
       if (!on(i, y)) continue;
