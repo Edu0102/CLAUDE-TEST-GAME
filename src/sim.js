@@ -399,7 +399,7 @@ function act(w, u) {
     // a praia lota: quem chegou o mais perto que dá também sobe
     const reach = goTo(w, u, o, o.pair.lx + 0.5, o.pair.ly + 0.5) ? 7 : 3.2;
     if (Math.hypot(u.x - ship.x, u.y - ship.y) < reach) {
-      u.aboard = true;
+      u.aboard = ship;
       u.order = null;
       u.queue = [];
       ship.cargo.push(u);
@@ -423,7 +423,7 @@ function land(w, ship, o) {
   ship.cargo = [];
   const at = spots(w.map, o.region, o.pair.lx, o.pair.ly, crew.length);
   crew.forEach((u, i) => {
-    Object.assign(u, { aboard: false, region: o.region, x: at[i][0] + 0.5, y: at[i][1] + 0.5, order: null, queue: [], target: null });
+    Object.assign(u, { aboard: null, region: o.region, x: at[i][0] + 0.5, y: at[i][1] + 0.5, order: null, queue: [], target: null });
     u.home = { x: u.x, y: u.y };
     w.units.push(u);
   });
@@ -473,7 +473,7 @@ function tickTown(w, t) {
   if (t.cd <= 0) {
     t.cd = 0.3;
     const e = nearestEnemy(w, t, TOWN_RANGE, () => true);
-    if (e) { t.cd = 1.1; shoot(w, t, e, L.dmg * F.dmg); }
+    if (e) { t.cd = 1.1; shoot(w, t, e, L.dmg * F.dmg * (clan ? 1 : 0.6)); }
   }
   const q = t.queue[0];
   if (!q) return;

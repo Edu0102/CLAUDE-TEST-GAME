@@ -290,7 +290,9 @@ function frame(now) {
       step();
       if (!game.w.clans[0].alive) finish(false); else if (game.w.winner === 0) finish(true);
     }
-    game.sel = game.sel.filter((e) => e.kind === 'town' || (e.hp > 0 && !e.aboard));
+    // tropa embarcada: a seleção passa para o navio dela
+    if (game.sel.some((e) => e.aboard)) game.sel = [...new Set(game.sel.map((e) => e.aboard || e))];
+    game.sel = game.sel.filter((e) => e.kind === 'town' || e.hp > 0);
     game.sound.setMood(game.w.time - battle < 6 ? 'battle' : 'calm');
 
     const pace = (dt * 900) / r.view.zoom;

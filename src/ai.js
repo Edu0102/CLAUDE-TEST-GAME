@@ -73,7 +73,8 @@ function chooseTarget(w, me, st, towns, troops, foes, raids) {
     for (const t of w.towns) {
       if (t.owner === me) continue;
       const rival = t.owner !== NEUTRAL;
-      if (rival && w.time < GRACE) continue;
+      // no começo cada clã respeita a ilha natal dos outros, aldeia livre inclusive
+      if (w.time < GRACE && (rival || w.towns.some((h) => h.region === t.region && h.owner !== me && h.owner !== NEUTRAL))) continue;
       const guards = foes.filter((f) => f.owner === t.owner && f.region === t.region && dist(f, t) < 12).length;
       const need = 3 + (LEVELS[t.level].hp * FOCUS[t.focus].hp) / (160 * siege(w)) + guards * 1.1;
       const sea = t.region !== region;
