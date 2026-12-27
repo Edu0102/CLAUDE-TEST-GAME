@@ -12,6 +12,12 @@ npm start
 
 Abra http://localhost:5173.
 
+## Dificuldades
+
+- **Normal:** rivais nas mesmas condições que você.
+- **Difícil:** rivais ganham 35% mais prata, crescem 35% mais rápido e atacam mais cedo.
+- **Viking:** Difícil com o Ragnarök desde o começo. A honra de todos cai enquanto ele dura. Fazer as pazes com todos os rivais que restam o encerra por 15 minutos; o próximo é definitivo.
+
 ## Controles
 
 | Ação | Comando |
@@ -57,7 +63,7 @@ Para repetir um mapa, use `?seed=6` no endereço.
 
 ## Desenvolver
 
-`npm test` roda os testes. `node tools/simular.mjs 1 2 3` joga partidas só de IAs e mostra quem vence, para ajustar o equilíbrio. `/tools/arte.html` mostra todos os desenhos.
+`npm test` roda os testes. `node tools/simular.mjs 1 2 3` joga partidas só de IAs e mostra quem vence, para ajustar o equilíbrio; `MODO=viking` antes do comando muda a dificuldade. `/tools/arte.html` mostra todos os desenhos.
 
 | Arquivo em `src/` | Papel |
 |---|---|

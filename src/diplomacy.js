@@ -11,7 +11,17 @@ export function initDiplomacy(w) {
   w.opinion = CLANS4.map(() => [0, 0, 0, 0]);
   w.offers = [];
   for (const c of w.clans) c.honor = 50;
+  // doom: Ragnarök ativo; final: sem volta; doomAt: quando começou ou vai começar
+  Object.assign(w, { doom: false, final: false, doomAt: RAGNAROK });
 }
+
+export function startDoom(w, final = false) {
+  Object.assign(w, { doom: true, final, doomAt: w.time });
+  for (const a of CLANS4) for (const b of CLANS4) if (a < b) set(w, a, b, 'war');
+  say(w, 'ragnarok', { final });
+}
+// rivais com quem o jogador ainda precisa fazer as pazes para encerrar o Ragnarök
+export const unsettled = (w) => others(w, 0).filter((c) => w.rel[0][c].state === 'war' || w.rel[0][c].warAt !== null);
 
 export const relation = (w, a, b) => w.rel[a]?.[b];
 export const foe = (w, a, b) => a !== b && (a === NEUTRAL || b === NEUTRAL || w.rel[a][b].state === 'war');
@@ -90,14 +100,15 @@ export function willing(w, me, from, kind) {
   const shared = wars(w, me).some((c) => c !== from && wars(w, from).includes(c));
   if (kind === 'peace') {
     const tired = (w.time - w.rel[me][from].since) / 6;
-    return op * 0.5 + tired - 25 + (honor - 50) * 0.4 + (size(from) - size(me)) * 9 + (wars(w, me).length - 1) * 18;
+    // no Ragnarök o cansaço pouco pesa: a paz custa tributo e fica mais cara conforme a honra cai
+    return op * 0.5 + (w.doom ? Math.min(tired, 10) - 40 : tired) - 25 + (honor - 50) * 0.4 + (size(from) - size(me)) * 9 + (wars(w, me).length - 1) * 18;
   }
   return honor < DISHONOR + 5 ? -100 : op + (honor - 50) * 0.6 - 18 + (shared ? 30 : 0);
 }
 
 export function propose(w, from, to, human = false) {
   const r = relation(w, from, to);
-  if (w.time >= RAGNAROK) return 'No Ragnarök não há acordos';
+  if (w.final) return 'No Ragnarök não há acordos';
   if (r.state === 'pact') return 'Vocês já têm um pacto';
   if (r.warAt !== null) return 'A guerra já foi declarada';
   if (w.time < (r.askAt ?? 0)) return 'Eles ainda pensam na última proposta';
@@ -126,12 +137,15 @@ export function answer(w, offer, yes) {
 }
 
 export function tickDiplomacy(w, dt) {
-  if (w.time >= RAGNAROK) {
-    if (w.doom) return;
-    w.doom = true;
-    for (const a of CLANS4) for (const b of CLANS4) if (a < b) set(w, a, b, 'war');
-    say(w, 'ragnarok', {});
-    return;
+  if (w.final) return;
+  if (!w.doom && w.time >= w.doomAt) return startDoom(w, true);
+  if (w.doom) {
+    for (const o of CLANS4) addHonor(w, o, -dt / 12);
+    if (!unsettled(w).length) {
+      // a trégua dura o mesmo que uma partida normal; o próximo Ragnarök é definitivo
+      Object.assign(w, { doom: false, doomAt: w.time + RAGNAROK });
+      say(w, 'truce', {});
+    }
   }
   w.offers = w.offers.filter((f) => f.until > w.time && w.clans[f.from].alive);
   for (const a of CLANS4) for (const b of CLANS4) {

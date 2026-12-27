@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, RAGNAROK } from '../src/config.js';
-import { createWorld, tick, spawn, orderAttack, townsOf, income } from '../src/sim.js';
-import { foe, declareWar, surprise, propose, answer, sendTribute, willing, WARN } from '../src/diplomacy.js';
+import { createWorld, setMode, siege, tick, spawn, orderAttack, townsOf, income } from '../src/sim.js';
+import { foe, declareWar, surprise, propose, answer, sendTribute, willing, unsettled, WARN } from '../src/diplomacy.js';
 
 function calm(seed = 1) {
   const w = createWorld(seed);
@@ -90,4 +90,39 @@ test('ataque impossível por falta de drakkar não começa guerra nem custa honr
   spawn(w, 'ship', 0, home.dock.wx + 0.5, home.dock.wy + 0.5);
   assert.equal(orderAttack(w, [u], t), null);
   assert.deepEqual([foe(w, 0, 1), w.clans[0].honor], [true, 25]);
+});
+
+test('Viking começa em guerra, a honra cai e a paz com todos encerra o Ragnarök', () => {
+  const w = calm();
+  setMode(w, 'viking');
+  w.clans[0].silver = 5000;
+  assert.ok(foe(w, 0, 1) && foe(w, 2, 3));
+  run(w, 60);
+  assert.ok(Math.abs(w.clans[0].honor - 45) < 0.1 && Math.abs(w.clans[2].honor - 45) < 0.1);
+  assert.ok(siege(w) > 1.2);
+  assert.ok(willing(w, 1, 0, 'peace') < 0, 'ninguém dá paz de graça');
+  for (const c of [1, 2, 3]) {
+    assert.equal(unsettled(w).length, 4 - c);
+    assert.ok(w.doom);
+    while (willing(w, c, 0, 'peace') <= 0) assert.equal(sendTribute(w, 0, c), null);
+    assert.equal(propose(w, 0, c), null);
+    assert.ok(!foe(w, 0, c));
+  }
+  run(w, 1);
+  assert.deepEqual([w.doom, siege(w)], [false, 1]);
+  // o próximo é definitivo
+  w.time = w.doomAt;
+  run(w, 0.1);
+  assert.ok(w.doom && w.final && foe(w, 0, 1));
+  assert.match(propose(w, 0, 1), /Ragnarök/);
+});
+
+test('no Difícil só os rivais ganham vantagem', () => {
+  const w = calm();
+  setMode(w, 'hard');
+  const s = w.clans.map((c) => c.silver);
+  run(w, 1);
+  const got = w.clans.map((c, i) => (c.silver - s[i]) / income(w, i));
+  assert.ok(Math.abs(got[0] - 1) < 0.06 && got[1] > 1.3);
+  assert.ok(!foe(w, 0, 1));
 });

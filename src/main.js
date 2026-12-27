@@ -1,6 +1,6 @@
 import { DT, TILE, W, H, clanOf, UNITS, NEUTRAL, LEVELS } from './config.js';
 import {
-  createWorld, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop,
+  createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop,
 } from './sim.js';
 import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
@@ -33,6 +33,13 @@ const actions = {
     game.paused = !game.paused;
     game.sound.setPaused(game.paused);
     if (game.paused) hud.pause(actions.pause); else hud.hide();
+  },
+  menu() {
+    Object.assign(game, { started: false, paused: false, over: false, view: null });
+    game.sound.setPaused(false);
+    game.sound.setMood('calm');
+    newWorld(anySeed());
+    hud.title(start);
   },
   idleTroops: () => own().filter((u) => u.type !== 'ship' && !u.order && !u.target && !townsOf(game.w, 0).some((t) => Math.hypot(t.x - u.x, t.y - u.y) < 12)),
   idle() {
@@ -261,8 +268,11 @@ function onEvent(e) {
     if (text) hud.toast(text, { color: clanOf(e.a || e.b).color, life: 9000 });
     if (e.a === 0 || e.b === 0) sound.play({ declare: 'horn', war: 'horn', surprise: 'horn', betray: 'lost', refuse: 'error', peace: 'capture', pact: 'capture', offer: 'select', tribute: 'build' }[e.type] ?? 'order');
   } else if (e.type === 'ragnarok') {
-    hud.toast('Ragnarök: todos os pactos caíram, todos estão em guerra e as muralhas enfraquecem', { life: 12000 });
+    hud.toast(e.final ? 'Ragnarök: todos os pactos caíram, todos estão em guerra e as muralhas enfraquecem' : 'Ragnarök: todos em guerra desde já. Faça as pazes com os três clãs para encerrá-lo', { life: 12000 });
     sound.play('horn');
+  } else if (e.type === 'truce') {
+    hud.toast('O Ragnarök recuou: as muralhas voltam a resistir. Em 15 minutos ele retorna, e aí será definitivo', { color: '#f0c463', life: 12000 });
+    sound.play('victory');
   }
 }
 
@@ -281,7 +291,8 @@ function newWorld(seed) {
   r.center(home.x, home.y);
 }
 const anySeed = () => (Math.random() * 1e9) | 0;
-function start() {
+function start(mode) {
+  setMode(game.w, mode);
   game.started = true;
   hud.hide();
   const home = townsOf(game.w, 0)[0];
@@ -293,7 +304,7 @@ function finish(won) {
   game.over = true;
   game.sound.play(won ? 'victory' : 'defeat');
   game.sound.setMood('calm');
-  hud.end(won, () => { newWorld(anySeed()); start(); });
+  hud.end(won, () => { const { mode } = game.w; newWorld(anySeed()); start(mode); });
 }
 
 let last = performance.now(), acc = 0, hudT = 0;

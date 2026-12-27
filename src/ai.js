@@ -1,4 +1,4 @@
-import { UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, RAGNAROK } from './config.js';
+import { UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES } from './config.js';
 import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf } from './sim.js';
 import { foe, others, wars, pacts, relation, declareWar, propose, willing, DISHONOR } from './diplomacy.js';
 
@@ -20,7 +20,7 @@ export function think(w, me) {
   const mine = w.units.filter((u) => u.owner === me);
   const troops = mine.filter((u) => u.type !== 'ship');
   const foes = w.units.filter((u) => foe(w, me, u.owner));
-  if (w.time < RAGNAROK && w.rng() < 0.2) politics(w, me, st);
+  if (!w.final && w.rng() < 0.2) politics(w, me, st);
 
   const raids = towns.map((t) => [t, foes.filter((f) => f.owner !== NEUTRAL && dist(f, t) < 11)]).filter(([, f]) => f.length);
   for (const t of towns) {
@@ -60,24 +60,25 @@ function politics(w, me, st) {
   const clan = w.clans[me];
   const power = (o) => w.units.filter((u) => u.owner === o).length + townsOf(w, o).length * 4;
   const mine = power(me), at = wars(w, me);
+  const { rush } = MODES[w.mode];
   const human = (c) => !w.clans[c].style;
   clan.ambush = null;
 
   for (const c of at) {
     const r = relation(w, me, c);
-    if (r.state === 'war' && w.time - r.since > 90 && (mine < power(c) * 0.8 || at.length > 1)) { propose(w, me, c, human(c)); break; }
+    if (r.state === 'war' && w.time - r.since > 90 && (mine < power(c) * 0.8 || at.length > 1) && (!w.doom || willing(w, me, c, 'peace') > 0)) { propose(w, me, c, human(c)); break; }
   }
 
   const calm = others(w, me).filter((c) => relation(w, me, c).state === 'neutral' && !at.includes(c));
   const outlaw = calm.find((c) => w.clans[c].honor < DISHONOR);
-  const limit = (w.time < 600 ? 1 : st.wars) + (outlaw === undefined ? 0 : 1);
+  const limit = (w.time < 600 * rush ? 1 : st.wars) + (outlaw === undefined ? 0 : 1);
   const armed = popUsed(w, me) >= popCap(w, me) * 0.6;
-  if (w.time > st.warAt && armed && at.length < limit) {
+  if (w.time > st.warAt * rush && armed && at.length < limit) {
     // não chuta quem já está em guerra, a não ser um desonrado
     const score = (c) => power(c) / mine + w.opinion[me][c] / 50 + (c === outlaw ? -1.5 : wars(w, c).length * 0.6);
     const prey = calm.toSorted((a, b) => score(a) - score(b))[0];
     // depois de 10 minutos ninguém mais fica só olhando
-    if (prey !== undefined && (score(prey) < 1.2 || (!at.length && w.time > 600))) {
+    if (prey !== undefined && (score(prey) < 1.2 || (!at.length && w.time > 600 * rush))) {
       if (clan.style === 'agressivo' && w.rng() < 0.25) clan.ambush = prey; else declareWar(w, me, prey);
       return;
     }
@@ -112,7 +113,7 @@ function chooseTarget(w, me, st, towns, troops, foes, raids) {
       const rival = t.owner !== NEUTRAL;
       // no começo cada clã respeita a ilha natal dos outros, aldeia livre inclusive
       if (rival && !foe(w, me, t.owner) && w.clans[me].ambush !== t.owner) continue;
-      if (w.time < GRACE && (w.towns.some((h) => h.region === t.region && h.owner !== me && h.owner !== NEUTRAL && !foe(w, me, h.owner)))) continue;
+      if (w.time < GRACE * MODES[w.mode].rush && (w.towns.some((h) => h.region === t.region && h.owner !== me && h.owner !== NEUTRAL && !foe(w, me, h.owner)))) continue;
       const guards = foes.filter((f) => f.owner === t.owner && f.region === t.region && dist(f, t) < 12).length;
       const need = 3 + (LEVELS[t.level].hp * FOCUS[t.focus].hp) / (160 * siege(w)) + guards * 1.1;
       const sea = t.region !== region;
