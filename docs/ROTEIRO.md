@@ -4,7 +4,6 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-1. **Ragnarök vermelho** (`feat/ragnarok-vermelho`): todos os menus ficam vermelhos quando começa o Ragnarök definitivo.
 
 ## Próxima grande atualização: Rituais/Religião
 

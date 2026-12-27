@@ -247,6 +247,7 @@ export function createHud(game, actions) {
 
   function update() {
     const { w, sel } = game;
+    document.body.classList.toggle('ragnarok', w.final);
     const used = popUsed(w, 0), cap = popCap(w, 0);
     $('silver').textContent = Math.floor(w.clans[0].silver);
     $('income').textContent = `+${income(w, 0).toFixed(1)}/s`;
@@ -357,5 +358,5 @@ export function createHud(game, actions) {
     }).join('')}</tbody></table><div class="row"><button class="big">Jogar de novo</button>${MENU}</div>`, go);
   const hide = () => { $('screen').hidden = true; $('logo').hidden = true; $('top').hidden = $('bottom').hidden = $('side').hidden = false; };
 
-  return { toast, say, hire, update, title, pause, end, hide, reset: () => { key = offerKey = clansKey = sheetKey = ''; $('offers').innerHTML = ''; $('toasts').innerHTML = ''; } };
+  return { toast, say, hire, update, title, pause, end, hide, reset: () => { document.body.classList.remove('ragnarok'); key = offerKey = clansKey = sheetKey = ''; $('offers').innerHTML = ''; $('toasts').innerHTML = ''; } };
 }
