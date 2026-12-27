@@ -4,9 +4,8 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-1. **Recursos, trocas e pesquisas** (`feat/pesquisas`): as ilhas produzem estoque, que os clãs trocam entre si e gastam em pesquisas, como ferro para treinar 12% mais rápido. O bônus automático das ilhas continua.
-2. **Mapa procedural** (`feat/mapa`): número, tamanho e posição das ilhas mudam a cada partida, com começo parecido para os quatro clãs.
-3. **Cidadãos** (`feat/cidadaos`): andam entre casas, campos e minas e geram a produção sozinhos. Inimigos podem matá-los e derrubar a renda.
+1. **Mapa procedural** (`feat/mapa`): número, tamanho e posição das ilhas mudam a cada partida, com começo parecido para os quatro clãs.
+2. **Cidadãos** (`feat/cidadaos`): andam entre casas, campos e minas e geram a produção sozinhos. Inimigos podem matá-los e derrubar a renda.
 
 ## Pendências conhecidas
 
