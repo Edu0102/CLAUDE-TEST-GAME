@@ -904,56 +904,53 @@ const GLYPH = {
   D: [23, STEM, [4, 0, 16, 13], [16, 12, 16, 24], [16, 23, 4, 36]],
 };
 // Cabeça de dragão das pontas da trança, olhando para a direita, um pixel por letra:
-// a/g/d/e/i chifre, c/m/f/s escamas do escuro ao claro, b contorno interno
+// a/g/d/e/i chifre, c/f/s escamas do escuro ao claro, b contorno
 const DRAGON_HEAD = [
-  '..aaaaaaa..........aa.....................',
-  '...eaaaaaaa........aaa....................',
-  '.....eeeaaaaa......eaaaa..................',
-  '.......eedaaaa.....edaaaaa................',
-  '.........edgaaa.....edgaaaa...............',
-  '..........edgaaa....edggaaaa..............',
-  '..........eddggaa...edgggaaa..............',
-  '...........edggiaa..edggggaaa.............',
-  '............eddgiaa.eddgggaaa.............',
-  '............ceddggiaaeddggggaa............',
-  '...........cmceddggiaabbdgggaaa...........',
-  '..........cmmcbeddggiaabbbddgaa...........',
-  '.........cmffmcbeddgggaibbcccaac..........',
-  '.........cmfffmcbeddgggassssccmfc.........',
-  '........cmfffmcccbedgggassssscmmfb........',
-  '........cmffmcmmccbbdggfssssscmfssb.......',
-  '.......cmfffmcmffmccbbbfssssffcfssc.......',
-  '.......cmffmccmffmmccfmmffssffmfffmc......',
-  '......cmfffmccmmmmmccfbbbbbffffmcmmmc.....',
-  '.....ccmffmccccccmmccbbdddbbbfmmcmfffc....',
-  '....ccmfffmcccccccmcccbdddaabbmccffsffm...',
-  '...ccmffffmcccbbcccccfffbbebbmccfsffffffc.',
-  '..cmmfffmmccccbbbccmffffffffmbbfffffssffmc',
-  '.cmfffffmccccccbbbccmmfffffffmbbfffffssffm',
-  '.cmffffmcccccccbbcbbcccmmmmmmmmfbbbffffmbb',
-  '.cmfffmccmmcccccbbbbbbbccccccccccmmbbmmcb.',
-  '.cmffmccmffmccccb..............cccccccc...',
-  '.cmfmcccmfmcccc...........................',
-  '.cmmcccccmccccc...........................',
-  '.cccccccccccccc...........................',
-  '.bbcccccccccbb............................',
-  '...bbbbbbbbb..............................',
+  '...bbbbbbbb.........bb......................',
+  '..baaaaaaaab.......baab.....................',
+  '...baaaaaaaabbb....baaab....................',
+  '....bbeeeeaaaaab...beaaabb..................',
+  '......bbeeaaaaabb..beeaaaabb................',
+  '........bbeeaaaaab..beaaaaaab...............',
+  '.........beeedaaab..bedaaaaab...............',
+  '.........beeeddgaabbbeggggaaab..............',
+  '..........bbeddggaaabegggggaab..............',
+  '............bbddggaaaddgggggaab.............',
+  '.............bbddggaaaddggggaaab............',
+  '..............bbdgggaaaabbggaaaab...........',
+  '..............bbddgggaaabbbccaaab...........',
+  '...............bbdgggaaibbbccaccb...........',
+  '................bddggasssssccccfb...........',
+  '................bbdggassssscccffbb..........',
+  '................bbdggasssssscccfbb..........',
+  '...............bccccbbfssssssfccssb.........',
+  '...............bccccbfffsssssffcsscb........',
+  '...............bcccccfccbbbbbffffccb........',
+  '...............bcccccccbbddbbbffccccbb......',
+  '...............bcccccccbdddabbfccccfffbb....',
+  '................bbcccccfffffebcccfsfffffbbb.',
+  '................bbcccccfffffffffbffffsssffcb',
+  '.................bbbccccffffffffbbfffsssffcb',
+  '...................bbbccccccccccfbbbffffbbb.',
+  '....................bbbbccccccccccbbbffbbb..',
+  '......................bbbbbbbbbbccccccbbb...',
+  '...............................bbbbbbbbb....',
+  '............................................',
 ];
 export const DRAGON_KEYS = {
-  ouro: { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: INK, c: GOLD[0], m: GOLD[1], f: GOLD[2], s: GOLD[4] },
-  ref: { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: '#111625', c: '#24434c', m: '#376169', f: '#4b7881', s: '#7fabbf' },
+  ouro: { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: INK, c: GOLD[0], f: GOLD[2], s: GOLD[4] },
+  ref: { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: '#111625', c: '#24434c', f: '#4b7881', s: '#7fabbf' },
 };
 export function dragonPix(key = DRAGON_KEYS.ouro) {
-  const b = new Pix(DRAGON_HEAD[0].length + 1, DRAGON_HEAD.length + 2);
-  b.art(0, 1, DRAGON_HEAD, key);
-  b.outline();
+  const b = new Pix(DRAGON_HEAD[0].length, DRAGON_HEAD.length);
+  b.art(0, 0, DRAGON_HEAD, key);
   return b;
 }
 export function logoSprite(key) {
   return memo('logo' + key?.f, () => {
     const word = 'SKERGARD', T = 7, gap = 4;
     const total = [...word].reduce((s, ch) => s + GLYPH[ch][0] + gap, -gap);
-    const W0 = total + 110, H0 = 84, x0 = 55, y0 = 8;
+    const W0 = total + 106, H0 = 84, x0 = 53, y0 = 8;
     const m = new Pix(W0, H0);
     let x = x0;
     for (const ch of word) {
@@ -969,12 +966,12 @@ export function logoSprite(key) {
       b.rect(px, Math.round(y) - 3, 1, 7, INK);
       for (let j = -2; j <= 2; j++) b.set(px, Math.round(y) + j, (s > 0 ? GOLD : SLATE)[clamp(2 - j, 0, 4)]);
     };
-    for (let px = x0 - 14; px < x0 + total + 14; px++) {
+    for (let px = x0 - 24; px < x0 + total + 24; px++) {
       const over = Math.round(((px - x0) * k) / Math.PI) % 2 === 0 ? 1 : -1;
       strand(px, -over); strand(px, over);
     }
     const head = dragonPix(key);
-    b.blit(head, x0 + total + 10, cy - 27); head.flip(); b.blit(head, x0 - 10 - head.w, cy - 27);
+    b.blit(head, x0 + total + 7, cy - 20); head.flip(); b.blit(head, x0 - 7 - head.w, cy - 20);
     const on = (i, j) => m.get(i, j) !== 0;
     for (let y = 0; y < H0; y++) for (let i = 0; i < W0; i++) {
       if (!on(i, y)) continue;
