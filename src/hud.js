@@ -1,7 +1,8 @@
 import { CLANS, UNITS, LEVELS, FOCUS, SHIP_MAX, RESOURCES, MODES, STOCKS, GOODS, RESEARCH, TECH_MAX, clanOf } from './config.js';
-import { maxHp, popCap, popUsed, fleetSize, income, costOf, growth, townsOf, planTraining, train, recruit, cancelRecruit, setFocus } from './sim.js';
+import { maxHp, popCap, popUsed, fleetSize, income, costOf, townIncome, growth, townsOf, planTraining, train, recruit, cancelRecruit, setFocus } from './sim.js';
 import { relation, declareWar, propose, sendTribute, answer, foe, unsettled, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
 import { have, yieldOf, research, researchCost, missing, refuses, priceToBuy, priceToSell, buy, sell, answerTrade } from './economy.js';
+import { jobs } from './folk.js';
 import { iconSprite, logoSprite } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
@@ -223,7 +224,7 @@ export function createHud(game, actions) {
     const queue = t.queue.length
       ? t.queue.map((q, i) => `<button data-cancel="${i}" title="Cancelar ${UNITS[q.type].name} e receber a prata de volta">${img(q.type)}</button>`).join('') + '<div class="meter" style="--fill:#7fb6ff"><div data-train></div></div>'
       : '<small>Botão direito no mapa define onde as novas tropas se reúnem</small>';
-    return `<div class="town"><div><h2>${t.name}</h2><small>${L.name} · ${mine ? `+${(L.silver * FOCUS[t.focus].silver).toFixed(1)} prata/s · abriga ${L.pop}` : clanOf(t.owner).name}</small>${islePart(t)}</div>
+    return `<div class="town"><div><h2>${t.name}</h2><small>${L.name} · ${mine ? `<span data-folk></span> · abriga ${L.pop}` : clanOf(t.owner).name}</small>${islePart(t)}</div>
       <div class="meters"><span>Vida</span><div class="meter" style="--fill:#7ddc6a"><div data-hp></div></div><span data-hpt></span>
       ${mine ? `<span>${next ? 'Rumo a ' + next.name : 'Nível máximo'}</span><div class="meter" style="--fill:#f0c463"><div data-grow></div></div><span data-growt></span>` : ''}</div></div>
       ${mine ? `<div class="row"><div class="row" role="group" aria-label="Foco da cidade">${Object.entries(FOCUS).map(([k, f]) => `<button class="cmd ${t.focus === k ? 'on' : ''}" data-focus="${k}" title="Foco: ${f.hint}" aria-pressed="${t.focus === k}">${img(k)}${f.name}</button>`).join('')}</div><div class="row queue">${queue}</div></div>
@@ -292,6 +293,9 @@ export function createHud(game, actions) {
       set('[data-hp]', t.hp / maxHp(t));
       $('panel').querySelector('[data-hpt]').textContent = `${Math.ceil(t.hp)}/${Math.round(maxHp(t))}`;
       if (t.owner === 0) {
+        const f = $('panel').querySelector('[data-folk]');
+        f.textContent = `+${townIncome(t).toFixed(1)} prata/s · ${t.folk}/${jobs(t)} cidadãos`;
+        f.title = 'Cidadãos trabalhando. Sem eles, a cidade rende só um quarto';
         const L = LEVELS[t.level], left = (L.grow - t.grow) / growth(w, t);
         set('[data-grow]', t.level < 3 ? t.grow / L.grow : 1);
         $('panel').querySelector('[data-growt]').textContent = t.level < 3 ? (w.time - t.lastHit < 8 && t.lastHit > 0 ? 'sob ataque' : clock(left)) : '';

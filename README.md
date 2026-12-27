@@ -56,6 +56,10 @@ O arquipélago muda a cada partida: de 6 a 9 ilhas, com tamanhos e posições di
 
 Ferro, madeira e comida também enchem um estoque. No painel `X` você gasta esse estoque em seis pesquisas de três níveis (treinamento, dano, cidades, drakkars, limite de tropas e crescimento) e troca recursos com os outros clãs. O preço sobe quando falta estoque ao vendedor e quando ele não gosta de você. Não há comércio com quem está em guerra com você ou odeia você. Os rivais pesquisam, trocam entre si e às vezes propõem comprar de você.
 
+## Cidadãos
+
+Cada cidade de clã tem de 3 a 6 cidadãos, conforme o nível, que andam sozinhos entre casas, campos, cais e a mina da ilha. A renda da cidade e o recurso da ilha dependem de quantos estão trabalhando; sem ninguém, sobra um quarto. Com um inimigo por perto, eles se escondem na cidade e param de render. Quem morre é reposto em 12 segundos, desde que a cidade não esteja sob ataque. Cidade tomada leva os cidadãos junto. Eles não contam no limite de tropas.
+
 ## Guerra e honra
 
 Os clãs começam neutros. O painel `C` mostra todas as guerras e pactos. Clique em um clã, ali ou no topo da tela, para declarar guerra, propor paz ou pacto e enviar tributo.
@@ -66,7 +70,7 @@ Os clãs começam neutros. O painel `C` mostra todas as guerras e pactos. Clique
 
 ## Travessia e fim de jogo
 
-Mandar tropas para outra ilha chama sozinho um drakkar livre: elas embarcam, atravessam e desembarcam. A partir dos 15 minutos começa o Ragnarök: todo pacto cai, todos entram em guerra e as muralhas enfraquecem até sobrar um clã.
+Mandar tropas para outra ilha chama sozinho um drakkar livre: elas embarcam, atravessam e desembarcam. A partir dos 15 minutos começa o Ragnarök: todo pacto cai, todos entram em guerra e as muralhas enfraquecem e o limite de tropas encolhe aos poucos (até 40% do normal) até sobrar um clã.
 
 Para repetir um mapa, use `?seed=6` no endereço.
 
@@ -78,7 +82,7 @@ Para repetir um mapa, use `?seed=6` no endereço.
 |---|---|
 | `config.js` | Números do jogo: tropas, cidades, focos |
 | `map.js`, `path.js` | Ilhas e rotas |
-| `sim.js`, `diplomacy.js`, `economy.js`, `ai.js` | Regras, relações, estoque e pesquisas, e clãs de IA, sem depender do navegador |
+| `sim.js`, `diplomacy.js`, `economy.js`, `folk.js`, `ai.js` | Regras, relações, estoque e pesquisas, cidadãos e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `fog.js` | O que o jogador enxerga com a névoa |
 | `render.js`, `hud.js`, `main.js` | Tela, interface e controles |

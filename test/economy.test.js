@@ -13,12 +13,12 @@ function calm() {
 const total = (w, k) => w.clans.reduce((s, _, o) => s + have(w, o, k), 0);
 
 test('ilhas enchem o estoque do dono na medida das cidades que ele tem', () => {
-  const w = calm();
-  Object.assign(w.clans[0].bonus, { iron: 2, timber: 0, fertile: 0 });
-  for (let i = 0; i < 20 * 60; i++) tick(w);
-  assert.ok(Math.abs(have(w, 0, 'iron') - 30) < 0.1);
-  assert.equal(have(w, 0, 'timber'), 0);
-  assert.equal(yieldOf(w, 0, 'iron'), 0.5);
+  const w = calm(), isle = w.map.isles.find((i) => i?.kind === 'iron' && i.home >= 0), me = isle.home;
+  for (let i = 0; i < 20 * 30; i++) tick(w);
+  // metade das cidades de uma ilha de riqueza 1
+  assert.equal(yieldOf(w, me, 'iron'), 0.125);
+  assert.ok(Math.abs(have(w, me, 'iron') - 3.75) < 0.1, have(w, me, 'iron'));
+  assert.equal(have(w, me, 'timber'), 0);
 });
 
 test('pesquisa cobra, sobe de nível, tem efeito e para no máximo', () => {
