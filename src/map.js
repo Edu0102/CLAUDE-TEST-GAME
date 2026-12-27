@@ -1,0 +1,169 @@
+import { W, H, DEEP, SHALLOW, SAND, GRASS, FOREST, ROCK, NEUTRAL } from './config.js';
+
+// mulberry32
+export function makeRng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function hash2(x, y, s = 0) {
+  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+export function noise(x, y, s) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const f = (t) => t * t * (3 - 2 * t);
+  const u = f(x - xi), v = f(y - yi);
+  const a = hash2(xi, yi, s), b = hash2(xi + 1, yi, s);
+  const c = hash2(xi, yi + 1, s), d = hash2(xi + 1, yi + 1, s);
+  return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v;
+}
+
+export const idx = (x, y) => y * W + x;
+export const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+function flood(start, ok) {
+  const seen = new Uint8Array(W * H);
+  const list = [start];
+  seen[start] = 1;
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i] % W, y = (list[i] / W) | 0;
+    for (const [dx, dy] of N4) {
+      const n = idx(x + dx, y + dy);
+      if (inside(x + dx, y + dy) && !seen[n] && ok(n)) { seen[n] = 1; list.push(n); }
+    }
+  }
+  return { seen, list };
+}
+
+const NAMES = ['Hrafnvik', 'Ulfheim', 'Bjornstad', 'Ormsund', 'Skarholm', 'Frostvik', 'Eldby', 'Tyrsnes',
+  'Grimfjord', 'Sælund', 'Vargness', 'Isborg', 'Kaldvik', 'Runheim', 'Stormey', 'Ravnsund'];
+
+// Casas crescem nestes lotes 2x2 (canto superior esquerdo relativo ao centro da cidade)
+export const PLOTS = [[-5, -1], [4, -1], [-2, -5], [1, -5], [-5, 3], [4, 3], [-5, -4], [4, -4], [-1, 4]];
+
+export function makeMap(seed) {
+  const rng = makeRng(seed);
+  const tiles = new Uint8Array(W * H).fill(DEEP);
+  const blocked = new Uint8Array(W * H);
+  const jit = (v, r) => Math.round(v + (rng() * 2 - 1) * r);
+
+  const corners = [[25, 24], [119, 24], [25, 88], [119, 88]];
+  // embaralha quem fica em qual canto
+  for (let i = 3; i > 0; i--) { const j = (rng() * (i + 1)) | 0; [corners[i], corners[j]] = [corners[j], corners[i]]; }
+  const islands = corners.map(([x, y], owner) => ({ x: jit(x, 2), y: jit(y, 2), r: 19, owner }));
+  for (const [x, y, r] of [[72, 18, 12], [72, 56, 16], [72, 95, 12]]) islands.push({ x: jit(x, 3), y: jit(y, 2), r, owner: NEUTRAL });
+
+  for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) {
+    for (const is of islands) {
+      const d = Math.hypot(x - is.x, (y - is.y) * 1.1) / is.r;
+      const edge = 0.68 + noise(x / 6, y / 6, seed) * 0.5 + (noise(x / 2.5, y / 2.5, seed + 1) - 0.5) * 0.14;
+      if (d < edge) tiles[idx(x, y)] = GRASS;
+    }
+  }
+
+  const free = NAMES.slice();
+  const takeName = () => free.splice((rng() * free.length) | 0, 1)[0];
+  const towns = [];
+  const addTown = (x, y, owner) => {
+    // garante chão firme em volta da cidade
+    for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) {
+      if (Math.hypot(dx, dy) < 7.6 && inside(x + dx, y + dy)) tiles[idx(x + dx, y + dy)] = GRASS;
+    }
+    towns.push({ x, y, owner, name: takeName() });
+  };
+  for (const is of islands) {
+    // cidades se afastam uma da outra dentro da ilha
+    const a = rng() * Math.PI * 2;
+    const cx = Math.cos(a) * 8, cy = Math.sin(a) * 7;
+    if (is.owner !== NEUTRAL) {
+      addTown(Math.round(is.x + cx), Math.round(is.y + cy), is.owner);
+      addTown(Math.round(is.x - cx), Math.round(is.y - cy), NEUTRAL);
+    } else if (is.r > 14) {
+      addTown(Math.round(is.x + 8), Math.round(is.y), NEUTRAL);
+      addTown(Math.round(is.x - 8), Math.round(is.y), NEUTRAL);
+    } else addTown(is.x, is.y, NEUTRAL);
+  }
+
+  // só o mar aberto conta como água; lagos e ilhotas somem
+  const sea = flood(0, (n) => tiles[n] === DEEP).seen;
+  for (let i = 0; i < tiles.length; i++) if (!sea[i]) tiles[i] = GRASS;
+  const main = new Uint8Array(W * H);
+  for (const t of towns) if (!main[idx(t.x, t.y)]) for (const n of flood(idx(t.x, t.y), (n) => tiles[n] !== DEEP).list) main[n] = 1;
+  for (let i = 0; i < tiles.length; i++) if (tiles[i] !== DEEP && !main[i]) tiles[i] = DEEP;
+
+  // distância até a água -> praia; distância até a terra -> água rasa
+  const near = (x, y, r, test) => {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (dx * dx + dy * dy <= r * r + 1 && inside(x + dx, y + dy) && test(tiles[idx(x + dx, y + dy)])) return true;
+    }
+    return false;
+  };
+  const isWater = (t) => t === DEEP || t === SHALLOW;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = idx(x, y);
+    if (tiles[i] === GRASS && near(x, y, noise(x / 5, y / 5, seed + 7) > 0.45 ? 2 : 1, isWater)) tiles[i] = SAND;
+    else if (tiles[i] === DEEP && near(x, y, 2, (t) => !isWater(t))) tiles[i] = SHALLOW;
+  }
+
+  const clear = (x, y) => towns.every((t) => Math.abs(t.x - x) > 7 || Math.abs(t.y - y) > 7);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = idx(x, y);
+    if (tiles[i] !== GRASS || !clear(x, y)) continue;
+    if (noise(x / 4, y / 4, seed + 20) > 0.7) tiles[i] = ROCK;
+    else if (noise(x / 5, y / 5, seed + 30) > 0.52 && hash2(x, y, seed) > 0.2) tiles[i] = FOREST;
+  }
+
+  for (const t of towns) {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) blocked[idx(t.x + dx, t.y + dy)] = 1;
+    t.plots = PLOTS.map(([dx, dy]) => [t.x + dx, t.y + dy])
+      .filter(([x, y]) => [0, 1].every((a) => [0, 1].every((b) => tiles[idx(x + a, y + b)] === GRASS)));
+    for (const [x, y] of t.plots) for (const a of [0, 1]) for (const b of [0, 1]) blocked[idx(x + a, y + b)] = 1;
+  }
+  for (let i = 0; i < tiles.length; i++) if (tiles[i] === ROCK || isWater(tiles[i])) blocked[i] = 1;
+
+  // region: 0 = mar, 1..n = ilha, -1 = intransitável
+  const region = new Int8Array(W * H).fill(-1);
+  for (let i = 0; i < tiles.length; i++) if (isWater(tiles[i])) region[i] = 0;
+  let nextRegion = 1;
+  for (const t of towns) {
+    const gate = idx(t.x, t.y + 2);
+    if (region[gate] < 0) {
+      for (const n of flood(gate, (n) => !blocked[n]).list) region[n] = nextRegion;
+      nextRegion++;
+    }
+    t.region = region[gate];
+  }
+  // bolsões cercados viram pedra para ninguém ficar preso
+  for (let i = 0; i < tiles.length; i++) if (region[i] < 0 && !blocked[i]) { tiles[i] = ROCK; blocked[i] = 1; }
+
+  // pares terra/água onde navios atracam
+  const coast = Array.from({ length: nextRegion }, () => []);
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const r = region[idx(x, y)];
+    if (r <= 0) continue;
+    for (const [dx, dy] of N4) {
+      if (region[idx(x + dx, y + dy)] === 0) coast[r].push({ lx: x, ly: y, wx: x + dx, wy: y + dy });
+    }
+  }
+  const map = { seed, tiles, blocked, region, coast, towns };
+  for (const t of towns) t.dock = nearestCoast(map, t.region, t.x, t.y);
+  return map;
+}
+
+export function nearestCoast(map, region, x, y) {
+  let best = null, bd = Infinity;
+  for (const c of map.coast[region] ?? []) {
+    const d = (c.lx - x) ** 2 + (c.ly - y) ** 2;
+    if (d < bd) { bd = d; best = c; }
+  }
+  return best;
+}

@@ -1,0 +1,42 @@
+export const TILE = 16;
+export const W = 144, H = 112;
+export const DT = 0.05;
+
+// Tipos de terreno
+export const DEEP = 0, SHALLOW = 1, SAND = 2, GRASS = 3, FOREST = 4, ROCK = 5;
+
+export const NEUTRAL = -1;
+
+export const CLANS = [
+  { name: 'Clã do Corvo', color: '#c9412f', dark: '#7d2430' },
+  { name: 'Clã do Lobo', color: '#3f78c4', dark: '#27457f', style: 'agressivo' },
+  { name: 'Clã do Urso', color: '#e0a526', dark: '#94601c', style: 'expansionista' },
+  { name: 'Clã da Serpente', color: '#9a55b8', dark: '#5b2f78', style: 'defensivo' },
+];
+export const NEUTRAL_CLAN = { name: 'Aldeões livres', color: '#b9b3a0', dark: '#716c62' };
+export const clanOf = (o) => CLANS[o] ?? NEUTRAL_CLAN;
+
+// range e speed em tiles; train e cd em segundos
+export const UNITS = {
+  axe: { name: 'Machado', plural: 'Machados', hp: 62, dmg: 9, range: 1.1, speed: 2.1, cd: 0.9, cost: 40, train: 7, beats: 'spear' },
+  spear: { name: 'Lança', plural: 'Lanças', hp: 70, dmg: 8, range: 1.5, speed: 2.3, cd: 1, cost: 40, train: 7, beats: 'bow' },
+  bow: { name: 'Arco', plural: 'Arcos', hp: 42, dmg: 8, range: 5, speed: 2.2, cd: 1.3, cost: 45, train: 8, beats: 'axe' },
+  ship: { name: 'Drakkar', plural: 'Drakkars', hp: 240, dmg: 8, range: 5.5, speed: 4, cd: 1.1, cost: 90, train: 14, cap: 10 },
+};
+export const BONUS = 1.75;
+export const AGGRO = 6.5;
+
+export const LEVELS = [
+  { name: 'Acampamento', hp: 380, dmg: 7, pop: 8, silver: 0.9, grow: 90 },
+  { name: 'Vila', hp: 620, dmg: 9, pop: 12, silver: 1.5, grow: 190 },
+  { name: 'Cidade', hp: 950, dmg: 12, pop: 16, silver: 2.2, grow: 340 },
+  { name: 'Fortaleza', hp: 1500, dmg: 16, pop: 20, silver: 3, grow: Infinity },
+];
+export const POP_MAX = 60;
+export const QUEUE_MAX = 5;
+
+export const FOCUS = {
+  eco: { name: 'Economia', hint: 'Mais prata e crescimento mais rápido', silver: 1.5, grow: 1.5, train: 1, cost: 1, dmg: 1, hp: 1, repair: 1 },
+  mil: { name: 'Militar', hint: 'Recruta em metade do tempo, 20% mais barato', silver: 1, grow: 0.8, train: 2, cost: 0.8, dmg: 1, hp: 1, repair: 1 },
+  def: { name: 'Defesa', hint: 'Muralha, flechas e reparo mais fortes', silver: 0.9, grow: 1, train: 1, cost: 1, dmg: 1.8, hp: 1.4, repair: 4 },
+};
