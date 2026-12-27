@@ -1,6 +1,7 @@
-import { CLANS, UNITS, LEVELS, FOCUS, SHIP_MAX, RESOURCES, MODES, clanOf } from './config.js';
-import { maxHp, popCap, popUsed, fleetSize, income, costOf, townsOf, planTraining, train, recruit, cancelRecruit, setFocus } from './sim.js';
+import { CLANS, UNITS, LEVELS, FOCUS, SHIP_MAX, RESOURCES, MODES, STOCKS, GOODS, RESEARCH, TECH_MAX, clanOf } from './config.js';
+import { maxHp, popCap, popUsed, fleetSize, income, costOf, growth, townsOf, planTraining, train, recruit, cancelRecruit, setFocus } from './sim.js';
 import { relation, declareWar, propose, sendTribute, answer, foe, unsettled, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
+import { have, yieldOf, research, researchCost, missing, refuses, priceToBuy, priceToSell, buy, sell, answerTrade } from './economy.js';
 import { iconSprite, logoSprite } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
@@ -14,6 +15,7 @@ export function createHud(game, actions) {
   for (const el of document.querySelectorAll('i[data-icon]')) el.style.backgroundImage = `url(${icon(el.dataset.icon)})`;
   $('logo').innerHTML = `<img alt="Skergard" src="${logoSprite().canvas.toDataURL()}">`;
   let key = '', offerKey = '', clansKey = '', sheetKey = '';
+  const shop = { clan: 1, mode: 'buy', good: 'iron', lot: 20, pay: 'silver' }; // troca montada no painel de recursos
   const order = { type: 'axe', n: 5 }; // pedido montado no painel de treinamento
 
   function toast(text, { x, y, color, life = 6500 } = {}) {
@@ -72,6 +74,11 @@ export function createHud(game, actions) {
     if (d.type) order.type = d.type;
     if (d.n) order.n = +d.n;
     if (d.step) order.n = Math.max(1, Math.min(99, order.n + +d.step));
+    if (d.study) say(research(game.w, 0, d.study));
+    for (const f of ['mode', 'good', 'pay']) if (d[f]) shop[f] = d[f];
+    if (d.lot) shop.lot = +d.lot;
+    if (d.who) shop.clan = +d.who;
+    if (d.swap) say(shop.mode === 'buy' ? buy(game.w, 0, shop.clan, shop.good, shop.lot, shop.pay) : sell(game.w, 0, shop.clan, shop.good, shop.lot));
     if (d.drop) cancelRecruit(game.w, town, +d.drop);
     else if (town) { actions.select([town]); actions.look(town.x, town.y); }
     if (d.go) {
@@ -83,7 +90,9 @@ export function createHud(game, actions) {
   });
   $('offers').addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (b) answer(game.w, game.w.offers.find((f) => f.from === +b.dataset.from && f.to === 0), b.dataset.yes === '1');
+    if (!b) return;
+    const f = game.w.offers.find((x) => x.from === +b.dataset.from && x.kind === b.dataset.kind && x.to === 0), yes = b.dataset.yes === '1';
+    if (f?.kind === 'trade') say(answerTrade(game.w, f, yes)); else answer(game.w, f, yes);
   });
 
   const honorName = (h) => (h >= 75 ? 'Honrado' : h >= 40 ? 'Respeitado' : h >= 25 ? 'Suspeito' : 'Desonrado');
@@ -132,22 +141,60 @@ export function createHud(game, actions) {
       <p>${w.final ? 'Ragnarök: acabou o tempo dos acordos.' : w.doom ? `Ragnarök: a honra de todos cai e as muralhas enfraquecem. Para encerrá-lo, falta fazer as pazes com ${unsettled(w).map(short).join(', ')}. Tributos ajudam.` : 'Clique em um clã para negociar.'}</p>`;
   }
 
+  const good = (k) => img(k === 'silver' ? 'silver' : RESOURCES[k].icon);
+  const price = (cost) => Object.entries(cost).map(([k, n]) => `${good(k)}${n}`).join(' ');
+  function goodsSheet() {
+    const { w } = game, pick = (f, v, html, off = '') => `<button class="cmd ${shop[f] === v ? 'on' : ''}" data-${f}="${v}" aria-pressed="${shop[f] === v}" ${off}>${html}</button>`;
+    const buying = shop.mode === 'buy';
+    return `${sheetHead('Recursos e pesquisas')}
+      <div class="row stock">${STOCKS.map((k) => `<span title="${GOODS[k]}">${good(k)}<b data-stock="${k}"></b><small>${GOODS[k]} +${(yieldOf(w, 0, k) * 60).toFixed(1)}/min</small></span>`).join('')}</div>
+      <h3>Pesquisas</h3>
+      ${Object.entries(RESEARCH).map(([id, r]) => {
+        const level = w.clans[0].tech[id], cost = researchCost(w, 0, id), lack = cost && missing(w, 0, cost);
+        return `<div class="study"><b>${r.name} <span class="pips" aria-label="nível ${level} de ${TECH_MAX}">${'●'.repeat(level)}${'○'.repeat(TECH_MAX - level)}</span></b>${cost ? `<button class="cmd ${lack.length ? 'off' : 'on'}" data-study="${id}" title="${lack.length ? 'Falta: ' + lack.map(([k, n]) => `${Math.ceil(n)} de ${GOODS[k].toLowerCase()}`).join(' e ') : 'Pesquisar'}">${price(cost)}</button>` : '<span>completa</span>'}<small>${r.hint(r.gain * Math.min(TECH_MAX, level + 1))}</small></div>`;
+      }).join('')}
+      <h3>Trocas</h3>
+      <div class="row pick">${CLANS.map((c, i) => (i ? `<button class="clan ${shop.clan === i ? 'on' : ''}" data-who="${i}" style="--c:${c.color}" ${w.clans[i].alive ? '' : 'disabled'}>${c.name.replace(/^Clã d[oa] /, '')}</button>` : '')).join('')}</div>
+      <div class="row pick">${pick('mode', 'buy', 'Comprar')}${pick('mode', 'sell', 'Vender')}${STOCKS.map((k) => pick('good', k, good(k) + GOODS[k])).join('')}</div>
+      <div class="row pick">${[10, 20, 40].map((n) => pick('lot', n, n)).join('')}${buying ? `<small>pagando com</small>${['silver', ...STOCKS].map((k) => pick('pay', k, good(k), `title="${GOODS[k]}" ${k === shop.good ? 'disabled' : ''}`)).join('')}` : '<small>recebendo prata</small>'}</div>
+      <div class="row pick"><button class="on go" data-swap="1"></button></div><p data-why></p>`;
+  }
+  function updateGoods(el, text) {
+    const { w } = game, { clan, mode, good: k, lot, pay } = shop;
+    for (const s of STOCKS) text(el.querySelector(`[data-stock="${s}"]`), String(Math.floor(have(w, 0, s))));
+    const name = clanOf(clan).name, buying = mode === 'buy', of = GOODS[k].toLowerCase();
+    const cost = buying ? priceToBuy(w, clan, 0, k, lot, pay) : priceToSell(w, clan, 0, k, lot);
+    const no = refuses(w, clan, 0), theirs = Math.floor(have(w, clan, buying ? k : 'silver')), mine = have(w, 0, buying ? pay : k);
+    const why = !w.clans[clan].alive ? `O ${name} caiu` : no ? `Sem comércio: o ${name} está ${no}`.replace('está odeia', 'odeia')
+      : buying && theirs < lot ? `O ${name} só tem ${theirs} de ${of}` : !buying && theirs < cost ? `O ${name} só tem ${theirs} de prata`
+        : mine < (buying ? cost : lot) ? `Você não tem ${(buying ? GOODS[pay].toLowerCase() : of)} suficiente` : '';
+    const go = el.querySelector('[data-swap]');
+    text(go, buying ? `Comprar ${lot} de ${of} por ${cost} de ${GOODS[pay].toLowerCase()}` : `Vender ${lot} de ${of} por ${cost} de prata`);
+    go.disabled = !!why;
+    text(el.querySelector('[data-why]'), why);
+  }
+
   function updateSheet() {
     const { w, view } = game, el = $('sheet');
     el.hidden = !view;
     for (const b of document.querySelectorAll('[data-view]')) { b.classList.toggle('on', b.dataset.view === view); b.setAttribute('aria-pressed', b.dataset.view === view); }
+    document.querySelector('[data-view=goods]').classList.toggle('ready', Object.keys(RESEARCH).some((id) => { const c = researchCost(w, 0, id); return c && !missing(w, 0, c).length; }));
     if (!view) { sheetKey = ''; return; }
+    if (shop.pay === shop.good) shop.pay = 'silver';
     // o painel só é refeito quando a estrutura muda; números mudam no lugar
     const k = view === 'train'
       ? ['t', order.type, ...townsOf(w, 0).map((t) => t.id + t.focus + t.queue.map((q) => q.type))].join()
+      : view === 'goods'
+        ? ['g', ...Object.values(shop), ...w.clans.map((c) => c.alive), ...STOCKS.map((s) => yieldOf(w, 0, s)), ...Object.keys(RESEARCH).map((id) => { const c = researchCost(w, 0, id); return c && w.clans[0].tech[id] + ':' + missing(w, 0, c).map(([r, n]) => r + Math.ceil(n)); })].join()
       : ['c', w.doom, w.final, ...w.clans.map((c, i) => [c.alive, Math.round(c.honor), moodName(w.opinion[i][0]), ...w.rel[i].map((r) => r && stateOf(r))])].join();
     if (k !== sheetKey) {
       const top = el.scrollTop;
       sheetKey = k;
-      el.innerHTML = view === 'train' ? trainSheet() : clansSheet();
+      el.innerHTML = { train: trainSheet, goods: goodsSheet, clans: clansSheet }[view]();
       el.scrollTop = top;
     }
     const text = (n, s) => { if (n.textContent !== s) n.textContent = s; };
+    if (view === 'goods') return updateGoods(el, text);
     if (view === 'clans') {
       for (const n of el.querySelectorAll('[data-pair]')) {
         const { warAt } = relation(w, +n.dataset.pair[0], +n.dataset.pair[1]);
@@ -205,8 +252,8 @@ export function createHud(game, actions) {
     $('pop').textContent = `${used}/${cap}`;
     $('pop').className = used >= cap ? 'full' : '';
     $('clock').textContent = clock(w.time);
-    const gains = Object.entries(RESOURCES).filter(([k]) => w.clans[0].bonus[k] > 0);
-    $('bonus').innerHTML = gains.map(([k, r]) => `<i title="${r.name}: ${r.hint(w.clans[0].bonus[k])}" data-icon style="background-image:url(${icon(r.icon)})"></i>`).join('');
+    const gains = Object.entries(RESOURCES).filter(([k]) => w.clans[0].bonus[k] > 0 || w.clans[0].stock[k] >= 1);
+    $('bonus').innerHTML = gains.map(([k, r]) => `<i title="${r.name}: ${r.hint(w.clans[0].bonus[k])}" data-icon style="background-image:url(${icon(r.icon)})"></i>${k === 'silver' ? '' : `<small>${Math.floor(w.clans[0].stock[k])}</small>`}`).join('');
     $('speed').textContent = game.speed + 'x';
     $('mute').innerHTML = img(game.sound.muted ? 'mute' : 'sound');
     if (game.clan && !w.clans[game.clan].alive) game.clan = null;
@@ -220,7 +267,7 @@ export function createHud(game, actions) {
     const ok = offers.map((f) => f.from + f.kind).join();
     if (ok !== offerKey) {
       offerKey = ok;
-      $('offers').innerHTML = offers.map((f) => `<div class="plate offer" style="--c:${clanOf(f.from).color}"><p>${img(f.kind === 'peace' ? 'neutral' : 'pact')}<b>${clanOf(f.from).name}</b> ${f.kind === 'peace' ? 'pede paz' : 'propõe um pacto: comércio e não agressão'}</p><div class="row"><button class="on" data-yes="1" data-from="${f.from}">Aceitar</button><button data-yes="0" data-from="${f.from}">Recusar</button><small data-left></small></div></div>`).join('');
+      $('offers').innerHTML = offers.map((f) => `<div class="plate offer" style="--c:${clanOf(f.from).color}"><p>${f.kind === 'trade' ? good(f.k) : img(f.kind === 'peace' ? 'neutral' : 'pact')}<b>${clanOf(f.from).name}</b> ${f.kind === 'trade' ? `quer comprar ${f.n} de ${GOODS[f.k].toLowerCase()} por ${f.m} de prata` : f.kind === 'peace' ? 'pede paz' : 'propõe um pacto: comércio e não agressão'}</p><div class="row"><button class="on" data-yes="1" data-kind="${f.kind}" data-from="${f.from}">Aceitar</button><button data-yes="0" data-kind="${f.kind}" data-from="${f.from}">Recusar</button><small data-left></small></div></div>`).join('');
     }
     $('offers').querySelectorAll('[data-left]').forEach((el, i) => { el.textContent = `${Math.ceil(offers[i].until - w.time)} s`; });
     const idle = actions.idleTroops().length;
@@ -245,7 +292,7 @@ export function createHud(game, actions) {
       set('[data-hp]', t.hp / maxHp(t));
       $('panel').querySelector('[data-hpt]').textContent = `${Math.ceil(t.hp)}/${Math.round(maxHp(t))}`;
       if (t.owner === 0) {
-        const L = LEVELS[t.level], left = (L.grow - t.grow) / FOCUS[t.focus].grow;
+        const L = LEVELS[t.level], left = (L.grow - t.grow) / growth(w, t);
         set('[data-grow]', t.level < 3 ? t.grow / L.grow : 1);
         $('panel').querySelector('[data-growt]').textContent = t.level < 3 ? (w.time - t.lastHit < 8 && t.lastHit > 0 ? 'sob ataque' : clock(left)) : '';
         set('[data-train]', t.progress);
@@ -259,7 +306,7 @@ export function createHud(game, actions) {
 
   const HELP = `<dl><dt>Arrastar</dt><dd>Selecionar tropas</dd><dt>Botão direito</dt><dd>Mover, atacar, embarcar</dd>
     <dt>A + clique</dt><dd>Avançar atacando</dd><dt>Shift</dt><dd>Encadear ordens</dd>
-    <dt>Q W E R</dt><dd>Recrutar na cidade</dd><dt>T · C</dt><dd>Treinar o clã · relações</dd><dt>Shift + 1-9</dt><dd>Criar grupo (1-9 chama)</dd>
+    <dt>Q W E R</dt><dd>Recrutar na cidade</dd><dt>T · C · X</dt><dd>Treinar · relações · recursos</dd><dt>Shift + 1-9</dt><dd>Criar grupo (1-9 chama)</dd>
     <dt>F · H · .</dt><dd>Exército · capital · paradas</dd><dt>G</dt><dd>Recolher às cidades</dd><dt>Espaço</dt><dd>Ir ao último alerta</dd>
     <dt>Setas ou borda</dt><dd>Mover a câmera</dd><dt>Roda</dt><dd>Zoom</dd></dl>`;
 

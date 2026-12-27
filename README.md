@@ -35,7 +35,7 @@ Opcional no menu e sempre ligada no Viking. Você só vê o que está perto das 
 | Exército inteiro / capital | `F` / `H` |
 | Recolher às cidades as tropas selecionadas, ou todas (3 para Defesa, 2 para Economia, 1 para Militar) | `G` |
 | Recrutar na cidade selecionada | `Q` `W` `E` `R` |
-| Treinar o clã inteiro / relações entre os clãs | `T` / `C` |
+| Treinar o clã inteiro / relações entre os clãs / recursos | `T` / `C` / `X` |
 | Criar grupo / chamar grupo | `Shift`+`1`-`9` / `1`-`9` |
 | Câmera | Setas, borda da tela, botão do meio, minimapa |
 | Zoom / velocidade / pausa / som | Roda do mouse / `V` / `P` / `M` |
@@ -51,6 +51,8 @@ O painel `T` divide um pedido entre todas as suas cidades: peso 3 para foco Mili
 ## Ilhas e recursos
 
 Cada ilha tem um recurso, com riqueza de 1 a 3 estrelas. Ter cidades nela dá o bônus ao clã inteiro, sozinho: Ferro (dano), Madeira (drakkars), Terra fértil (crescimento e tropas) ou Prata (renda). A ilha central é a mais rica e a mais guardada.
+
+Ferro, madeira e comida também enchem um estoque. No painel `X` você gasta esse estoque em seis pesquisas de três níveis (treinamento, dano, cidades, drakkars, limite de tropas e crescimento) e troca recursos com os outros clãs. O preço sobe quando falta estoque ao vendedor e quando ele não gosta de você. Não há comércio com quem está em guerra com você ou odeia você. Os rivais pesquisam, trocam entre si e às vezes propõem comprar de você.
 
 ## Guerra e honra
 
@@ -74,7 +76,7 @@ Para repetir um mapa, use `?seed=6` no endereço.
 |---|---|
 | `config.js` | Números do jogo: tropas, cidades, focos |
 | `map.js`, `path.js` | Ilhas e rotas |
-| `sim.js`, `diplomacy.js`, `ai.js` | Regras, relações e clãs de IA, sem depender do navegador |
+| `sim.js`, `diplomacy.js`, `economy.js`, `ai.js` | Regras, relações, estoque e pesquisas, e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `fog.js` | O que o jogador enxerga com a névoa |
 | `render.js`, `hud.js`, `main.js` | Tela, interface e controles |

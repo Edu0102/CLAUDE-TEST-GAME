@@ -59,3 +59,18 @@ export const RESOURCES = {
   fertile: { name: 'Terra fértil', icon: 'fertile', grow: 0.2, pop: 4, hint: (n) => `Cidades crescem ${Math.round(n * 20)}% mais rápido, +${Math.floor(n * 4)} tropas` },
   silver: { name: 'Prata', icon: 'mine', silver: 0.9, hint: (n) => `+${(n * 0.9).toFixed(1)} prata/s` },
 };
+
+// Recursos que viram estoque: RATE por segundo e por ponto de riqueza. Prata já é a moeda.
+export const STOCKS = ['iron', 'timber', 'fertile'];
+export const GOODS = { iron: 'Ferro', timber: 'Madeira', fertile: 'Comida', silver: 'Prata' };
+export const RATE = 0.25;
+export const TECH_MAX = 3;
+// gain por nível; main paga todos os níveis, second entra do nível 2 em diante
+export const RESEARCH = {
+  forge: { name: 'Forja', main: 'iron', second: 'timber', gain: 0.12, hint: (n) => `Treinamento ${Math.round(n * 100)}% mais rápido` },
+  blades: { name: 'Lâminas', main: 'iron', second: 'fertile', gain: 0.08, hint: (n) => `+${Math.round(n * 100)}% de dano das tropas` },
+  walls: { name: 'Paliçadas', main: 'timber', second: 'iron', gain: 0.15, hint: (n) => `Cidades resistem ${Math.round(n * 100)}% mais` },
+  sails: { name: 'Velas', main: 'timber', second: 'fertile', gain: 0.12, hint: (n) => `Drakkars ${Math.round(n * 100)}% mais rápidos` },
+  barns: { name: 'Celeiros', main: 'fertile', second: 'timber', gain: 6, hint: (n) => `+${Math.round(n)} tropas no limite` },
+  feasts: { name: 'Banquetes', main: 'fertile', second: 'iron', gain: 0.15, hint: (n) => `Cidades crescem ${Math.round(n * 100)}% mais rápido` },
+};
