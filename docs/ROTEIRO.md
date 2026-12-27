@@ -4,7 +4,7 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-- **Rituais, parte 2** (`feat/rituais-clas`): um ritual exclusivo por clã e o reforço da Serpente (altar pronto, 50% mais Fé, veneno em quem ataca suas cidades, foco em economia fora de combate e sem pressa por torres). Em 32 partidas simuladas, o clã venceu 6 e foi o primeiro a cair em 7; na v0.21.0, venceu 0 e caiu primeiro em 12.
+Nenhuma no momento.
 
 ## Ideias para depois
 
