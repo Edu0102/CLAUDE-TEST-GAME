@@ -4,7 +4,8 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-1. **Celular**: gestos e painéis (`feat/celular`). Depois: APK para Android.
+1. **Celular**: gestos e painéis (`feat/celular`).
+2. **Aplicativo Android**: projeto do Android Studio em `android/` (`feat/android`, parte de `feat/celular`). Falta: APK assinado para distribuir.
 
 ## Ideias para depois
 

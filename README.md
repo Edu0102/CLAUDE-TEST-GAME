@@ -70,6 +70,10 @@ Machado vence Lança, Lança vence Arco, Arco vence Machado.
 
 Botões substituem o teclado: exército inteiro, capital, grupos (`+1` a `+3` guardam), avançar, encadear ordens, ponto de encontro da cidade e `✕` para limpar a seleção.
 
+### Aplicativo Android
+
+A pasta `android/` é um projeto do Android Studio: abra essa pasta, espere a sincronização, escolha o emulador ou o celular ligado por USB e aperte Run. O jogo vai dentro do aplicativo e funciona sem internet nem servidor. Os arquivos são copiados daqui a cada compilação, então não há segunda versão do código. Precisa do Android 8 ou mais novo, com o Android System WebView atualizado.
+
 ## Treinar o clã
 
 O painel `T` divide um pedido entre todas as suas cidades: peso 3 para foco Militar, 2 para Defesa e 1 para Economia. O que não cabe na fila de uma cidade (10 tropas) passa para as outras, na mesma ordem.
