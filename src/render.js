@@ -210,6 +210,9 @@ export function createRenderer(canvas, overlay) {
   const mark = (x, y, color) => marks.push({ x, y, color, t: 0 });
 
   const put = (s, x, y) => g.drawImage(s.canvas, Math.round(x) - s.ax, Math.round(y) - s.ay);
+  // quadro do trabalho: rate quadros por segundo, com fase própria
+  const toil = (time, rate, phase) => (calm.matches ? 0 : Math.floor(time * rate + phase) % art.TOIL);
+  const progress = (work) => (work ? Math.min(1, (world.time - work.at) / RISE) : 1);
   // obra: o desenho novo sobe do chão por trás do andaime e cobre o antigo
   function raise({ s, old, p, x, y, yard: [side, floor, posts, gap] }) {
     x = Math.round(x);
@@ -257,9 +260,6 @@ export function createRenderer(canvas, overlay) {
     g.globalAlpha = 1;
   }
 
-  // quadro do trabalho: rate quadros por segundo, com fase própria
-  const toil = (time, rate, phase) => (calm.matches ? 0 : Math.floor(time * rate + phase) % art.TOIL);
-  const progress = (work) => (work ? Math.min(1, (world.time - work.at) / RISE) : 1);
   const housesOf = (t) => Math.min(t.plots.length, Math.floor(((t.level + (t.level < 3 ? t.grow / LEVELS[t.level].grow : 0)) / 3) * t.plots.length + 0.35));
 
   function draw(state, k, dt, time) {
