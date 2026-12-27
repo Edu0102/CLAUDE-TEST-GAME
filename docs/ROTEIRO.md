@@ -10,6 +10,7 @@ Nenhuma no momento.
 
 - **Desenhar a formação**: com um grupo ou exército selecionado, um botão deixa o jogador traçar no mapa a formação em que as tropas se posicionam. Sem desenho nem data. Deve funcionar com mouse e com toque.
 - **Torre arqueira**: cada vila tem 2 lugares, sorteados com o mapa, onde dá para construir uma torre. Ela atira nos inimigos, conta para a visão na névoa de guerra e é construída e melhorada com prata e madeira, bem cara para o começo da partida. A definir no desenho: alcance, níveis, se pode ser destruída ou tomada, e se os rivais também constroem.
+- **Marcas de batalha**: a chuva lava o sangue do chão e tinge as poças. Onde já houve muito sangue, as próximas batalhas deixam ossos, machados e escudos largados. Só visual.
 - **APK assinado**: o atual é de teste; para distribuir, falta a assinatura definitiva.
 
 ## Próxima grande atualização: Rituais/Religião
