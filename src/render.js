@@ -59,7 +59,9 @@ export function createRenderer(canvas, overlay) {
   const o = overlay.getContext('2d');
   const view = { x: 0, y: 0, zoom: innerWidth > 1700 ? 3 : 2, w: 0, h: 0 };
   let world, terrain, scenery, mini, shake = 0, fog = null, veil, haze, mist;
-  let bits = [], ghosts = [], marks = [];
+  let bits = [], ghosts = [], marks = [], stains = [];
+  const RED = ['#8f1f28', '#b52a2c', '#d8413a'];
+  const STAIN_LIFE = 40; // segundos até a mancha sumir
 
   const clouds = make(512, 384, (c) => {
     c.fillStyle = '#0b1a33';
@@ -142,6 +144,7 @@ export function createRenderer(canvas, overlay) {
     bits = [];
     ghosts = [];
     marks = [];
+    stains = [];
     terrain = art.buildTerrain(w.map);
     scenery = Array.from({ length: H }, () => []);
     for (const m of art.buildMountains(w.map)) scenery[Math.floor(m.y / TILE)].push(m);
@@ -158,6 +161,15 @@ export function createRenderer(canvas, overlay) {
   }
 
   // ---------- partículas ----------
+  // sangue de tropas e cidadãos; drakkars e cidades não sangram
+  function bleed(e, dead) {
+    if (!seen(e.x, e.y, 12)) return;
+    burst(e.x, e.y, dead ? 16 : 5, RED, 42, dead ? 0.7 : 0.45, 130);
+    if (!dead && Math.random() > 0.12) return;
+    const s = art.stainSprite(dead, (Math.random() * 6) | 0);
+    stains.push({ s, x: (e.x + (Math.random() - 0.5) * 0.8) * TILE, y: (e.y + (Math.random() - 0.5) * 0.5) * TILE, at: world.time });
+  }
+
   function burst(x, y, n, colors, speed = 30, life = 0.5, gravity = 90) {
     if (!seen(x, y)) return;
     for (let i = 0; i < n; i++) {
@@ -167,6 +179,8 @@ export function createRenderer(canvas, overlay) {
   }
   function onEvent(e) {
     if (fog && e.x !== undefined && !fog.sees(e.x, e.y)) return;
+    const body = e.type === 'hit' ? e.target : e.type === 'death' ? e.unit : e.type === 'slain' ? e.folk : null;
+    if (body && body.kind !== 'town' && body.type !== 'ship') bleed(e, e.type !== 'hit');
     if (e.type === 'hit') burst(e.x, e.y, e.target.kind === 'town' ? 4 : 3, e.target.kind === 'town' ? ['#b98a52', '#7d5a3a', '#d9c08c'] : e.target.type === 'ship' ? ['#a9733f', '#e8d4a0'] : ['#c9412f', '#f6e3b8'], 34, 0.35);
     else if (e.type === 'death') {
       const u = e.unit;
@@ -233,6 +247,14 @@ export function createRenderer(canvas, overlay) {
     art.drawWater(g, world.map, box, time);
 
     for (const t of allTowns) if (seen(t.dock.lx, t.dock.ly, 4)) put(art.dockSprite(t.dock.wx - t.dock.lx, t.dock.wy - t.dock.ly), t.dock.lx * TILE + 8, t.dock.ly * TILE + 8);
+
+    stains = stains.filter((m) => world.time - m.at < STAIN_LIFE);
+    for (const m of stains) {
+      if (!seen(m.x / TILE, m.y / TILE)) continue;
+      g.globalAlpha = 0.85 * Math.min(1, (STAIN_LIFE - world.time + m.at) / 12);
+      put(m.s, m.x, m.y);
+    }
+    g.globalAlpha = 1;
 
     // sombras de nuvem
     g.globalAlpha = 0.11;
