@@ -1,10 +1,10 @@
 import {
-  DT, W, H, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, FOCUS, RAGNAROK, RESOURCES,
+  DT, W, H, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, FOCUS, RESOURCES, MODES,
 } from './config.js';
 import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
 import { think } from './ai.js';
-import { initDiplomacy, tickDiplomacy, foe, surprise, trade, like, others } from './diplomacy.js';
+import { initDiplomacy, tickDiplomacy, foe, surprise, trade, like, others, startDoom } from './diplomacy.js';
 
 const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
 const TOWN_RANGE = 6.5;
@@ -33,7 +33,15 @@ export function createWorld(seed) {
   }
   updateBonus(w);
   initDiplomacy(w);
+  setMode(w, 'normal');
   return w;
+}
+
+// Dificuldade; só antes do primeiro tick
+export function setMode(w, name) {
+  w.mode = name;
+  w.clans.forEach((c, o) => { c.boost = o ? MODES[name].boost : 1; });
+  if (name === 'viking') startDoom(w);
 }
 
 // Pontos de cada recurso por clã; só muda quando uma cidade troca de dono
@@ -282,7 +290,7 @@ export function setFocus(town, focus) {
 }
 
 // ---------- combate ----------
-export const siege = (w) => 1 + Math.max(0, w.time - RAGNAROK) / 240;
+export const siege = (w) => (w.doom ? 1 + (w.time - w.doomAt) / 240 : 1);
 
 function damage(w, target, amount, from) {
   if (target.hp <= 0) return;
@@ -532,7 +540,7 @@ function tickTown(w, t) {
   if (w.time - t.lastHit > REPAIR_DELAY) {
     t.hp = Math.min(maxHp(t), t.hp + maxHp(t) * 0.005 * F.repair * DT);
     // aldeias neutras crescem devagar e só até Vila
-    if (clan || t.level < 1) t.grow += DT * (clan ? F.grow * (1 + clan.bonus.fertile * RESOURCES.fertile.grow) : 0.25);
+    if (clan || t.level < 1) t.grow += DT * (clan ? F.grow * clan.boost * (1 + clan.bonus.fertile * RESOURCES.fertile.grow) : 0.25);
     if (t.grow >= L.grow) {
       const frac = t.hp / maxHp(t);
       t.level++;
@@ -573,7 +581,7 @@ export function tick(w) {
   if (w.winner !== null) return;
   w.time += DT;
   tickDiplomacy(w, DT);
-  w.clans.forEach((c, o) => { if (c.alive) c.silver += income(w, o) * DT; });
+  w.clans.forEach((c, o) => { if (c.alive) c.silver += income(w, o) * c.boost * DT; });
   for (const t of w.towns) tickTown(w, t);
   for (const u of w.units.slice()) {
     if (!alive(u)) continue;
