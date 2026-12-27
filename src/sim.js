@@ -4,6 +4,7 @@ import {
 import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
 import { think } from './ai.js';
+import { initDiplomacy, tickDiplomacy, foe, surprise, trade, like, others } from './diplomacy.js';
 
 const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
 const TOWN_RANGE = 6.5;
@@ -31,6 +32,7 @@ export function createWorld(seed) {
     army.forEach((type, i) => spawn(w, type, t.owner, at[i][0] + 0.5, at[i][1] + 0.5));
   }
   updateBonus(w);
+  initDiplomacy(w);
   return w;
 }
 
@@ -66,7 +68,7 @@ export const popUsed = (w, o) => w.units.reduce((s, u) => s + (u.owner === o ? u
   + townsOf(w, o).reduce((s, t) => s + t.queue.filter((q) => q.type !== 'ship').length, 0);
 export const fleetSize = (w, o) => w.units.filter((u) => u.owner === o && u.type === 'ship').length
   + townsOf(w, o).reduce((s, t) => s + t.queue.filter((q) => q.type === 'ship').length, 0);
-export const income = (w, o) => 1 + w.clans[o].bonus.silver * RESOURCES.silver.silver
+export const income = (w, o) => 1 + w.clans[o].bonus.silver * RESOURCES.silver.silver + trade(w, o)
   + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].silver * FOCUS[t.focus].silver, 0);
 export const costOf = (w, town, type) => Math.round(UNITS[type].cost * FOCUS[town.focus].cost
   * (type === 'ship' ? Math.max(0.4, 1 - w.clans[town.owner].bonus.timber * RESOURCES.timber.cost) : 1));
@@ -156,6 +158,10 @@ export function orderMove(w, units, x, y, { attack = false, queue = false } = {}
 }
 
 export function orderAttack(w, units, target, queue = false) {
+  if (!units.length) return null;
+  const me = units[0].owner;
+  // atacar quem não é inimigo abre a guerra sem aviso
+  if (me !== target.owner && !foe(w, me, target.owner)) surprise(w, me, target.owner);
   const away = [];
   for (const u of units) {
     if (target.region > 0 && u.type === 'ship' && u.cargo.length) give(u, unloadOrder(w, target.region, target.x, target.y, target), queue);
@@ -265,7 +271,12 @@ function capture(w, t, by) {
   w.events.push({ type: 'capture', x: t.x, y: t.y, town: t, from, by });
   // flechas e ordens antigas não podem ferir a cidade recém-tomada pelo próprio clã
   w.arrows = w.arrows.filter((a) => a.target !== t);
-  if (from === NEUTRAL || townsOf(w, from).length) return;
+  if (from === NEUTRAL) return;
+  if (w.clans[by]) {
+    like(w, from, by, -25);
+    for (const c of others(w, by)) if (c !== from && foe(w, c, from)) like(w, c, by, 10);
+  }
+  if (townsOf(w, from).length) return;
   w.clans[from].alive = false;
   for (const u of w.units) if (u.owner === from) { u.hp = 0; for (const c of u.cargo ?? []) c.hp = 0; w.events.push({ type: 'death', x: u.x, y: u.y, unit: u }); }
   w.events.push({ type: 'fall', clan: from, by });
@@ -290,18 +301,18 @@ function strike(w, u, t) {
   else damage(w, t, dmg, u);
 }
 
-const hostile = (u, t) => t && alive(t) && t.owner !== u.owner;
+const hostile = (w, u, t) => t && alive(t) && foe(w, u.owner, t.owner);
 
 function nearestEnemy(w, u, radius, reach) {
   let best = null, bd = radius;
   for (const e of w.units) {
-    if (e.owner === u.owner || e.hp <= 0) continue;
+    if (e.hp <= 0 || !foe(w, u.owner, e.owner)) continue;
     const d = gap(u, e);
     if (d < bd && reach(e, d)) { bd = d; best = e; }
   }
   if (best || u.kind === 'town' || u.owner === NEUTRAL) return best;
   for (const e of w.towns) {
-    if (e.owner === u.owner) continue;
+    if (!foe(w, u.owner, e.owner)) continue;
     const d = gap(u, e);
     if (d < bd && reach(e, d)) { bd = d; best = e; }
   }
@@ -376,7 +387,7 @@ function finish(u) {
 function act(w, u) {
   const o = u.order, s = UNITS[u.type];
   const scan = () => {
-    if (hostile(u, u.target) && gap(u, u.target) < AGGRO + 2) return u.target;
+    if (hostile(w, u, u.target) && gap(u, u.target) < AGGRO + 2) return u.target;
     u.target = null;
     if (w.time < u.scan) return null;
     u.scan = w.time + 0.35;
@@ -401,10 +412,10 @@ function act(w, u) {
     if (t && fight(w, u, (u.chase ??= {}), t)) { o.field = null; o.best = undefined; return; }
     if (goTo(w, u, o, o.x, o.y, o.fx, o.fy)) finish(u);
   } else if (o.type === 'attack') {
-    if (!hostile(u, o.target)) return finish(u);
+    if (!hostile(w, u, o.target)) return finish(u);
     // cercando uma cidade, primeiro os guardas que estão em cima
     if (o.target.kind === 'town' && u.region > 0) {
-      if (!hostile(u, u.target) || gap(u, u.target) > GUARD_RANGE + 1) u.target = null;
+      if (!hostile(w, u, u.target) || gap(u, u.target) > GUARD_RANGE + 1) u.target = null;
       if (!u.target && w.time >= u.scan) {
         u.scan = w.time + 0.35;
         u.target = nearestEnemy(w, u, GUARD_RANGE, (e, d) => e.kind !== 'town' && (e.region === u.region || d <= s.range));
@@ -447,7 +458,7 @@ function land(w, ship, o) {
     w.units.push(u);
   });
   w.events.push({ type: 'splash', x: ship.x, y: ship.y, owner: ship.owner });
-  if (o.target && o.target.owner !== ship.owner && o.target.hp > 0) orderAttack(w, crew, o.target);
+  if (hostile(w, ship, o.target)) orderAttack(w, crew, o.target);
   else formation(w, crew, o.region, Math.floor(o.x), Math.floor(o.y), true, false);
   finish(ship);
 }
@@ -517,8 +528,8 @@ function heal(w, u) {
 
 export function tick(w) {
   if (w.winner !== null) return;
-  if (w.time < RAGNAROK && w.time + DT >= RAGNAROK) w.events.push({ type: 'ragnarok' });
   w.time += DT;
+  tickDiplomacy(w, DT);
   w.clans.forEach((c, o) => { if (c.alive) c.silver += income(w, o) * DT; });
   for (const t of w.towns) tickTown(w, t);
   for (const u of w.units.slice()) {
@@ -534,7 +545,7 @@ export function tick(w) {
     const k = Math.min(1, a.t / a.dur);
     a.x = a.x0 + (a.target.x - a.x0) * k;
     a.y = a.y0 + (a.target.y - a.y0) * k;
-    if (k === 1 && alive(a.target) && a.target.owner !== a.from.owner) damage(w, a.target, a.dmg, a.from);
+    if (k === 1 && alive(a.target) && foe(w, a.from.owner, a.target.owner)) damage(w, a.target, a.dmg, a.from);
   }
   w.arrows = w.arrows.filter((a) => a.t < a.dur);
   w.units = w.units.filter(alive);

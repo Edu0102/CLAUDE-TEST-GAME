@@ -1,0 +1,145 @@
+import { NEUTRAL, RAGNAROK } from './config.js';
+
+// Relação entre dois clãs: 'neutral' | 'war' | 'pact'. warAt marca guerra declarada que ainda vai começar.
+export const WARN = 20, TRIBUTE = 100, OFFER_TIME = 30, SURPRISE = 25, BETRAY = 40, DISHONOR = 25;
+const CLANS4 = [0, 1, 2, 3];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export function initDiplomacy(w) {
+  w.rel = CLANS4.map(() => CLANS4.map(() => null));
+  for (const a of CLANS4) for (const b of CLANS4) if (a < b) w.rel[a][b] = w.rel[b][a] = { state: 'neutral', since: 0, warAt: null };
+  w.opinion = CLANS4.map(() => [0, 0, 0, 0]);
+  w.offers = [];
+  for (const c of w.clans) c.honor = 50;
+}
+
+export const relation = (w, a, b) => w.rel[a]?.[b];
+export const foe = (w, a, b) => a !== b && (a === NEUTRAL || b === NEUTRAL || w.rel[a][b].state === 'war');
+export const others = (w, o) => CLANS4.filter((c) => c !== o && w.clans[c].alive);
+export const wars = (w, o) => others(w, o).filter((c) => w.rel[o][c].state === 'war' || w.rel[o][c].warAt !== null);
+export const pacts = (w, o) => others(w, o).filter((c) => w.rel[o][c].state === 'pact');
+// comércio: rende mais com quem tem honra
+export const trade = (w, o) => pacts(w, o).reduce((s, c) => s + 0.4 + w.clans[c].honor / 100, 0);
+
+export const like = (w, who, about, by) => { w.opinion[who][about] = clamp(w.opinion[who][about] + by, -100, 100); };
+export const addHonor = (w, o, by) => { w.clans[o].honor = clamp(w.clans[o].honor + by, 0, 100); };
+const say = (w, type, data) => w.events.push({ type, ...data });
+
+function set(w, a, b, state) {
+  Object.assign(w.rel[a][b], { state, since: w.time, warAt: null });
+  w.offers = w.offers.filter((f) => !(f.from === a && f.to === b) && !(f.from === b && f.to === a));
+}
+
+function startWar(w, a, b) {
+  set(w, a, b, 'war');
+  like(w, b, a, -45);
+  // amigos do atacado não gostam; inimigos dele aplaudem
+  for (const c of others(w, a)) if (c !== b) like(w, c, a, w.rel[c][b].state === 'pact' ? -25 : w.rel[c][b].state === 'war' ? 20 : 0);
+  if (w.clans[b].honor < DISHONOR) addHonor(w, a, 6);
+  say(w, 'war', { a, b });
+}
+
+function breakPact(w, a, b) {
+  if (w.rel[a][b].state !== 'pact') return false;
+  addHonor(w, a, -BETRAY);
+  like(w, b, a, -60);
+  for (const c of others(w, a)) if (c !== b) like(w, c, a, -20);
+  set(w, a, b, 'neutral');
+  say(w, 'betray', { a, b });
+  return true;
+}
+
+// Guerra avisada: sem custo, mas o alvo tem WARN segundos para se preparar
+export function declareWar(w, a, b) {
+  const r = relation(w, a, b);
+  if (r.state === 'war' || r.warAt !== null) return 'Vocês já estão em guerra';
+  breakPact(w, a, b);
+  r.warAt = w.time + WARN;
+  r.by = a;
+  say(w, 'declare', { a, b });
+  return null;
+}
+
+// Ataque sem aviso: guerra na hora, e todos ficam sabendo
+export function surprise(w, a, b) {
+  if (foe(w, a, b)) return;
+  // só quem recebeu o aviso pode bater primeiro sem perder honra
+  const provoked = w.rel[a][b].warAt !== null && w.rel[a][b].by === b;
+  const traitor = breakPact(w, a, b);
+  if (!provoked && !traitor) {
+    addHonor(w, a, -SURPRISE);
+    for (const c of others(w, a)) if (c !== b) like(w, c, a, -12);
+    say(w, 'surprise', { a, b });
+  }
+  startWar(w, a, b);
+}
+
+export function sendTribute(w, a, b) {
+  if (w.clans[a].silver < TRIBUTE) return 'Prata insuficiente';
+  w.clans[a].silver -= TRIBUTE;
+  w.clans[b].silver += TRIBUTE;
+  like(w, b, a, 18);
+  say(w, 'tribute', { a, b });
+  return null;
+}
+
+// Vontade do clã `me` de aceitar a proposta de `from`; positivo aceita
+export function willing(w, me, from, kind) {
+  const op = w.opinion[me][from], honor = w.clans[from].honor;
+  const size = (o) => w.towns.filter((t) => t.owner === o).length;
+  const shared = wars(w, me).some((c) => c !== from && wars(w, from).includes(c));
+  if (kind === 'peace') {
+    const tired = (w.time - w.rel[me][from].since) / 6;
+    return op * 0.5 + tired - 25 + (honor - 50) * 0.4 + (size(from) - size(me)) * 9 + (wars(w, me).length - 1) * 18;
+  }
+  return honor < DISHONOR + 5 ? -100 : op + (honor - 50) * 0.6 - 18 + (shared ? 30 : 0);
+}
+
+export function propose(w, from, to, human = false) {
+  const r = relation(w, from, to);
+  if (w.time >= RAGNAROK) return 'No Ragnarök não há acordos';
+  if (r.state === 'pact') return 'Vocês já têm um pacto';
+  if (r.warAt !== null) return 'A guerra já foi declarada';
+  if (w.time < (r.askAt ?? 0)) return 'Eles ainda pensam na última proposta';
+  const kind = r.state === 'war' ? 'peace' : 'pact';
+  r.askAt = w.time + OFFER_TIME;
+  if (human) {
+    w.offers.push({ from, to, kind, until: w.time + OFFER_TIME });
+    say(w, 'offer', { a: from, b: to, kind });
+  } else if (willing(w, to, from, kind) > 0) agree(w, from, to, kind);
+  else say(w, 'refuse', { a: from, b: to, kind });
+  return null;
+}
+
+function agree(w, a, b, kind) {
+  set(w, a, b, kind === 'peace' ? 'neutral' : 'pact');
+  like(w, a, b, 15);
+  like(w, b, a, 15);
+  say(w, kind, { a, b });
+}
+
+export function answer(w, offer, yes) {
+  if (!w.offers.includes(offer)) return;
+  w.offers = w.offers.filter((f) => f !== offer);
+  if (yes) agree(w, offer.from, offer.to, offer.kind);
+  else { like(w, offer.from, offer.to, -8); say(w, 'refuse', { a: offer.from, b: offer.to, kind: offer.kind }); }
+}
+
+export function tickDiplomacy(w, dt) {
+  if (w.time >= RAGNAROK) {
+    if (w.doom) return;
+    w.doom = true;
+    for (const a of CLANS4) for (const b of CLANS4) if (a < b) set(w, a, b, 'war');
+    say(w, 'ragnarok', {});
+    return;
+  }
+  w.offers = w.offers.filter((f) => f.until > w.time && w.clans[f.from].alive);
+  for (const a of CLANS4) for (const b of CLANS4) {
+    if (a >= b || !w.clans[a].alive || !w.clans[b].alive) continue;
+    const r = w.rel[a][b];
+    if (r.warAt !== null && w.time >= r.warAt) startWar(w, r.by, r.by === a ? b : a);
+    if (r.state === 'pact') for (const [x, y] of [[a, b], [b, a]]) { addHonor(w, x, dt / 40); like(w, x, y, dt / 12); }
+    // a opinião volta devagar para o que a honra do outro merece
+    if (r.state === 'neutral') for (const [x, y] of [[a, b], [b, a]]) like(w, x, y, Math.sign((w.clans[y].honor - 50) * 0.6 - w.opinion[x][y]) * dt / 10);
+  }
+}

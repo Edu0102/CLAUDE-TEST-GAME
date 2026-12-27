@@ -10,6 +10,7 @@ function quiet(seed = 1) {
   const w = createWorld(seed);
   for (const c of w.clans) c.style = null;
   w.units = [];
+  for (const r of w.rel.flat()) if (r) r.state = 'war';
   return w;
 }
 const run = (w, seconds, until = () => false) => {

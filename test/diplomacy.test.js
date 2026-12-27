@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DT, RAGNAROK } from '../src/config.js';
+import { createWorld, tick, spawn, orderAttack, townsOf, income } from '../src/sim.js';
+import { foe, declareWar, surprise, propose, answer, sendTribute, willing, WARN } from '../src/diplomacy.js';
+
+function calm(seed = 1) {
+  const w = createWorld(seed);
+  for (const c of w.clans) c.style = null;
+  w.units = [];
+  return w;
+}
+const run = (w, s) => { for (let t = 0; t < s; t += DT) tick(w); };
+
+test('clãs neutros não se atacam sozinhos', () => {
+  const w = calm(), t = townsOf(w, 0)[0];
+  const a = spawn(w, 'axe', 0, t.tx + 0.5, t.ty + 3.5), b = spawn(w, 'axe', 1, t.tx + 1.5, t.ty + 3.5);
+  run(w, 10);
+  assert.deepEqual([a.hp, b.hp], [a.maxHp, b.maxHp]);
+});
+
+test('guerra declarada começa depois do aviso e não custa honra', () => {
+  const w = calm();
+  declareWar(w, 0, 1);
+  run(w, WARN - 1);
+  assert.equal(foe(w, 0, 1), false);
+  run(w, 2);
+  assert.equal(foe(w, 0, 1), true);
+  assert.equal(foe(w, 0, 2), false);
+  assert.equal(w.clans[0].honor, 50);
+});
+
+test('ataque sem aviso custa honra, mesmo durante o próprio aviso; o avisado pode bater primeiro', () => {
+  const w = calm(), t = townsOf(w, 1)[0];
+  orderAttack(w, [spawn(w, 'axe', 0, t.tx + 0.5, t.ty + 3.5)], t);
+  assert.equal(foe(w, 0, 1), true);
+  assert.equal(w.clans[0].honor, 25);
+  declareWar(w, 2, 3);
+  surprise(w, 2, 3);
+  assert.equal(w.clans[2].honor, 25);
+  const v = calm();
+  declareWar(v, 2, 3);
+  surprise(v, 3, 2);
+  assert.equal(v.clans[3].honor, 50);
+  assert.equal(foe(v, 2, 3), true);
+});
+
+test('pacto rende comércio; romper custa caro e ninguém mais confia', () => {
+  const w = calm();
+  propose(w, 1, 0, true);
+  assert.equal(w.offers.length, 1);
+  const before = income(w, 0);
+  answer(w, w.offers[0], true);
+  assert.equal(w.rel[0][1].state, 'pact');
+  assert.ok(income(w, 0) > before);
+  declareWar(w, 0, 1);
+  assert.equal(w.clans[0].honor, 10);
+  assert.equal(income(w, 0), before);
+  assert.ok(willing(w, 2, 0, 'pact') < 0);
+});
+
+test('tributo melhora a opinião e proposta vencida some', () => {
+  const w = calm();
+  sendTribute(w, 0, 2);
+  assert.equal(w.clans[0].silver, 100);
+  assert.equal(w.opinion[2][0], 18);
+  sendTribute(w, 0, 2);
+  assert.match(sendTribute(w, 0, 2), /Prata/);
+  propose(w, 3, 0, true);
+  assert.match(propose(w, 3, 0, true), /última proposta/);
+  run(w, 31);
+  assert.equal(w.offers.length, 0);
+});
+
+test('Ragnarök rompe tudo e proíbe acordos', () => {
+  const w = calm();
+  propose(w, 1, 0, true);
+  answer(w, w.offers[0], true);
+  w.time = RAGNAROK - 0.1;
+  run(w, 1);
+  assert.ok(foe(w, 0, 1) && foe(w, 2, 3));
+  assert.match(propose(w, 1, 0, true), /Ragnarök/);
+});
