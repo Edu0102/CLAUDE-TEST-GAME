@@ -22,35 +22,69 @@
   const main = document.querySelector('main'), info = document.querySelector('#info');
   const frames = ['idle', 'walk1', 'walk2', 'attack'], owners = [0, 1, 2, 3, -1];
   const big = (z, s) => { const c = s.canvas.cloneNode(); c.getContext('2d').drawImage(s.canvas, 0, 0); c.style.width = c.width * z + 'px'; return c; };
+  const clamp = (v, n) => Math.max(0, Math.min(n - 1, v));
   const range = (n) => [...Array(n).keys()];
   const views = {
     tropas: () => ['axe', 'spear', 'bow'].flatMap((t) => [...frames.map((f) => big(6, S.unitSprite(t, 0, f))), big(6, S.unitSprite(t, 1, 'idle', true)), ...owners.map((o) => big(2, S.unitSprite(t, o, 'idle')))]),
     navios: () => [...frames.map((f) => big(4, S.unitSprite('ship', 0, f))), ...owners.map((o) => big(3, S.unitSprite('ship', o, 'idle', o % 2)))],
     cidades: () => [...range(4).map((l) => big(4, S.townSprite(l, 0))), ...owners.slice(1).flatMap((o) => range(4).map((l) => big(2, S.townSprite(l, o))))],
     casas: () => [...range(4).flatMap((l) => range(4).map((v) => big(3, S.houseSprite(v, l)))), ...range(4).map((v) => big(4, S.plotSprite(v)))],
-    natureza: () => [...range(4).map((v) => big(5, S.treeSprite(v))), ...range(4).map((v) => big(5, S.rockSprite(v))), ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map((d) => big(3, S.dockSprite(...d)))],
-    icones: () => ['silver', 'pop', 'town', 'eco', 'mil', 'def', 'axe', 'spear', 'bow', 'ship', 'attack', 'stop', 'unload', 'time', 'sound', 'mute', 'pause'].map((n) => big(6, S.iconSprite(n))),
+    natureza: () => [...range(4).map((v) => big(5, S.treeSprite(v))), ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map((d) => big(3, S.dockSprite(...d)))],
+    icones: () => ['silver', 'pop', 'town', 'eco', 'mil', 'def', 'axe', 'spear', 'bow', 'ship', 'attack', 'stop', 'unload', 'time', 'sound', 'mute', 'pause', 'iron', 'timber', 'fertile', 'mine', 'war', 'neutral', 'pact', 'honor', 'tribute'].flatMap((n) => [big(6, S.iconSprite(n)), big(1, S.iconSprite(n))]),
     logo: () => [big(3, S.logoSprite())],
     mapa: scene,
+    montanhas: ridges,
+    recursos: () => ['iron', 'timber', 'fertile', 'silver'].flatMap((k) => [1, 2, 3].flatMap((r) => [big(4, S.resourceSprite(k, r)), big(2, S.resourceSprite(k, r))])),
   };
+
+  // as maiores serras de quatro mapas; ?grade mostra os tiles bloqueados
+  function ridges() {
+    const z = +(q.get('z') ?? 2);
+    return (q.get('seeds') ?? '1,7,42,99').split(',').map((seed) => {
+      const map = makeMap(+seed), rock = (x, y) => map.tiles[idx(x, y)] === ROCK;
+      let t = performance.now();
+      const ground = S.buildTerrain(map), things = S.buildMountains(map);
+      info.textContent += `${seed}: ${(performance.now() - t).toFixed(0)} ms  `;
+      let best = 0, bx = 0, by = 0;
+      const near = (x, y) => range(121).filter((i) => rock(clamp(x + (i % 11) - 5, W), clamp(y + ((i / 11) | 0) - 5, H))).length;
+      for (let y = 7; y < H - 7; y += 2) for (let x = 10; x < W - 10; x += 2) { const n = near(x, y); if (n > best) [best, bx, by] = [n, x, y]; }
+      if (q.has('x')) [bx, by] = [+q.get('x'), +q.get('y')];
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (map.tiles[idx(x, y)] === FOREST) things.push({ s: S.treeSprite((hash2(x, y, 9) * 4) | 0), x: x * TILE + 8 + Math.round((hash2(x, y, 11) - 0.5) * 7), y: y * TILE + 14 + Math.round((hash2(x, y, 12) - 0.5) * 6) });
+        // tropas coladas ao norte e ao sul, o pior caso para a leitura
+        if (rock(x, y) && x % 3 === 0) for (const d of [-1, 1]) if (map.region[idx(x, y + d)] > 0) things.push({ s: S.unitSprite(['axe', 'spear', 'bow'][y % 3], x % 4, 'idle'), x: x * TILE + 8, y: (y + d) * TILE + 8 });
+      }
+      things.sort((a, b) => a.y - b.y);
+      const c = Object.assign(document.createElement('canvas'), { width: 320, height: 224 }), g = c.getContext('2d');
+      c.style.width = 320 * z + 'px';
+      g.translate(160 - bx * TILE, 112 - by * TILE);
+      g.drawImage(ground, 0, 0);
+      for (const { s, x, y } of things) g.drawImage(s.canvas, x - s.ax, y - s.ay);
+      if (q.has('grade')) { g.fillStyle = '#ff204055'; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (rock(x, y)) g.fillRect(x * TILE, y * TILE, 16, 16); }
+      return c;
+    });
+  }
 
   function scene() {
     const map = makeMap(+(q.get('seed') ?? 7)), z = +(q.get('z') ?? 2);
     let t = performance.now();
     const ground = S.buildTerrain(map);
     info.textContent = `buildTerrain ${(performance.now() - t).toFixed(0)} ms`;
+    t = performance.now();
+    const mountains = S.buildMountains(map);
+    info.textContent += `, buildMountains ${(performance.now() - t).toFixed(0)} ms (${mountains.length} peças)`;
     const c = Object.assign(document.createElement('canvas'), { width: 700, height: 450 });
     c.style.width = 700 * z + 'px';
     if (q.has('tudo')) { c.width = W * TILE / 2; c.height = H * TILE / 2; c.style.width = ''; c.getContext('2d').drawImage(ground, 0, 0, c.width, c.height); return [c]; }
     const t0 = map.towns[+(q.get('t') ?? 0)];
     const view = { x: (+(q.get('x') ?? t0.x - 21)) * TILE, y: (+(q.get('y') ?? t0.y - 13)) * TILE, w: 700, h: 450 };
-    const things = [];
+    const things = mountains.map((m) => ({ ...m, z: m.y }));
     const add = (s, x, y, z = y) => things.push({ s, x, y, z });
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const k = map.tiles[idx(x, y)], v = (hash2(x, y, 5) * 4) | 0;
       if (k === FOREST) add(S.treeSprite(v), x * TILE + 8 + hash2(x, y, 6) * 6 - 3, y * TILE + 14);
-      if (k === ROCK) add(S.rockSprite(v), x * TILE + 8, y * TILE + 16);
     }
+    for (const { site, kind, rich } of map.isles.filter(Boolean)) add(S.resourceSprite(kind, rich), site.x * TILE, site.y * TILE, site.y * TILE + 30);
     map.towns.forEach((t, i) => {
       const level = i % 2 ? (i >> 1) % 4 : 3 - (i >> 1) % 4, X = t.x * TILE + 8, Y = t.y * TILE + 8;
       add(S.townSprite(level, t.owner), X, Y, Y + 24);
