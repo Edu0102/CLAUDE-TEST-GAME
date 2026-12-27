@@ -1,6 +1,7 @@
 import { DT, NEUTRAL } from './config.js';
 import { flowField, nextStep, spots } from './path.js';
 import { foe } from './diplomacy.js';
+import { visible } from './stealth.js';
 
 const SPEED = 1.3, HP = 24;
 const BIRTH = 12; // segundos até a cidade repor um cidadão
@@ -55,7 +56,7 @@ export function tickFolk(w) {
     f.owner = t.owner; // cidade tomada leva os cidadãos junto
     f.moving = false;
     count.set(t, (count.get(t) ?? 0) + 1);
-    if ((turn + f.id) % 10 === 0 && w.units.some((u) => u.owner !== NEUTRAL && foe(w, f.owner, u.owner) && Math.hypot(u.x - f.x, u.y - f.y) < FEAR)) f.scared = w.time;
+    if ((turn + f.id) % 10 === 0 && w.units.some((u) => u.owner !== NEUTRAL && foe(w, f.owner, u.owner) && visible(f.owner, u) && Math.hypot(u.x - f.x, u.y - f.y) < FEAR)) f.scared = w.time;
     if (w.time - f.scared < CALM) {
       f.way = door;
       if (!f.aboard && go(w, f)) f.aboard = t;

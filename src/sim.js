@@ -7,6 +7,7 @@ import { think } from './ai.js';
 import { initDiplomacy, tickDiplomacy, foe, surprise, trade, like, others, startDoom } from './diplomacy.js';
 import { initEconomy, tickEconomy, tech } from './economy.js';
 import { initFolk, tickFolk, staff, worked } from './folk.js';
+import { initStealth, tickStealth, visible } from './stealth.js';
 import { createFog } from './fog.js';
 
 const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
@@ -38,6 +39,7 @@ export function createWorld(seed) {
   initDiplomacy(w);
   initEconomy(w);
   initFolk(w);
+  initStealth(w);
   setMode(w, 'normal');
   return w;
 }
@@ -388,6 +390,7 @@ function strike(w, u, t) {
   const s = UNITS[u.type];
   u.cd = s.cd;
   u.struck = w.time;
+  u.hidden = false; // atacou, apareceu
   u.flip = t.x < u.x;
   let dmg = s.dmg * (s.beats === t.type ? BONUS : 1) * (1 + (w.clans[u.owner]?.bonus.iron ?? 0) * RESOURCES.iron.dmg) * (1 + tech(w, u.owner, 'blades'));
   if (t.kind === 'town' && s.range > 2) dmg *= 0.6;
@@ -395,12 +398,12 @@ function strike(w, u, t) {
   else damage(w, t, dmg, u);
 }
 
-const hostile = (w, u, t) => t && alive(t) && foe(w, u.owner, t.owner);
+const hostile = (w, u, t) => t && alive(t) && foe(w, u.owner, t.owner) && visible(u.owner, t);
 
 function nearestEnemy(w, u, radius, reach) {
   let best = null, bd = radius;
   for (const e of w.units) {
-    if (e.hp <= 0 || !foe(w, u.owner, e.owner)) continue;
+    if (e.hp <= 0 || !foe(w, u.owner, e.owner) || !visible(u.owner, e)) continue;
     const d = gap(u, e);
     if (d < bd && reach(e, d)) { bd = d; best = e; }
   }
@@ -631,6 +634,7 @@ export function tick(w) {
   tickEconomy(w, DT);
   w.clans.forEach((c, o) => { if (c.alive) c.silver += income(w, o) * c.boost * DT; });
   for (const t of w.towns) tickTown(w, t);
+  if (Math.round(w.time / DT) % 4 === 0) tickStealth(w);
   tickFolk(w);
   for (const u of w.units.slice()) {
     if (!alive(u)) continue;
