@@ -1,5 +1,6 @@
 import { STOCKS, RESEARCH, TECH_MAX, RATE, NEUTRAL } from './config.js';
 import { worked } from './folk.js';
+import { WEATHER } from './weather.js';
 import { relation, like, others } from './diplomacy.js';
 
 export const LOT = 10; // trocas são em múltiplos disto
@@ -16,7 +17,7 @@ export function initEconomy(w) {
 // ---------- estoque ----------
 export const have = (w, o, k) => (k === 'silver' ? w.clans[o].silver : w.clans[o].stock[k]);
 const add = (w, o, k, n) => { if (k === 'silver') w.clans[o].silver += n; else w.clans[o].stock[k] += n; };
-export const yieldOf = (w, o, k) => worked(w, o, k) * RATE * w.clans[o].boost;
+export const yieldOf = (w, o, k) => worked(w, o, k) * RATE * w.clans[o].boost * (k === 'fertile' ? WEATHER[w.weather.type].food ?? 1 : 1);
 
 export function tickEconomy(w, dt) {
   w.clans.forEach((c, o) => { if (c.alive) for (const k of STOCKS) c.stock[k] += yieldOf(w, o, k) * dt; });
