@@ -51,6 +51,17 @@ Um lugar de torre também aceita um **altar** (150 de prata, 20 s, 500 de vida),
 | Fúria de Tyr | 45 | Suas tropas na área causam +25% de dano por 20 s |
 | Chamado de Thor | 50 | Chuva ou ventania por 60 s, para todos os clãs |
 
+Cada clã tem ainda um ritual só seu:
+
+| Clã | Ritual | Fé | Efeito |
+|---|---|---|---|
+| Corvo (você) | Asas do Corvo | 60 | Leva até 10 tropas selecionadas, juntas, para uma cidade sua. Selecione as tropas, escolha o ritual e aponte a cidade, no mapa ou no minimapa |
+| Lobo | Uivo de Fenrir | 50 | Inimigos na área 30% mais lentos por 15 s |
+| Urso | Pele de Urso | 50 | Tropas dele na área sofrem 30% menos dano por 15 s |
+| Serpente | Sopro de Jörmungandr | 60 | Névoa venenosa: 3 de dano por segundo nos inimigos dentro dela, por 12 s |
+
+A Serpente começa a partida com o altar pronto e junta 50% mais Fé.
+
 Um círculo aparece no chão 3 s antes do efeito, à vista de quem enxerga o lugar. As bênçãos pegam as tropas que estão na área quando ele se fecha. Depois de cada ritual o clã espera 45 s. Se o altar for destruído ou a cidade dele for tomada, metade da Fé se perde. Os rivais também usam rituais.
 
 ## Clima

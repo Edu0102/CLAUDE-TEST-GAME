@@ -4,7 +4,7 @@ import { relation, declareWar, propose, sendTribute, answer, foe, unsettled, TRI
 import { have, yieldOf, research, researchCost, missing, refuses, priceToBuy, priceToSell, buy, sell, answerTrade } from './economy.js';
 import { jobs } from './folk.js';
 import { ALTAR, statsOf, build, towersOf, nextTower } from './towers.js';
-import { RITES, FAITH, altarOf, faithRate, barred, offerFood } from './rituals.js';
+import { RITES, ritesOf, FAITH, altarOf, faithRate, barred, offerFood } from './rituals.js';
 import { WEATHER } from './weather.js';
 import { iconSprite, logoSprite } from './sprites.js';
 
@@ -180,7 +180,8 @@ export function createHud(game, actions) {
       ${altar?.level ? `<div class="row pick">${img("altar")}<span>Fé</span><div class="meter faith" style="--fill:#f0c463"><div data-faith></div></div><b data-faitht></b></div>
         <div class="study"><b>Oferenda</b><button class="cmd ${c.stock.fertile >= FAITH.food && c.faith < FAITH.max ? 'on' : 'off'}" data-offer="1">${good('fertile')}${FAITH.food}</button><small>Troca ${FAITH.food} de comida por ${FAITH.offer} de Fé</small></div>`
       : `<p>${altar ? 'Altar em obra.' : 'Rituais pedem um altar, erguido em um dos lugares de torre das suas cidades.'}</p>${pad ? `<div class="row pick"><button class="cmd on" data-pad="${pad.id}">${img('altar')}${altar ? 'Ver o altar' : 'Escolher o lugar'}</button></div>` : '<p>Todos os lugares estão ocupados por torres.</p>'}`}
-      ${Object.entries(RITES).map(([id, r]) => {
+      ${ritesOf(0).map((id) => {
+        const r = RITES[id];
         const button = (sky, html) => `<button class="cmd ${barred(w, 0, id) ? 'off' : 'on'}" data-rite="${id}" ${sky ? `data-sky="${sky}" title="${WEATHER[sky].name}: ${WEATHER[sky].hint}"` : ''}>${html}</button>`;
         return `<div class="study rite"><b>${img(id)}${r.name}</b><span class="row">${id === 'thor' ? button('rain', img('rain') + r.cost) + button('wind', img('wind') + r.cost) : button('', r.cost)}</span><small>${r.hint}</small></div>`;
       }).join('')}
@@ -212,14 +213,14 @@ export function createHud(game, actions) {
     el.hidden = !view;
     for (const b of document.querySelectorAll('[data-view]')) { b.classList.toggle('on', b.dataset.view === view); b.setAttribute('aria-pressed', b.dataset.view === view); }
     document.querySelector('[data-view=goods]').classList.toggle('ready', Object.keys(RESEARCH).some((id) => { const c = researchCost(w, 0, id); return c && !missing(w, 0, c).length; }));
-    document.querySelector('[data-view=rites]').classList.toggle('ready', Object.keys(RITES).some((id) => !barred(w, 0, id)));
+    document.querySelector('[data-view=rites]').classList.toggle('ready', ritesOf(0).some((id) => !barred(w, 0, id)));
     if (!view) { sheetKey = ''; return; }
     if (shop.pay === shop.good) shop.pay = 'silver';
     // o painel só é refeito quando a estrutura muda; números mudam no lugar
     const k = view === 'train'
       ? ['t', order.type, ...townsOf(w, 0).map((t) => t.id + t.focus + t.queue.map((q) => q.type))].join()
       : view === 'rites'
-        ? ['r', altarOf(w, 0)?.level, towersOf(w, townsOf(w, 0)[0]).map((o) => o.hp > 0), w.clans[0].stock.fertile >= FAITH.food, w.clans[0].faith >= FAITH.max, ...Object.keys(RITES).map((id) => !barred(w, 0, id))].join()
+        ? ['r', altarOf(w, 0)?.level, towersOf(w, townsOf(w, 0)[0]).map((o) => o.hp > 0), w.clans[0].stock.fertile >= FAITH.food, w.clans[0].faith >= FAITH.max, ...ritesOf(0).map((id) => !barred(w, 0, id))].join()
       : view === 'goods'
         ? ['g', ...Object.values(shop), ...w.clans.map((c) => c.alive), ...STOCKS.map((s) => yieldOf(w, 0, s)), ...Object.keys(RESEARCH).map((id) => { const c = researchCost(w, 0, id); return c && w.clans[0].tech[id] + ':' + missing(w, 0, c).map(([r, n]) => r + Math.ceil(n)); })].join()
       : ['c', w.doom, w.final, ...w.clans.map((c, i) => [c.alive, Math.round(c.honor), moodName(w.opinion[i][0]), ...w.rel[i].map((r) => r && stateOf(r))])].join();

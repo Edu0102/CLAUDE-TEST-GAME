@@ -4,7 +4,7 @@ import { foe, others, wars, pacts, relation, declareWar, propose, willing, DISHO
 import { visible } from './stealth.js';
 import { manage, missing, refuses, priceToBuy, buy, have } from './economy.js';
 import { build, nextTower, towersOf, ALTAR } from './towers.js';
-import { RITES, FAITH, altarOf, barred, cast, offerFood } from './rituals.js';
+import { RITES, FAITH, ritesOf, altarOf, barred, cast, offerFood } from './rituals.js';
 
 // ecoUntil: nível até o qual a cidade fica em economia
 // warAt: quando começa a pensar em guerra; wars: quantas aguenta ao mesmo tempo
@@ -12,7 +12,8 @@ import { RITES, FAITH, altarOf, barred, cast, offerFood } from './rituals.js';
 const STYLES = {
   agressivo: { focus: 'mil', ecoUntil: 2, ready: 9, warAt: 270, wars: 2, home: 2, rival: 0, neutral: 14 },
   expansionista: { focus: 'eco', ecoUntil: 1, ready: 9, warAt: 330, wars: 1, home: 2, rival: 30, neutral: 0 },
-  defensivo: { focus: 'def', ecoUntil: 1, ready: 8, warAt: 420, wars: 1, home: 2, rival: 22, neutral: 6 },
+  // o foco Defesa rende pouca prata; sob ataque a cidade já muda para ele sozinha
+  defensivo: { focus: 'eco', ecoUntil: 1, ready: 8, warAt: 420, wars: 1, home: 2, rival: 22, neutral: 6 },
 };
 const GRACE = 360; // segundos sem desembarcar na ilha natal dos outros
 const COUNTER = { spear: 'axe', bow: 'spear', axe: 'bow' };
@@ -72,7 +73,7 @@ export function think(w, me) {
 }
 
 // Torres: a partir de `at` segundos o clã junta recursos até ter `n`; além disso, só com o que sobra
-const FORTS = { agressivo: { at: 420, n: 1 }, expansionista: { at: 300, n: 2 }, defensivo: { at: 150, n: Infinity } };
+const FORTS = { agressivo: { at: 420, n: 1 }, expansionista: { at: 300, n: 2 }, defensivo: { at: 420, n: 1 } };
 // Devolve true quando está guardando recursos para a próxima torre.
 function fortify(w, me, towns) {
   const clan = w.clans[me], { at, n: want } = FORTS[clan.style];
@@ -109,6 +110,14 @@ function worship(w, me, towns, troops, foes, raids, plan) {
   if (have(w, me, 'fertile') >= 60 && clan.faith < FAITH.max - FAITH.offer) offerFood(w, me);
   if (w.time < clan.riteAt) return;
   const near = (list, c, r) => list.filter((u) => dist(u, c) <= r);
+  const own = ritesOf(me).find((id) => RITES[id].clan === me);
+  // quem ataca as cidades da Serpente respira veneno; ela guarda a Fé para isso
+  if (own === 'serpente' && raids.length) {
+    const crowd = (f) => near(foes, f, RITES.serpente.radius).length;
+    const [f] = raids.flatMap(([, list]) => list).filter((u) => u.type !== 'ship').sort((a, b) => crowd(b) - crowd(a));
+    if (f && crowd(f) >= 3 && !barred(w, me, own)) cast(w, me, own, f.x, f.y);
+    return;
+  }
   const { radius } = RITES.tyr;
   // o centro da briga: a tropa com mais companheiros em volta e inimigos à vista
   let best = null;
@@ -120,7 +129,9 @@ function worship(w, me, towns, troops, foes, raids, plan) {
   if (best) {
     const hurt = best.pals.reduce((s, u) => s + Math.min(RITES.freyr.heal, u.maxHp - u.hp), 0);
     if (hurt > best.pals.length * 12 && !barred(w, me, 'freyr')) { cast(w, me, 'freyr', best.u.x, best.u.y); return; }
-    if (!barred(w, me, 'tyr')) { cast(w, me, 'tyr', best.u.x, best.u.y); return; }
+    // Lobo e Urso alternam a Fúria com o ritual do clã
+    const id = clan.lastRite === 'tyr' && (own === 'lobo' || own === 'urso') ? own : 'tyr';
+    if (!barred(w, me, id)) { cast(w, me, id, best.u.x, best.u.y); clan.lastRite = id; return; }
   }
   // cercado por arqueiros, chama o vento
   const raid = raids.find(([, f]) => f.length >= 6 && f.filter((u) => u.type === 'bow').length * 2 >= f.length);
