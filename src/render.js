@@ -152,7 +152,7 @@ export function createRenderer(canvas, overlay) {
     terrain = art.buildTerrain(w.map);
     scenery = Array.from({ length: H }, () => []);
     for (const m of art.buildMountains(w.map)) scenery[Math.floor(m.y / TILE)].push(m);
-    for (const { site, kind, rich } of w.map.isles.filter(Boolean)) scenery[site.y + 1].push({ s: art.resourceSprite(kind, rich), x: site.x * TILE, y: site.y * TILE, z: (site.y + 2) * TILE - 2 });
+    for (const { site, kind, rich } of w.map.isles.filter(Boolean)) scenery[site.y + 1].push({ s: art.resourceSprite(kind, rich), site: [kind, rich], x: site.x * TILE, y: site.y * TILE, z: (site.y + 2) * TILE - 2 });
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (w.map.tiles[idx(x, y)] !== FOREST) continue;
       const jx = Math.round((hash2(x, y, 11) - 0.5) * 7), jy = Math.round((hash2(x, y, 12) - 0.5) * 6);
@@ -249,6 +249,8 @@ export function createRenderer(canvas, overlay) {
     g.globalAlpha = 1;
   }
 
+  // quadro do trabalho: rate quadros por segundo, com fase própria
+  const toil = (time, rate, phase) => (calm.matches ? 0 : Math.floor(time * rate + phase) % art.TOIL);
   const housesOf = (t) => Math.min(t.plots.length, Math.floor(((t.level + (t.level < 3 ? t.grow / LEVELS[t.level].grow : 0)) / 3) * t.plots.length + 0.35));
 
   function draw(state, k, dt, time) {
@@ -320,7 +322,7 @@ export function createRenderer(canvas, overlay) {
       if (t.houses !== undefined && n > t.houses) onEvent({ type: 'house', x: t.plots[n - 1][0] + 1, y: t.plots[n - 1][1] + 1 });
       t.houses = n;
       if (!seen(t.x, t.y, 9)) continue;
-      t.plots.forEach(([x, y], i) => items.push({ s: i < n ? art.houseSprite((i + t.id) % 4, t.level) : art.plotSprite((i + t.id) % 4), x: x * TILE, y: y * TILE, z: (y + 2) * TILE - 2, smoke: i < n && Math.random() < 0.012 }));
+      t.plots.forEach(([x, y], i) => items.push({ s: i < n ? art.houseSprite((i + t.id) % 4, t.level) : art.plotSprite((i + t.id) % 4, toil(time, (i + t.id) % 4 === 2 ? 3 : 8, i * 5 + t.id)), x: x * TILE, y: y * TILE, z: (y + 2) * TILE - 2, smoke: i < n && Math.random() < 0.012 }));
       const beat = calm.matches ? 0 : Math.floor(time * 6 + t.id * 1.37) % art.BEATS;
       const s = art.townSprite(t.level, t.owner, beat), work = works.get(real(t)), p = work?.level === t.level ? (world.time - work.at) / RISE : 1;
       items.push({ s, p, old: p < 1 && art.townSprite(t.level - 1, t.owner, beat), x: t.x * TILE, y: t.y * TILE, z: (t.y + 1.5) * TILE, flash: world.time - t.hurt < 0.07 });
@@ -333,6 +335,7 @@ export function createRenderer(canvas, overlay) {
     for (const i of items) {
       if (i.u) { drawUnit(i.u, k, time); continue; }
       if (i.f) { drawFolk(i.f, k, time); continue; }
+      if (i.site) i.s = art.resourceSprite(...i.site, toil(time, 8, i.x));
       if (i.old) raise(i); else put(i.s, i.x, i.y);
       if (i.flash) g.drawImage(silhouette(i.s.canvas), Math.round(i.x) - i.s.ax, Math.round(i.y) - i.s.ay);
       if (i.smoke) bits.push({ x: i.x + 9, y: i.y + 2, vx: 4, vy: -9, g: 0, t: 0, life: 2.4, c: '#c9ccd2', s: 2, smoke: true });
