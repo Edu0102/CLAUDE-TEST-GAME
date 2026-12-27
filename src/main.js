@@ -70,9 +70,11 @@ function alertAtPlace(text, x, y, color) {
 }
 
 // ---------- alvo sob o mouse ----------
-function pick(x, y, prefer) {
+function pick(x, y, prefer, folk = false) {
   let best = null, bd = Infinity;
-  for (const u of game.w.units) {
+  // cidadão só serve de alvo, e só em guerra
+  const targets = folk ? game.w.folk.filter((f) => !f.aboard && foe(game.w, 0, f.owner)) : [];
+  for (const u of [...game.w.units, ...targets]) {
     if (game.fog && !game.fog.shows(u)) continue;
     const ship = u.type === 'ship';
     const d = Math.hypot(u.x - x, u.y - (ship ? 0.9 : 0.5) - y) / (ship ? 1.9 : 0.95);
@@ -95,7 +97,7 @@ function command(x, y, queue, attack) {
   }
   const units = troopsSel();
   if (!units.length) return;
-  const t = pick(x, y, (u) => u.owner !== 0 || u.type === 'ship');
+  const t = pick(x, y, (u) => u.owner !== 0 || u.type === 'ship', true);
   let err, color = '#a9f08a';
   if (t && t.owner > 0 && !foe(w, 0, t.owner) && !attack) {
     // clique distraído não pode começar uma guerra
@@ -254,17 +256,18 @@ function onEvent(e) {
   if (e.type === 'arrow') local('arrow', 0.5);
   else if (e.type === 'splash') local('splash', 0.7);
   else if (e.type === 'death') local('death', 0.7);
+  else if (e.type === 'slain') local('death', 0.4);
   else if (e.type === 'hit') {
     local('hit', 0.6);
     if (e.target.owner !== 0 && e.from.owner !== 0) return;
     battle = w.time;
     if (e.target.owner !== 0) return;
     const town = e.target.kind === 'town' ? e.target : null;
-    const slot = town?.id ?? 'troops';
+    const slot = town?.id ?? (e.target.kind === 'folk' ? 'folk' : 'troops');
     const quietFor = w.time - (lastHurt[slot] ?? -99);
     lastHurt[slot] = w.time;
     if (quietFor < 15 || (near && !town)) return;
-    alertAtPlace(town ? `${town.name} está sob ataque` : e.target.type === 'ship' ? 'Drakkar sob ataque' : 'Tropas sob ataque', e.x, e.y, '#ff5b45');
+    alertAtPlace(town ? `${town.name} está sob ataque` : e.target.kind === 'folk' ? `Cidadãos de ${e.target.town.name} sob ataque` : e.target.type === 'ship' ? 'Drakkar sob ataque' : 'Tropas sob ataque', e.x, e.y, '#ff5b45');
     sound.play('horn');
   } else if (e.type === 'levelup' && e.town.owner === 0) {
     hud.toast(`${e.town.name} cresceu: agora é ${LEVELS[e.town.level].name}`, { x: e.x, y: e.y, color: '#f0c463' });
@@ -291,7 +294,7 @@ function onEvent(e) {
     if (text) hud.toast(text, { color: clanOf(e.a || e.b).color, life: 9000 });
     if (e.a === 0 || e.b === 0) sound.play({ declare: 'horn', war: 'horn', surprise: 'horn', betray: 'lost', refuse: 'error', peace: 'capture', pact: 'capture', offer: 'select', tribute: 'build', trade: 'build' }[e.type] ?? 'order');
   } else if (e.type === 'ragnarok') {
-    hud.toast(e.final ? 'Ragnarök: todos os pactos caíram, todos estão em guerra e as muralhas enfraquecem' : 'Ragnarök: todos em guerra desde já. Faça as pazes com os três clãs para encerrá-lo', { life: 12000 });
+    hud.toast(e.final ? 'Ragnarök: todos os pactos caíram, todos estão em guerra, as muralhas enfraquecem e o limite de tropas encolhe aos poucos' : 'Ragnarök: todos em guerra desde já. Faça as pazes com os três clãs para encerrá-lo', { life: 12000 });
     sound.play('horn');
   } else if (e.type === 'truce') {
     hud.toast('O Ragnarök recuou: as muralhas voltam a resistir. Em 15 minutos ele retorna, e aí será definitivo', { color: '#f0c463', life: 12000 });
@@ -303,7 +306,7 @@ function onEvent(e) {
 function newWorld(seed) {
   game.w = createWorld(seed);
   Object.assign(game, { sel: [], clan: null, view: null, groups: {}, over: false, paused: false, attack: false, drag: null });
-  for (const u of game.w.units) { u.px = u.x; u.py = u.y; }
+  for (const u of [...game.w.units, ...game.w.folk]) { u.px = u.x; u.py = u.y; }
   alerts = [];
   pings = [];
   lastHurt = {};
@@ -335,9 +338,9 @@ function finish(won) {
 
 let last = performance.now(), acc = 0, hudT = 0;
 function step() {
-  for (const u of game.w.units) { u.px = u.x; u.py = u.y; }
+  for (const u of [...game.w.units, ...game.w.folk]) { u.px = u.x; u.py = u.y; }
   tick(game.w);
-  for (const u of game.w.units) if (u.px === undefined || Math.hypot(u.px - u.x, u.py - u.y) > 2) { u.px = u.x; u.py = u.y; }
+  for (const u of [...game.w.units, ...game.w.folk]) if (u.px === undefined || Math.hypot(u.px - u.x, u.py - u.y) > 2) { u.px = u.x; u.py = u.y; }
   for (const e of game.w.events) onEvent(e);
   game.w.events.length = 0;
 }
@@ -365,7 +368,7 @@ function frame(now) {
     if (dx || dy) { r.view.x += dx * pace; r.view.y += dy * pace; r.clamp(); }
     const [mx, my] = r.toTile(mouse.x, mouse.y);
     if (game.drag) { game.drag.x1 = mx; game.drag.y1 = my; }
-    game.hover = mouse.in && mouse.over ? pick(mx, my, () => true) : null;
+    game.hover = mouse.in && mouse.over ? pick(mx, my, () => true, true) : null;
   } else if (!game.started) {
     // passeio de câmera atrás do título
     r.center(W / 2 + Math.cos(now / 24000) * 42, H / 2 + Math.sin(now / 24000) * 30);

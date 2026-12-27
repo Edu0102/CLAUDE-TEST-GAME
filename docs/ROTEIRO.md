@@ -4,7 +4,7 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-1. **Cidadãos** (`feat/cidadaos`): andam entre casas, campos e minas e geram a produção sozinhos. Inimigos podem matá-los e derrubar a renda.
+Nenhuma no momento: a lista de 27/12/2026 foi toda aprovada.
 
 ## Pendências conhecidas
 

@@ -146,6 +146,7 @@ test('recurso da ilha rende na proporção das cidades e muda com a conquista', 
   orderAttack(w, [at(w, 'axe', me, free)], free);
   assert.ok(run(w, 20, () => free.owner === me));
   assert.equal(w.clans[me].bonus.silver, 1);
+  run(w, 60); // a cidade tomada precisa repor os cidadãos
   assert.ok(income(w, me) > before + 0.45);
   const port = townsOf(w, 0)[0], full = costOf(w, port, 'ship');
   w.clans[0].bonus.timber += 2;

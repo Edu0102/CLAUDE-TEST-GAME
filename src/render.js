@@ -172,6 +172,10 @@ export function createRenderer(canvas, overlay) {
       const u = e.unit;
       ghosts.push({ s: art.unitSprite(u.type, u.owner, 'idle', u.flip), x: u.x * TILE, y: u.y * TILE, t: 0, ship: u.type === 'ship' });
       burst(e.x, e.y, u.type === 'ship' ? 26 : 7, u.type === 'ship' ? ['#a9733f', '#e8f4f4', '#7fb6bf'] : [clanOf(u.owner).color, '#e8e0cc', '#6b4a35'], u.type === 'ship' ? 55 : 32, 0.7);
+    } else if (e.type === 'slain') {
+      const f = e.folk;
+      ghosts.push({ s: art.folkSprite(f.owner, f.id % 3, 'idle', f.flip), x: f.x * TILE, y: f.y * TILE, t: 0 });
+      burst(e.x, e.y, 6, [clanOf(f.owner).color, '#e8e0cc', '#6b4a35'], 30, 0.6);
     } else if (e.type === 'capture') {
       burst(e.x, e.y, 60, [clanOf(e.by).color, '#ffd98a', '#8b8f98', '#f1803a'], 85, 1);
       if (seen(e.x, e.y) && !calm.matches) shake = 0.45;
@@ -189,6 +193,15 @@ export function createRenderer(canvas, overlay) {
     g.fillRect(x - 1, y - 1, w + 2, 4);
     g.fillStyle = color;
     g.fillRect(x, y, Math.max(1, Math.round(w * frac)), 2);
+  }
+
+  function drawFolk(f, k, time) {
+    const x = (f.px + (f.x - f.px) * k) * TILE + ((f.id * 7) % 9) - 4, y = (f.py + (f.y - f.py) * k) * TILE + ((f.id * 5) % 5) - 2;
+    // parado no campo ou na mina, balança a ferramenta
+    const beat = f.moving ? Math.floor(time * 5 + f.id * 0.37) % 2 : Math.floor(time * 1.6 + f.id * 0.37) % 2;
+    const s = art.folkSprite(f.owner, f.id % 3, f.moving ? (beat ? 'walk1' : 'walk2') : beat && f.way !== f.town.ways[0] ? 'walk1' : 'idle', f.flip);
+    put(s, x, y);
+    if (world.time - f.hurt < 0.08) g.drawImage(silhouette(s.canvas), Math.round(x) - s.ax, Math.round(y) - s.ay);
   }
 
   function drawUnit(u, k, time) {
@@ -248,7 +261,7 @@ export function createRenderer(canvas, overlay) {
         }
       }
     }
-    if (hover?.kind === 'unit' && !selected.has(hover)) { const w = hover.type === 'ship' ? 22 : 7; g.drawImage(ring(w, hp(hover)), Math.round(hover.x * TILE) - w, Math.round(hover.y * TILE) - (w === 22 ? 12 : 4)); }
+    if (hover && hover.kind !== 'town' && !selected.has(hover)) { const w = hover.type === 'ship' ? 22 : 7; g.drawImage(ring(w, hp(hover)), Math.round(hover.x * TILE) - w, Math.round(hover.y * TILE) - (w === 22 ? 12 : 4)); }
     for (const t of allTowns) {
       if (real(t) !== hover && !selected.has(real(t))) continue;
       const [x, y] = [t.tx * TILE - 20, t.ty * TILE - 20];
@@ -272,9 +285,11 @@ export function createRenderer(canvas, overlay) {
       if (t.hp < maxHp(t) * 0.5 && Math.random() < 0.3) bits.push({ x: t.x * TILE + (Math.random() - 0.5) * 34, y: t.y * TILE - Math.random() * 14, vx: 3, vy: -20, g: 0, t: 0, life: 0.8, c: Math.random() < 0.5 ? '#ff9a3d' : '#ffd36b', s: 2 });
     }
     for (const u of allUnits) if (seen(u.x, u.y, 3)) items.push({ u, z: u.y * TILE });
+    for (const f of world.folk) if (!f.aboard && seen(f.x, f.y, 3) && (!fog || fog.shows(f))) items.push({ f, z: f.y * TILE });
     items.sort((a, b) => (a.z ?? a.y) - (b.z ?? b.y));
     for (const i of items) {
       if (i.u) { drawUnit(i.u, k, time); continue; }
+      if (i.f) { drawFolk(i.f, k, time); continue; }
       put(i.s, i.x, i.y);
       if (i.flash) g.drawImage(silhouette(i.s.canvas), Math.round(i.x) - i.s.ax, Math.round(i.y) - i.s.ay);
       if (i.smoke) bits.push({ x: i.x + 9, y: i.y + 2, vx: 4, vy: -9, g: 0, t: 0, life: 2.4, c: '#c9ccd2', s: 2, smoke: true });

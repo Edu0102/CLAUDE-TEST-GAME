@@ -1,11 +1,12 @@
 import {
-  DT, W, H, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, GUARD_SHARE, FOCUS, RESOURCES, MODES,
+  DT, W, H, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, GUARD_SHARE, FOCUS, RESOURCES, MODES, RAGNAROK,
 } from './config.js';
 import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
 import { think } from './ai.js';
 import { initDiplomacy, tickDiplomacy, foe, surprise, trade, like, others, startDoom } from './diplomacy.js';
 import { initEconomy, tickEconomy, tech } from './economy.js';
+import { initFolk, tickFolk, staff, worked } from './folk.js';
 import { createFog } from './fog.js';
 
 const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
@@ -36,6 +37,7 @@ export function createWorld(seed) {
   updateBonus(w);
   initDiplomacy(w);
   initEconomy(w);
+  initFolk(w);
   setMode(w, 'normal');
   return w;
 }
@@ -74,14 +76,18 @@ export function spawn(w, type, owner, x, y) {
 // ---------- consultas ----------
 export const maxHp = (t) => (t.kind === 'town' ? LEVELS[t.level].hp * FOCUS[t.focus].hp : t.maxHp);
 export const townsOf = (w, o) => w.towns.filter((t) => t.owner === o);
-export const popCap = (w, o) => Math.min(POP_MAX, 4 + tech(w, o, 'barns') + Math.floor(w.clans[o].bonus.fertile * RESOURCES.fertile.pop)
-  + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].pop, 0));
+// Fome do Ragnarök: depois dos 15 minutos o limite de tropas encolhe até 40% em 10 minutos.
+// Sem isso, dois clãs no teto de 100 tropas trocam cidades para sempre.
+const hunger = (w) => (w.doom ? Math.max(0.4, Math.min(1, 1 - (0.6 * (w.time - Math.max(w.doomAt, RAGNAROK))) / 600)) : 1);
+export const popCap = (w, o) => Math.min(POP_MAX, Math.floor(hunger(w) * (4 + tech(w, o, 'barns') + Math.floor(w.clans[o].bonus.fertile * RESOURCES.fertile.pop)
+  + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].pop, 0))));
 export const popUsed = (w, o) => w.units.reduce((s, u) => s + (u.owner === o ? u.cargo?.length ?? 1 : 0), 0)
   + townsOf(w, o).reduce((s, t) => s + t.queue.filter((q) => q.type !== 'ship').length, 0);
 export const fleetSize = (w, o) => w.units.filter((u) => u.owner === o && u.type === 'ship').length
   + townsOf(w, o).reduce((s, t) => s + t.queue.filter((q) => q.type === 'ship').length, 0);
-export const income = (w, o) => 1 + w.clans[o].bonus.silver * RESOURCES.silver.silver + trade(w, o)
-  + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].silver * FOCUS[t.focus].silver, 0);
+export const income = (w, o) => 1 + worked(w, o, 'silver') * RESOURCES.silver.silver + trade(w, o)
+  + townsOf(w, o).reduce((s, t) => s + townIncome(t), 0);
+export const townIncome = (t) => LEVELS[t.level].silver * FOCUS[t.focus].silver * staff(t);
 export const costOf = (w, town, type) => Math.round(UNITS[type].cost * FOCUS[town.focus].cost
   * (type === 'ship' ? Math.max(0.4, 1 - w.clans[town.owner].bonus.timber * RESOURCES.timber.cost) : 1));
 export const alive = (e) => e.hp > 0 && !e.aboard;
@@ -337,6 +343,7 @@ function damage(w, target, amount, from) {
   w.events.push({ type: 'hit', x: target.x, y: target.y, target, from });
   if (target.hp > 0) return;
   if (target.kind === 'town') capture(w, target, from.owner);
+  else if (target.kind === 'folk') w.events.push({ type: 'slain', x: target.x, y: target.y, folk: target });
   else kill(w, target, from.owner);
 }
 
@@ -398,8 +405,9 @@ function nearestEnemy(w, u, radius, reach) {
     if (d < bd && reach(e, d)) { bd = d; best = e; }
   }
   if (best || u.kind === 'town' || u.owner === NEUTRAL) return best;
-  for (const e of w.towns) {
-    if (!foe(w, u.owner, e.owner)) continue;
+  // sem tropas por perto: o que estiver mais próximo entre cidadãos e cidades
+  for (const e of [...w.folk, ...w.towns]) {
+    if (!alive(e) || !foe(w, u.owner, e.owner)) continue;
     const d = gap(u, e);
     if (d < bd && reach(e, d)) { bd = d; best = e; }
   }
@@ -505,7 +513,7 @@ function act(w, u) {
       if (!hostile(w, u, u.target) || gap(u, u.target) > GUARD_RANGE + 1) u.target = null;
       if (!u.target && w.time >= u.scan) {
         u.scan = w.time + 0.35;
-        u.target = nearestEnemy(w, u, GUARD_RANGE, (e, d) => e.kind !== 'town' && (e.region === u.region || d <= s.range));
+        u.target = nearestEnemy(w, u, GUARD_RANGE, (e, d) => e.kind !== 'town' && (d <= s.range || (e.region === u.region && e.kind !== 'folk')));
       }
       if (u.target && fight(w, u, (u.chase ??= {}), u.target)) { o.field = null; return; }
     }
@@ -623,6 +631,7 @@ export function tick(w) {
   tickEconomy(w, DT);
   w.clans.forEach((c, o) => { if (c.alive) c.silver += income(w, o) * c.boost * DT; });
   for (const t of w.towns) tickTown(w, t);
+  tickFolk(w);
   for (const u of w.units.slice()) {
     if (!alive(u)) continue;
     u.moving = false;
@@ -640,6 +649,7 @@ export function tick(w) {
   }
   w.arrows = w.arrows.filter((a) => a.t < a.dur);
   w.units = w.units.filter(alive);
+  w.folk = w.folk.filter((f) => f.hp > 0);
   if (w.fog && Math.round(w.time / DT) % 4 === 0) w.fog.forEach((f, o) => { if (w.clans[o].alive) f.update(); });
   const turn = Math.round(w.time / DT) % 40;
   if (turn % 10 === 0 && w.clans[turn / 10].alive && w.clans[turn / 10].style) think(w, turn / 10);

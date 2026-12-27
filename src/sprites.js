@@ -706,6 +706,24 @@ export function unitSprite(type, owner, frame, flip) {
   });
 }
 
+// cidadão: roupa de linho com faixa na cor do clã; look 0 enxada, 1 cesto, 2 picareta
+const FOLK = [
+  ['..hHHh....', '.hHHHHh...', '.hSSeSe...', '..SSSSS...', '..sSSS....', '.NnnnnNm..', '.nnnnnnm..', '.CCCCCCc..', '.nnnnnmm..'],
+  ['..CCCC....', '.LCCCCc...', '.CSSeSe...', '.CSSSSS...', '..cSSS....', '.NnnnnNm..', '.nnnnnnm..', '.CCCCCCc..', '.nnnnnnmm.'],
+];
+export function folkSprite(owner, look, frame, flip) {
+  return memo(`folk,${owner},${look},${frame},${flip ? 1 : 0}`, () => {
+    const b = new Pix(26, 26), ax = 12, F = 22, c = clanRamp(owner), y = F - 12 + (frame === 'walk1' ? -1 : 0);
+    b.art(ax - 5, F - 3, LEGS[frame], { P: '#5c5468', p: '#423c51', O: WOOD[2], o: WOOD[1] });
+    b.art(ax - 5, y, FOLK[look === 1 ? 1 : 0], { h: WOOD[look ? 1 : 3], H: WOOD[look ? 2 : 4], S: SKIN[2], s: SKIN[1], e: INK, N: CREAM[3], n: CREAM[2], m: CREAM[0], C: c[2], c: c[1], L: c[3] });
+    if (look === 1) { b.rect(ax + 1, y + 6, 6, 4, WOOD[3]); b.rect(ax + 1, y + 6, 6, 1, WOOD[4]); b.rect(ax + 2, y + 5, 4, 1, GOLD[3]); }
+    else { b.line(ax + 4, y + 9, ax + 4, y + 1, WOOD[4]); b.rect(ax + (look ? 2 : 4), y, look ? 5 : 3, 1, STEEL[3]); }
+    b.outline();
+    if (flip) b.flip();
+    return b.sprite(flip ? b.w - 1 - ax : ax, F);
+  });
+}
+
 function manPix(type, c, frame) {
   const b = new Pix(38, 32), ax = 18, F = 28, hit = frame === 'attack';
   const beard = BEARD[type];
