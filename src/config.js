@@ -20,7 +20,7 @@ export const clanOf = (o) => CLANS[o] ?? NEUTRAL_CLAN;
 export const UNITS = {
   axe: { name: 'Machado', plural: 'Machados', hp: 62, dmg: 9, range: 1.1, speed: 2.1, cd: 0.9, cost: 40, train: 7, beats: 'spear' },
   spear: { name: 'Lança', plural: 'Lanças', hp: 70, dmg: 8, range: 1.5, speed: 2.3, cd: 1, cost: 40, train: 7, beats: 'bow' },
-  bow: { name: 'Arco', plural: 'Arcos', hp: 42, dmg: 8, range: 5, speed: 2.2, cd: 1.3, cost: 45, train: 8, beats: 'axe' },
+  bow: { name: 'Arco', plural: 'Arcos', hp: 48, dmg: 9, range: 5, speed: 2.2, cd: 1.3, cost: 45, train: 8, beats: 'axe' },
   ship: { name: 'Drakkar', plural: 'Drakkars', hp: 240, dmg: 8, range: 5.5, speed: 4, cd: 1.1, cost: 90, train: 14, cap: 10 },
 };
 export const BONUS = 1.75;
@@ -33,6 +33,8 @@ export const LEVELS = [
   { name: 'Fortaleza', hp: 1500, dmg: 16, pop: 20, silver: 3, grow: Infinity },
 ];
 export const POP_MAX = 60;
+// Ragnarök: a partir daqui as muralhas enfraquecem, para toda partida ter fim
+export const RAGNAROK = 15 * 60;
 export const QUEUE_MAX = 5;
 
 export const FOCUS = {
