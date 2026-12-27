@@ -4,7 +4,7 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-- **Rituais, parte 1** (`feat/rituais`): altar, Fé, os quatro rituais comuns e os rivais usando. Regras e números no README.
+Nenhuma no momento.
 
 ## Ideias para depois
 
@@ -12,7 +12,7 @@ Cada uma é feita em um branch próprio e só entra na `main` depois de testada 
 - **Marcas de batalha**: a chuva lava o sangue do chão e tinge as poças. Onde já houve muito sangue, as próximas batalhas deixam ossos, machados e escudos largados. Só visual.
 - **APK assinado**: o atual é de teste; para distribuir, falta a assinatura definitiva.
 
-## Depois da parte 1: Rituais, parte 2
+## Próxima grande atualização: Rituais, parte 2
 
 Um ritual exclusivo por clã, em branch próprio:
 
