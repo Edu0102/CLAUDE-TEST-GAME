@@ -91,5 +91,6 @@ button:disabled { opacity: .45; cursor: default; }
 #card th, #card td { text-align: right; padding: 5px 8px; border-bottom: 2px solid var(--slate-2); }
 #card th:first-child, #card td:first-child { text-align: left; }
 #card thead { color: var(--dim); font-size: 12px; }
-@media (max-width: 900px) { #clans { gap: 8px; } .clan span { display: none; } #card dl { grid-template-columns: auto 1fr; } }
+@media (max-width: 1180px) { .stats { gap: 10px; } #clans button { padding: 2px 5px; } #clans button:not(:first-child) span { display: none; } }
+@media (max-width: 900px) { #card dl { grid-template-columns: auto 1fr; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }

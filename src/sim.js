@@ -160,8 +160,12 @@ export function orderMove(w, units, x, y, { attack = false, queue = false } = {}
 export function orderAttack(w, units, target, queue = false) {
   if (!units.length) return null;
   const me = units[0].owner;
-  // atacar quem não é inimigo abre a guerra sem aviso
-  if (me !== target.owner && !foe(w, me, target.owner)) surprise(w, me, target.owner);
+  // atacar quem não é inimigo abre a guerra sem aviso, mas só se alguém consegue ir
+  if (me !== target.owner && !foe(w, me, target.owner)) {
+    const stuck = target.region > 0 && units.every((u) => u.region > 0 && u.region !== target.region) && !freeShips(w, me).length;
+    if (stuck) return NO_SHIP;
+    surprise(w, me, target.owner);
+  }
   const away = [];
   for (const u of units) {
     if (target.region > 0 && u.type === 'ship' && u.cargo.length) give(u, unloadOrder(w, target.region, target.x, target.y, target), queue);
@@ -198,13 +202,16 @@ function sendCrew(w, crew, ship, then) {
   for (const u of crew) give(u, { type: 'board', ship, pair });
 }
 
+const NO_SHIP = 'Sem drakkar livre: construa um em uma cidade sua';
+const freeShips = (w, o) => w.units.filter((s) => s.type === 'ship' && s.owner === o && !s.order && !s.cargo.length);
+
 // Travessia automática: navios livres buscam as tropas e desembarcam no destino
 export function ferry(w, troops, region, x, y, target) {
   const owner = troops[0].owner;
   let left = troops.slice();
   while (left.length) {
     const from = left[0];
-    const free = w.units.filter((s) => s.type === 'ship' && s.owner === owner && !s.order && !s.cargo.length);
+    const free = freeShips(w, owner);
     if (!free.length) break;
     const ship = free.reduce((a, b) => (Math.hypot(a.x - from.x, a.y - from.y) <= Math.hypot(b.x - from.x, b.y - from.y) ? a : b));
     const crew = left.filter((u) => u.region === from.region).slice(0, UNITS.ship.cap);
@@ -212,7 +219,7 @@ export function ferry(w, troops, region, x, y, target) {
     sendCrew(w, crew, ship, unloadOrder(w, region, x, y, target));
   }
   if (!left.length) return null;
-  return left.length === troops.length ? 'Sem drakkar livre: construa um em uma cidade sua' : `${left.length} sem lugar: faltam drakkars`;
+  return left.length === troops.length ? NO_SHIP : `${left.length} sem lugar: faltam drakkars`;
 }
 
 export function recruit(w, town, type) {

@@ -81,3 +81,13 @@ test('Ragnarök rompe tudo e proíbe acordos', () => {
   assert.ok(foe(w, 0, 1) && foe(w, 2, 3));
   assert.match(propose(w, 1, 0, true), /Ragnarök/);
 });
+
+test('ataque impossível por falta de drakkar não começa guerra nem custa honra', () => {
+  const w = calm(), home = townsOf(w, 0)[0], t = townsOf(w, 1)[0];
+  const u = spawn(w, 'axe', 0, home.tx + 0.5, home.ty + 3.5);
+  assert.match(orderAttack(w, [u], t), /drakkar/);
+  assert.deepEqual([foe(w, 0, 1), w.clans[0].honor], [false, 50]);
+  spawn(w, 'ship', 0, home.dock.wx + 0.5, home.dock.wy + 0.5);
+  assert.equal(orderAttack(w, [u], t), null);
+  assert.deepEqual([foe(w, 0, 1), w.clans[0].honor], [true, 25]);
+});

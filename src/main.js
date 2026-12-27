@@ -207,6 +207,7 @@ const pair = (e) => (e.a === 0 || e.b === 0 ? `Você e o ${clanOf(e.a || e.b).na
 const NEWS = {
   declare: (e) => (e.b === 0 ? `${who(e.a)} declarou guerra a você: 20 segundos para se preparar` : `${who(e.a)} declarou guerra ao ${who(e.b)}`),
   surprise: (e) => (e.b === 0 ? `${who(e.a)} atacou você sem aviso` : `${who(e.a)} atacou o ${who(e.b)} sem aviso e perdeu honra`),
+  war: (e) => (e.a === 0 || e.b === 0 ? `A guerra com o ${clanOf(e.a || e.b).name} começou` : null),
   betray: (e) => (e.b === 0 ? `${who(e.a)} rompeu o pacto com você` : `${who(e.a)} rompeu o pacto com o ${who(e.b)} e perdeu honra`),
   peace: (e) => `${pair(e)} fizeram as pazes`,
   pact: (e) => `${pair(e)} firmaram um pacto`,
@@ -254,7 +255,7 @@ function onEvent(e) {
   } else if (NEWS[e.type]) {
     const text = NEWS[e.type](e);
     if (text) hud.toast(text, { color: clanOf(e.a || e.b).color, life: 9000 });
-    if (e.a === 0 || e.b === 0) sound.play({ declare: 'horn', surprise: 'horn', betray: 'lost', refuse: 'error', peace: 'capture', pact: 'capture', offer: 'select', tribute: 'build' }[e.type] ?? 'order');
+    if (e.a === 0 || e.b === 0) sound.play({ declare: 'horn', war: 'horn', surprise: 'horn', betray: 'lost', refuse: 'error', peace: 'capture', pact: 'capture', offer: 'select', tribute: 'build' }[e.type] ?? 'order');
   } else if (e.type === 'ragnarok') {
     hud.toast('Ragnarök: todos os pactos caíram, todos estão em guerra e as muralhas enfraquecem', { life: 12000 });
     sound.play('horn');
