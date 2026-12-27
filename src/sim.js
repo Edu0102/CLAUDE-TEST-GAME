@@ -5,6 +5,7 @@ import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
 import { think } from './ai.js';
 import { initDiplomacy, tickDiplomacy, foe, surprise, trade, like, others, startDoom } from './diplomacy.js';
+import { createFog } from './fog.js';
 
 const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
 const TOWN_RANGE = 6.5;
@@ -38,8 +39,9 @@ export function createWorld(seed) {
 }
 
 // Dificuldade; só antes do primeiro tick
-export function setMode(w, name) {
+export function setMode(w, name, fog = false) {
   w.mode = name;
+  w.fog = fog ? w.clans.map((_, o) => createFog(w, o)) : null;
   w.clans.forEach((c, o) => { c.boost = o ? MODES[name].boost : 1; });
   if (name === 'viking') startDoom(w);
 }
@@ -600,6 +602,7 @@ export function tick(w) {
   }
   w.arrows = w.arrows.filter((a) => a.t < a.dur);
   w.units = w.units.filter(alive);
+  if (w.fog && Math.round(w.time / DT) % 4 === 0) w.fog.forEach((f, o) => { if (w.clans[o].alive) f.update(); });
   const turn = Math.round(w.time / DT) % 40;
   if (turn % 10 === 0 && w.clans[turn / 10].alive && w.clans[turn / 10].style) think(w, turn / 10);
 }

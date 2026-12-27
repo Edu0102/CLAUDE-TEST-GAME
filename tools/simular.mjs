@@ -1,7 +1,7 @@
-// Partidas só de IAs, sem navegador: node tools/simular.mjs 1 2 3 (MODO=hard ou viking muda a dificuldade)
+// Partidas só de IAs, sem navegador: node tools/simular.mjs 1 2 3 (MODO=hard ou viking muda a dificuldade, NEVOA=1 liga a névoa)
 const { createWorld, setMode, tick, townsOf, popUsed } = await import('../src/sim.js');
 for (const seed of process.argv.slice(2).map(Number)) {
-  const w = createWorld(seed); setMode(w, process.env.MODO ?? 'normal'); w.clans[0].style = ['agressivo','expansionista','defensivo'][seed%3];
+  const w = createWorld(seed); setMode(w, process.env.MODO ?? 'normal', !!process.env.NEVOA); w.clans[0].style = ['agressivo','expansionista','defensivo'][seed%3];
   const t0 = performance.now(); let worst = 0, log=[];
   for (let i=0;i<20*60*45 && w.winner===null;i++){ const a=performance.now(); tick(w); worst=Math.max(worst,performance.now()-a);
     for(const e of w.events) if (['fall','war','peace','pact','betray','surprise','truce'].includes(e.type)) log.push(`${e.type}${e.clan ?? e.a + '-' + e.b}@${(w.time/60).toFixed(1)}`);
