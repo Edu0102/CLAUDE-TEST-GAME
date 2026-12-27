@@ -5,7 +5,12 @@
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
 1. **Animações das construções**: em sessão separada.
+2. **Celular**: gestos e painéis (`feat/celular`). Depois: APK para Android.
 
+
+## Ideias para depois
+
+- **Desenhar a formação**: com um grupo ou exército selecionado, um botão deixa o jogador traçar no mapa a formação em que as tropas se posicionam. Sem desenho nem data. Deve funcionar com mouse e com toque.
 
 ## Próxima grande atualização: Rituais/Religião
 

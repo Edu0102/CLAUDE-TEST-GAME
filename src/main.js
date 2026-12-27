@@ -6,13 +6,14 @@ import {
 import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
+import { onTouch } from './touch.js';
 import { visible } from './stealth.js';
 import { foe, relation } from './diplomacy.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const r = createRenderer(canvas, $('labels'));
-const game = { w: null, sel: [], groups: {}, hover: null, clan: null, view: null, fog: null, drag: null, started: false, paused: false, over: false, speed: 1, attack: false, showOrders: false, sound: createSound() };
+const game = { w: null, sel: [], groups: {}, hover: null, clan: null, view: null, fog: null, drag: null, started: false, paused: false, over: false, speed: 1, attack: false, chain: false, touch: matchMedia('(pointer: coarse)').matches, showOrders: false, sound: createSound() };
 window.game = game; // para depurar no console
 const mouse = { x: 0, y: 0, in: false };
 const keys = new Set();
@@ -24,8 +25,33 @@ const troopsSel = () => game.sel.filter((e) => e.kind === 'unit');
 // ---------- ações ----------
 const actions = {
   look: (x, y) => r.center(x, y),
-  select(list) { game.sel = list; game.clan = null; game.attack = false; canvas.classList.remove('attack'); },
+  select(list) { game.sel = list; game.clan = null; game.attack = game.chain = false; canvas.classList.remove('attack'); },
   attack() { if (!troopsSel().length) return; game.attack = true; canvas.classList.add('attack'); },
+  // com uma cidade selecionada, o próximo toque marca o ponto de encontro
+  rally() { game.attack = true; canvas.classList.add('attack'); },
+  chain() { game.chain = !game.chain; hud.update(); },
+  clear() { actions.select([]); },
+  army() { actions.select(own().filter((u) => u.type !== 'ship')); game.sound.play('select'); },
+  capital() {
+    const t = townsOf(game.w, 0).sort((a, b) => b.level - a.level)[0];
+    actions.select([t]);
+    r.center(t.x, t.y);
+  },
+  save(n) {
+    const list = troopsSel();
+    if (!list.length) return;
+    // cada tropa fica em um grupo só: entrar em outro tira do antigo
+    for (const g of Object.keys(game.groups)) game.groups[g] = game.groups[g].filter((u) => !list.includes(u));
+    game.groups[n] = list;
+    hud.toast(`Grupo ${n} criado`, { life: 1800 });
+  },
+  group(n) {
+    const group = (game.groups[n] ?? []).filter((u) => u.hp > 0 && !u.aboard);
+    if (!group.length) return;
+    // chamar o mesmo grupo de novo leva a câmera até ele
+    if (game.sel.length === group.length && group.every((u) => game.sel.includes(u))) r.center(group[0].x, group[0].y);
+    actions.select(group);
+  },
   stop() { orderStop(troopsSel()); game.sound.play('order'); },
   view(v) { game.view = game.view === v ? null : v; hud.update(); game.sound.play('select'); },
   recall() {
@@ -103,7 +129,7 @@ function command(x, y, queue, attack) {
   let err, color = '#a9f08a';
   if (t && t.owner > 0 && !foe(w, 0, t.owner) && !attack) {
     // clique distraído não pode começar uma guerra
-    return hud.say(`${relation(w, 0, t.owner).state === 'pact' ? 'Vocês têm um pacto' : 'Vocês não estão em guerra'} com o ${clanOf(t.owner).name}. Use A e clique para atacar sem aviso`);
+    return hud.say(`${relation(w, 0, t.owner).state === 'pact' ? 'Vocês têm um pacto' : 'Vocês não estão em guerra'} com o ${clanOf(t.owner).name}. ${game.touch ? 'Use Avançar e toque' : 'Use A e clique'} para atacar sem aviso`);
   }
   if (t && t.owner !== 0) { err = orderAttack(w, units, t, queue); color = '#ff7a5c'; }
   else if (t?.type === 'ship' && units.some((u) => u.type !== 'ship')) err = orderBoard(w, units, t);
@@ -117,8 +143,9 @@ const tileAt = (e) => r.toTile(e.clientX, e.clientY);
 let pan = null, lastClick = { t: 0, id: 0 };
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+const live = () => game.started && !game.paused && !game.over;
 canvas.addEventListener('pointerdown', (e) => {
-  if (!game.started || game.paused || game.over) return;
+  if (e.pointerType === 'touch' || !live()) return;
   canvas.setPointerCapture(e.pointerId);
   const [x, y] = tileAt(e);
   if (e.button === 1) { e.preventDefault(); pan = { x: e.clientX, y: e.clientY }; }
@@ -128,7 +155,7 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 });
 addEventListener('pointermove', (e) => {
-  Object.assign(mouse, { x: e.clientX, y: e.clientY, in: true, over: e.target === canvas });
+  Object.assign(mouse, { x: e.clientX, y: e.clientY, in: e.pointerType !== 'touch', over: e.target === canvas });
   if (pan) {
     r.view.x -= (e.clientX - pan.x) / r.view.zoom;
     r.view.y -= (e.clientY - pan.y) / r.view.zoom;
@@ -139,32 +166,70 @@ addEventListener('pointermove', (e) => {
 });
 document.documentElement.addEventListener('pointerleave', () => { mouse.in = false; });
 addEventListener('pointercancel', () => { pan = null; game.drag = null; });
+// seleciona o que está na caixa que começou em d e terminou em x, y
+function boxSelect(d, x, y, keep = []) {
+  const [x0, x1] = [Math.min(d.x0, x), Math.max(d.x0, x)], [y0, y1] = [Math.min(d.y0, y), Math.max(d.y0, y)];
+  const hit = own().filter((u) => u.x > x0 - 0.3 && u.x < x1 + 0.3 && u.y > y0 && u.y - 0.9 < y1);
+  // drakkar é apoio: na caixa, só entra quando não há tropas
+  const men = hit.filter((u) => u.type !== 'ship');
+  actions.select([...new Set([...keep, ...(men.length ? men : hit)])]);
+}
+// clique ou toque em t; duas vezes seleciona todas do mesmo tipo na tela
+function pickSelect(t, stamp, keep = [], add = false) {
+  const twice = t && t.id === lastClick.id && stamp - lastClick.t < 350;
+  lastClick = { t: stamp, id: t?.id };
+  if (t?.kind === 'unit' && t.owner === 0) {
+    if (twice) actions.select([...new Set([...keep, ...own().filter((u) => u.type === t.type && r.seen(u.x, u.y, 0))])]);
+    else actions.select(keep.includes(t) ? keep.filter((u) => u !== t) : [...keep, t]);
+  } else if (t?.kind === 'town') actions.select([t]);
+  else if (!add) actions.select([]);
+}
 canvas.addEventListener('pointerup', (e) => {
+  if (e.pointerType === 'touch') return;
   if (e.button === 1) pan = null;
   if (e.button !== 0 || !game.drag) return;
   const d = game.drag;
   game.drag = null;
   const [x, y] = tileAt(e);
   const keep = e.shiftKey ? troopsSel() : [];
-  if (d.live) {
-    const [x0, x1] = [Math.min(d.x0, x), Math.max(d.x0, x)], [y0, y1] = [Math.min(d.y0, y), Math.max(d.y0, y)];
-    const hit = own().filter((u) => u.x > x0 - 0.3 && u.x < x1 + 0.3 && u.y > y0 && u.y - 0.9 < y1);
-    // drakkar é apoio: na caixa, só entra quando não há tropas
-    const men = hit.filter((u) => u.type !== 'ship');
-    actions.select([...new Set([...keep, ...(men.length ? men : hit)])]);
-  } else {
-    const t = pick(x, y, (u) => u.owner === 0);
-    const twice = t && t.id === lastClick.id && e.timeStamp - lastClick.t < 350;
-    lastClick = { t: e.timeStamp, id: t?.id };
-    if (t?.kind === 'unit' && t.owner === 0) {
-      if (twice) actions.select([...new Set([...keep, ...own().filter((u) => u.type === t.type && r.seen(u.x, u.y, 0))])]);
-      else actions.select(keep.includes(t) ? keep.filter((u) => u !== t) : [...keep, t]);
-    } else if (t?.kind === 'town') actions.select([t]);
-    else if (!e.shiftKey) actions.select([]);
-  }
+  if (d.live) boxSelect(d, x, y, keep); else pickSelect(pick(x, y, (u) => u.owner === 0), e.timeStamp, keep, e.shiftKey);
   if (game.sel.length) game.sound.play('select');
 });
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); r.zoomTo(r.view.zoom + (e.deltaY < 0 ? 1 : -1), e.clientX, e.clientY); }, { passive: false });
+
+// ---------- toque ----------
+// a interface segue o último aparelho usado: dedo ou mouse
+const setTouch = (on) => { game.touch = on; document.body.classList.toggle('touch', on); };
+setTouch(game.touch);
+addEventListener('pointerdown', (e) => setTouch(e.pointerType === 'touch'), true);
+onTouch(canvas, {
+  ready: live,
+  pan(dx, dy) { r.view.x -= dx / r.view.zoom; r.view.y -= dy / r.view.zoom; r.clamp(); },
+  zoom: (d, x, y) => r.zoomTo(r.view.zoom + d / 2, x, y),
+  boxStart(sx, sy) {
+    const [x, y] = r.toTile(sx, sy);
+    Object.assign(mouse, { x: sx, y: sy });
+    game.drag = { x0: x, y0: y, x1: x, y1: y, sx, sy, live: true };
+    navigator.vibrate?.(15);
+  },
+  boxCancel() { game.drag = null; },
+  boxEnd(sx, sy) {
+    if (!game.drag) return;
+    boxSelect(game.drag, ...r.toTile(sx, sy));
+    game.drag = null;
+    if (game.sel.length) game.sound.play('select');
+  },
+  tap(sx, sy, stamp) {
+    const [x, y] = r.toTile(sx, sy), troops = troopsSel();
+    if (game.attack) { command(x, y, game.chain, true); if (!game.chain) actions.select(game.sel); return; }
+    if (troops.length) {
+      const t = pick(x, y, (u) => u.owner !== 0, true);
+      if (!t || t.owner !== 0 || (t.type === 'ship' && troops.some((u) => u.type !== 'ship'))) return command(x, y, game.chain, false);
+    }
+    pickSelect(pick(x, y, (u) => u.owner === 0), stamp);
+    if (game.sel.length) game.sound.play('select');
+  },
+});
 
 const mini = $('mini');
 const miniAt = (e) => { const b = mini.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * W, ((e.clientY - b.top) / b.height) * H]; };
@@ -188,12 +253,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
   if (digit) {
-    if (e.shiftKey) { if (troopsSel().length) { game.groups[digit] = troopsSel(); hud.toast(`Grupo ${digit} criado`, { life: 1800 }); } return; }
-    const group = (game.groups[digit] ?? []).filter((u) => u.hp > 0 && !u.aboard);
-    if (!group.length) return;
-    // chamar o mesmo grupo de novo leva a câmera até ele
-    if (game.sel.length === group.length && group.every((u) => game.sel.includes(u))) r.center(group[0].x, group[0].y);
-    actions.select(group);
+    if (e.shiftKey) actions.save(digit); else actions.group(digit);
     return;
   }
   const hire = { KeyQ: 'axe', KeyW: 'spear', KeyE: 'bow', KeyR: 'ship' }[e.code];
@@ -205,12 +265,9 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyC') actions.view('clans');
   else if (e.code === 'KeyX') actions.view('goods');
   else if (e.code === 'KeyV') actions.speed();
-  else if (e.code === 'KeyF') actions.select(own().filter((u) => u.type !== 'ship'));
-  else if (e.code === 'KeyH') {
-    const t = townsOf(game.w, 0).sort((a, b) => b.level - a.level)[0];
-    actions.select([t]);
-    r.center(t.x, t.y);
-  } else if (e.code === 'Period') actions.idle();
+  else if (e.code === 'KeyF') actions.army();
+  else if (e.code === 'KeyH') actions.capital();
+  else if (e.code === 'Period') actions.idle();
   else if (e.code === 'Space') {
     e.preventDefault();
     if (alerts.length) r.center(...alerts[alertAt++ % alerts.length]);
@@ -327,6 +384,8 @@ function start(mode, fog) {
   setMode(game.w, mode, fog);
   if (fog) r.setFog(game.fog = game.w.fog[0]);
   game.started = true;
+  // no celular, tela cheia e deitada; o navegador pode recusar, e o jogo segue igual
+  if (game.touch) document.documentElement.requestFullscreen?.().then(() => screen.orientation.lock?.('landscape')).catch(() => {});
   hud.hide();
   const home = townsOf(game.w, 0)[0];
   r.center(home.x, home.y);
@@ -377,7 +436,7 @@ function frame(now) {
     // passeio de câmera atrás do título
     r.center(W / 2 + Math.cos(now / 24000) * 42, H / 2 + Math.sin(now / 24000) * 30);
   }
-  r.draw({ ...game, drag: game.drag?.live ? game.drag : null }, playing ? acc / DT : 1, dt, now / 1000);
+  r.draw({ ...game, showOrders: game.showOrders || game.chain, drag: game.drag?.live ? game.drag : null }, playing ? acc / DT : 1, dt, now / 1000);
   hudT -= dt;
   if (hudT <= 0 && game.started) {
     hudT = 0.12;
