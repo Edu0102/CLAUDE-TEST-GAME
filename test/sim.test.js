@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, UNITS } from '../src/config.js';
 import {
-  createWorld, tick, spawn, orderMove, orderAttack, orderBoard, orderStop, recruit, cancelRecruit, setFocus, maxHp, townsOf, popCap, popUsed,
+  createWorld, tick, spawn, orderMove, orderAttack, orderBoard, orderStop, recruit, cancelRecruit, setFocus, maxHp, townsOf, popCap, popUsed, income, costOf,
 } from '../src/sim.js';
 
 // mundo sem IA e sem tropas, para testar uma regra por vez
@@ -133,4 +133,21 @@ test('exército cheio ainda consegue construir drakkar', () => {
   w.clans[0].silver = 1000;
   assert.match(recruit(w, t, 'axe'), /espaço/);
   assert.equal(recruit(w, t, 'ship'), null);
+});
+
+test('recurso da ilha rende na proporção das cidades e muda com a conquista', () => {
+  const w = quiet();
+  const mine = w.map.isles.find((i) => i?.kind === 'silver' && i.home >= 0), me = mine.home;
+  const free = w.towns.find((t) => t.region === mine.region && t.owner === -1);
+  assert.equal(w.clans[me].bonus.silver, 0.5);
+  const before = income(w, me);
+  free.hp = 1;
+  orderAttack(w, [at(w, 'axe', me, free)], free);
+  assert.ok(run(w, 20, () => free.owner === me));
+  assert.equal(w.clans[me].bonus.silver, 1);
+  assert.ok(income(w, me) > before + 0.45);
+  const port = townsOf(w, 0)[0], full = costOf(w, port, 'ship');
+  w.clans[0].bonus.timber += 2;
+  assert.ok(costOf(w, port, 'ship') < full);
+  assert.equal(costOf(w, port, 'axe'), 40);
 });

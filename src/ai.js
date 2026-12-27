@@ -59,7 +59,7 @@ function enlist(w, me, towns, foes) {
     // metade das tropas responde ao que o inimigo tem; o resto é variado
     const seen = near.length && w.rng() < 0.5 ? COUNTER[near[(w.rng() * near.length) | 0].type] : null;
     const type = seen ?? ['axe', 'spear', 'bow'][(w.rng() * 3) | 0];
-    if (w.clans[me].silver >= costOf(t, type)) recruit(w, t, type);
+    if (w.clans[me].silver >= costOf(w, t, type)) recruit(w, t, type);
   }
 }
 
@@ -84,7 +84,7 @@ function chooseTarget(w, me, st, towns, troops, foes, raids) {
       const strong = group.length >= Math.max(st.ready, need) || (full && group.length >= st.ready);
       // longe de casa e sem reforço: ataca o que der em vez de ficar parado
       const stranded = !homeland && !sea;
-      const score = dist(group[0], t) + need * 3 + (sea ? 18 : 0) + (rival ? st.rival - finish : st.neutral) + (strong || stranded ? 0 : 500);
+      const score = dist(group[0], t) + need * 3 + (sea ? 18 : 0) - w.map.isles[t.region].rich * 6 + (rival ? st.rival - finish : st.neutral) + (strong || stranded ? 0 : 500);
       if (!best || score < best.score) best = { score, target: t, group, sea, region, wait: !strong && !stranded };
     }
   }

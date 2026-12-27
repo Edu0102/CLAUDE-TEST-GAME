@@ -43,3 +43,11 @@ export const FOCUS = {
   mil: { name: 'Militar', hint: 'Recruta em metade do tempo, 20% mais barato', silver: 1, grow: 0.8, train: 2, cost: 0.8, dmg: 1, hp: 1, repair: 1 },
   def: { name: 'Defesa', hint: 'Muralha, flechas e reparo mais fortes', silver: 0.9, grow: 1, train: 1, cost: 1, dmg: 1.8, hp: 1.4, repair: 4 },
 };
+
+// Bônus por ponto de riqueza; o clã recebe a fração das cidades que tem na ilha
+export const RESOURCES = {
+  iron: { name: 'Ferro', icon: 'iron', dmg: 0.1, hint: (n) => `+${Math.round(n * 10)}% de dano` },
+  timber: { name: 'Madeira', icon: 'timber', cost: 0.15, speed: 0.12, hint: (n) => `Drakkars ${Math.round(Math.min(n * 15, 60))}% mais baratos e ${Math.round(n * 12)}% mais rápidos` },
+  fertile: { name: 'Terra fértil', icon: 'fertile', grow: 0.2, pop: 4, hint: (n) => `Cidades crescem ${Math.round(n * 20)}% mais rápido, +${Math.floor(n * 4)} tropas` },
+  silver: { name: 'Prata', icon: 'mine', silver: 0.9, hint: (n) => `+${(n * 0.9).toFixed(1)} prata/s` },
+};

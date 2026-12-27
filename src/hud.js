@@ -1,4 +1,4 @@
-import { CLANS, UNITS, LEVELS, FOCUS, SHIP_MAX, clanOf } from './config.js';
+import { CLANS, UNITS, LEVELS, FOCUS, SHIP_MAX, RESOURCES, clanOf } from './config.js';
 import { maxHp, popCap, popUsed, fleetSize, income, costOf, townsOf, recruit, cancelRecruit, setFocus } from './sim.js';
 import { iconSprite, logoSprite } from './sprites.js';
 
@@ -49,17 +49,24 @@ export function createHud(game, actions) {
   });
   for (const id of ['speed', 'mute', 'pause', 'idle']) $(id).onclick = () => { actions[id](); $(id).blur(); };
 
+  const stars = (n) => '★'.repeat(n);
+  function islePart(t) {
+    const is = game.w.map.isles[t.region], r = RESOURCES[is.kind], here = game.w.towns.filter((v) => v.region === t.region);
+    const have = here.filter((v) => v.owner === 0).length;
+    return `<span class="isle" title="${r.hint(is.rich)} com todas as cidades da ilha">${img(r.icon)}${r.name} ${stars(is.rich)} <small>${have}/${here.length} suas</small></span>`;
+  }
+
   function townPanel(t) {
     const mine = t.owner === 0, L = LEVELS[t.level];
     const next = LEVELS[t.level + 1];
     const queue = t.queue.length
       ? t.queue.map((q, i) => `<button data-cancel="${i}" title="Cancelar ${UNITS[q.type].name} e receber a prata de volta">${img(q.type)}</button>`).join('') + '<div class="meter" style="--fill:#7fb6ff"><div data-train></div></div>'
       : '<small>Botão direito no mapa define onde as novas tropas se reúnem</small>';
-    return `<div class="town"><div><h2>${t.name}</h2><small>${L.name} · ${mine ? `+${(L.silver * FOCUS[t.focus].silver).toFixed(1)} prata/s · abriga ${L.pop}` : clanOf(t.owner).name}</small></div>
+    return `<div class="town"><div><h2>${t.name}</h2><small>${L.name} · ${mine ? `+${(L.silver * FOCUS[t.focus].silver).toFixed(1)} prata/s · abriga ${L.pop}` : clanOf(t.owner).name}</small>${islePart(t)}</div>
       <div class="meters"><span>Vida</span><div class="meter" style="--fill:#7ddc6a"><div data-hp></div></div><span data-hpt></span>
       ${mine ? `<span>${next ? 'Rumo a ' + next.name : 'Nível máximo'}</span><div class="meter" style="--fill:#f0c463"><div data-grow></div></div><span data-growt></span>` : ''}</div></div>
       ${mine ? `<div class="row"><div class="row" role="group" aria-label="Foco da cidade">${Object.entries(FOCUS).map(([k, f]) => `<button class="cmd ${t.focus === k ? 'on' : ''}" data-focus="${k}" title="Foco: ${f.hint}" aria-pressed="${t.focus === k}">${img(k)}${f.name}</button>`).join('')}</div><div class="row queue">${queue}</div></div>
-      <div class="row hire">${Object.entries(UNITS).map(([k, u]) => `<button class="cmd" data-hire="${k}" title="${u.beats ? 'Vence ' + UNITS[u.beats].name : 'Leva ' + u.cap + ' tropas entre ilhas'}">${img(k)}<span>${u.name}<small>${costOf(t, k)} prata</small></span><kbd>${KEYS[k]}</kbd></button>`).join('')}</div>`
+      <div class="row hire">${Object.entries(UNITS).map(([k, u]) => `<button class="cmd" data-hire="${k}" title="${u.beats ? 'Vence ' + UNITS[u.beats].name : 'Leva ' + u.cap + ' tropas entre ilhas'}">${img(k)}<span>${u.name}<small>${costOf(game.w, t, k)} prata</small></span><kbd>${KEYS[k]}</kbd></button>`).join('')}</div>`
       : '<p>Zere a vida da cidade para conquistá-la.</p>'}`;
   }
 
@@ -81,6 +88,8 @@ export function createHud(game, actions) {
     $('pop').textContent = `${used}/${cap}`;
     $('pop').className = used >= cap ? 'full' : '';
     $('clock').textContent = clock(w.time);
+    const gains = Object.entries(RESOURCES).filter(([k]) => w.clans[0].bonus[k] > 0);
+    $('bonus').innerHTML = gains.map(([k, r]) => `<i title="${r.name}: ${r.hint(w.clans[0].bonus[k])}" data-icon style="background-image:url(${icon(r.icon)})"></i>`).join('');
     $('speed').textContent = game.speed + 'x';
     $('mute').innerHTML = img(game.sound.muted ? 'mute' : 'sound');
     $('clans').innerHTML = CLANS.map((c, i) => `<div class="clan ${w.clans[i].alive ? '' : 'dead'}" style="--c:${c.color}" title="${c.name}: ${townsOf(w, i).length} cidades"><span>${i ? c.name : 'Você'}</span><b>${townsOf(w, i).length}</b></div>`).join('');
@@ -90,7 +99,7 @@ export function createHud(game, actions) {
 
     const t = sel[0]?.kind === 'town' ? sel[0] : null;
     // só recria o painel quando algo estrutural muda, para não engolir cliques
-    const k = t ? ['t', t.id, t.owner, t.level, t.focus, t.queue.map((q) => q.type)].join() : 'u' + sel.map((u) => u.id + ':' + (u.cargo?.length ?? 0)).join();
+    const k = t ? ['t', t.id, t.owner, t.level, t.focus, townsOf(w, 0).length, t.queue.map((q) => q.type)].join() : 'u' + sel.map((u) => u.id + ':' + (u.cargo?.length ?? 0)).join();
     if (k !== key) {
       key = k;
       $('panel').innerHTML = t ? townPanel(t) : sel.length ? armyPanel(sel) : `<h2>Clã do Corvo</h2><p>Clique em uma cidade para escolher o foco e recrutar, ou arraste uma caixa sobre suas tropas. <kbd>F</kbd> seleciona o exército inteiro.</p>`;
@@ -104,7 +113,7 @@ export function createHud(game, actions) {
         set('[data-grow]', t.level < 3 ? t.grow / L.grow : 1);
         $('panel').querySelector('[data-growt]').textContent = t.level < 3 ? (w.time - t.lastHit < 8 && t.lastHit > 0 ? 'sob ataque' : clock(left)) : '';
         set('[data-train]', t.progress);
-        for (const b of $('panel').querySelectorAll('[data-hire]')) b.classList.toggle('off', w.clans[0].silver < costOf(t, b.dataset.hire) || (b.dataset.hire === 'ship' ? fleetSize(w, 0) >= SHIP_MAX : used >= cap));
+        for (const b of $('panel').querySelectorAll('[data-hire]')) b.classList.toggle('off', w.clans[0].silver < costOf(w, t, b.dataset.hire) || (b.dataset.hire === 'ship' ? fleetSize(w, 0) >= SHIP_MAX : used >= cap));
       }
     } else if (sel.length) {
       const hp = sel.reduce((s, u) => s + u.hp, 0) / sel.reduce((s, u) => s + u.maxHp, 0);

@@ -46,6 +46,8 @@ button.off { opacity: .5; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .head { justify-content: space-between; margin-bottom: 8px; }
 .head small { color: var(--dim); }
+.isle { display: flex; align-items: center; gap: 5px; font-size: 12px; margin-top: 3px; color: var(--gold); }
+.isle i[data-icon] { width: 18px; height: 18px; }
 .meters { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; margin-bottom: 9px; font-size: 12px; color: var(--dim); }
 .meter { height: 8px; background: var(--ink); }
 .meter > div { height: 100%; width: 0; background: var(--fill); }
