@@ -12,6 +12,7 @@ const SNOW = ['#7d9ab5', '#a5c0d2', '#cddde4', '#e6eff0', '#f8fbf7'];
 const PINE = ['#142b2f', '#1c3f3c', '#295446', '#3f6f4f', '#64905a'];
 const LEAF = ['#33513f', '#46694a', '#54784c', '#668a50', '#8aa75c'];
 const EARTH = ['#5a4336', '#765a43', '#90704f', '#a98860', '#c5a679'];
+const SCREE = ['#46504e', '#5f6b66', '#727d72', '#89917f', '#a9ad97'];
 const BEACH = ['#8f7355', '#b3946a', '#d0b585', '#e2cb9c', '#f0e0b8'];
 const CREAM = ['#8f8470', '#b8ab8e', '#dccfae', '#efe5c8', '#fbf6e2'];
 const STEEL = ['#4a5567', '#6f7d8e', '#9caab3', '#cbd5d6', '#f2f6f2'];
@@ -475,6 +476,160 @@ export function plotSprite(variant) {
   });
 }
 
+// ---------------------------------------------------------------- recursos das ilhas (3x2 tiles)
+const RUST = ['#3a1f2a', '#6d2f2d', '#9c4632', '#c8683c', '#e9995c'];
+const ORE = ['#5d7596', '#8fb0cc', '#c3dcea', '#e9f6fa', '#ffffff'];
+
+// morro de pedra com a face esquerda clara; vein pinta veios de minério
+function mound(b, cx, base, hw, h, ramp, seed, vein) {
+  b.stamp((t) => {
+    let ridge = cx;
+    for (let k = 0; k <= h; k++) {
+      const v = k / h, wob = noise(k / 4, seed, 41) * 5 - 2.5, w = hw * Math.min(1, 0.06 + v ** 0.75 * 0.96) - (k > 2 ? rnd(k >> 1, seed, 40) * 1.5 : 0);
+      ridge += rnd(k >> 1, seed, 42) > 0.6 ? 1 : 0;
+      for (let x = Math.round(cx - w + wob * (1 - v)); x <= cx + w + wob * (1 - v); x++) {
+        const y = base - h + k, n = noise(x / 3, y / 4, seed + 43);
+        let i = (x < ridge ? 3 : 1) + (n > 0.66 ? 1 : n < 0.3 ? -1 : 0) - (v > 0.8 ? 1 : 0);
+        if (x === ridge - 1 && v < 0.6) i = 4;
+        const ore = vein && noise(x / 4, (y + x * 0.6) / 3, seed + 44) > 0.66 && v > 0.12;
+        t.set(x, y, ore ? vein[clamp(i + (rnd(x, y, 45) > 0.7 ? 1 : 0), 1, 4)] : ramp[clamp(i, 0, 4)]);
+      }
+    }
+  });
+}
+function adit(b, x, base, w, h) { // boca da mina escorada
+  b.stamp((t) => {
+    t.rect(x, base - h, w, h, INK);
+    t.rect(x - 2, base - h, 2, h, WOOD[3]); t.rect(x - 1, base - h, 1, h, WOOD[1]);
+    t.rect(x + w, base - h, 2, h, WOOD[3]); t.rect(x + w + 1, base - h, 1, h, WOOD[1]);
+    t.rect(x - 3, base - h - 2, w + 6, 3, WOOD[3]); t.rect(x - 3, base - h - 2, w + 6, 1, WOOD[4]);
+    t.rect(x + 1, base - h + 2, 2, 3, FIRE[3]); t.set(x + 1, base - h + 1, FIRE[4]);
+  });
+}
+function cart(b, x, base, ore) {
+  b.stamp((t) => {
+    t.ell(x + 5, base - 7, 5, 3, (i, j) => ore[clamp(4 - (rnd(i, j, 46) * 3 | 0), 1, 4)]);
+    t.poly([[x - 1, base - 7], [x + 11, base - 7], [x + 9, base - 2], [x + 1, base - 2]], (i, j) => (j === base - 7 ? STEEL[2] : WOOD[i % 3 ? 2 : 1]));
+    for (const i of [2, 7]) { t.rect(x + i, base - 2, 3, 3, STEEL[0]); t.set(x + i + 1, base - 1, STEEL[3]); }
+  });
+}
+const pile = (b, x, base, rx, ore, seed) => b.stamp((t) => {
+  for (let i = -rx; i <= rx; i++) for (let j = 0; j <= rx * 0.75 * (1 - (i / rx) ** 2); j++) t.set(x + i, base - j, ore[clamp((i < 0 ? 3 : 1) + ((rnd((i + 20) >> 1, j >> 1, seed) * 3) | 0) - 1, 0, 4)]);
+});
+function gems(b, x, base, h, ramp) { // cristal: haste facetada, clara à esquerda
+  b.stamp((t) => { for (let j = 0; j < h; j++) { const w = j < 2 ? j : 2; t.rect(x - w + 1, base - h + j, w, 1, ramp[4]); t.rect(x + 1, base - h + j, w, 1, ramp[1]); t.set(x, base - h + j + 1, ramp[3]); } }, '#33425e');
+}
+function trunks(b, x, base, n, len) { // pilha de toras deitadas, topos cortados à direita
+  b.stamp((t) => {
+    for (let r = 0; r < n; r++) for (let k = 0; k < n - r; k++) {
+      const px = x + r * 2.5 + k * 5, py = base - r * 4;
+      if (!k) t.rect(px - len, py - 3, len, 4, (i, j) => WOOD[[3, 3, 2, 1][j - Math.round(py) + 3] ?? 2]);
+      t.rect(px, py - 3, 5, 4, WOOD[1]); t.rect(px, py - 3, 4, 3, THATCH[3]); t.rect(px + 1, py - 2, 2, 1, WOOD[2]);
+    }
+  });
+}
+function wheat(b, x, y, w, h, seed) { // canteiro de trigo em pé
+  b.stamp((t) => {
+    for (let i = 0; i < w; i++) {
+      const top = Math.round(noise((x + i) / 2.5, seed, 47) * 3);
+      for (let j = top; j < h; j++) {
+        const row = (j - top) % 6;
+        t.set(x + i, y + j, j > h - 3 ? THATCH[0] : row > 4 ? THATCH[1] : (row < 2 ? GOLD : THATCH)[clamp(4 - row + (rnd(x + i, y + j, 48) > 0.7 ? -1 : 0), 2, 4)]);
+      }
+    }
+  }, '#6b4a22');
+}
+function windmill(b, cx, base) {
+  b.stamp((t) => {
+    for (let j = 0; j < 24; j++) { const w = 4 + j * 0.14; for (let i = -Math.round(w); i <= w; i++) t.set(cx + i, base - 23 + j, j > 19 ? STONE[i < 0 ? 3 : 1] : CREAM[i < -2 ? 4 : i < 2 ? 3 : i < 4 ? 2 : 1]); }
+    t.poly([[cx - 6, base - 23], [cx, base - 32], [cx + 1, base - 32], [cx + 7, base - 23]], (i, j) => FIRE[i < cx ? 1 : 0]);
+    t.rect(cx - 2, base - 7, 4, 7, WOOD[1]); t.rect(cx - 1, base - 6, 3, 6, WOOD[2]);
+  });
+  b.stamp((t) => {
+    for (const [a, c] of [[1, 0.45], [-0.45, 1], [-1, -0.45], [0.45, -1]]) for (let r = 2; r < 15; r++) {
+      const x = cx + a * r, y = base - 24 + c * r;
+      if (r > 4) for (let k = 1; k < 4; k++) t.set(x - c * k, y + a * k, CREAM[r % 3 ? 4 : 2]);
+      t.set(x, y, WOOD[3]);
+    }
+    t.rect(cx - 1, base - 25, 2, 2, GOLD[3]);
+  }, '#4a3a35');
+}
+
+const SITES = {
+  iron(b, r, x, F) {
+    if (r > 2) mound(b, x + 37, F - 11, 13, 25, STONE, 5, RUST);
+    if (r > 1) mound(b, x + 10, F - 11, 12, 21, STONE, 9, RUST);
+    mound(b, x + 23, F - 8, 13 + r * 2, 20 + r * 5, STONE, 3, RUST);
+    adit(b, x + 19, F - 8, 9, 11);
+    for (let i = 0; i < 20; i += 3) b.rect(x + 19 + i * 0.7, F - 7 + i * 0.35, 8, 1, WOOD[1]);
+    for (const d of [0, 6]) b.line(x + 20 + d, F - 8, x + 34 + d, F - 1, STEEL[2]);
+    cart(b, x + 27, F - 1, RUST);
+    pile(b, x + 8, F - 2, 4 + r, RUST, 7);
+    if (r > 1) pile(b, x + 43, F - 7, 5, RUST, 8);
+    if (r > 2) cart(b, x + 1, F - 9, RUST);
+  },
+  silver(b, r, x, F) {
+    // pedreira clara em degraus, com cristais e guindaste
+    const pale = ['#465068', '#61708a', '#8290a5', '#a7b4c0', '#d3dcdf'], top = 11 + r * 4;
+    for (const [i, w, y, h] of [[2, 44, F - 15, top], [5 - r, 26 + r * 2, F - 9, 8 + r], [30 - r * 2, 16 + r * 2, F - 5, 7 + r]].slice(0, r > 1 ? 3 : 2)) b.stamp((t) => {
+      for (let q = 0; q < w; q++) {
+        const lift = Math.round(noise((q + i) / 5, h, 49) * 4) - 2, edge = Math.min(q, w - 1 - q) < 2 ? 2 : 0;
+        for (let j = lift + edge; j < h; j++) {
+          const block = (j + ((q / 7) | 0) * 2) % 5 === 4 || (q + ((j / 5) | 0) * 3) % 7 === 6;
+          t.set(x + i + q, y - h + j, j < lift + edge + 3 ? pale[4] : pale[clamp((block ? 1 : 2) + (q < w * 0.35 ? 1 : 0) - (q > w * 0.8 ? 1 : 0), 0, 4)]);
+        }
+      }
+    });
+    b.stamp((t) => { // guindaste
+      t.rect(x + 40, F - 34 - r * 2, 2, 28 + r * 2, WOOD[3]); t.line(x + 41, F - 34 - r * 2, x + 28, F - 38 - r * 2, WOOD[4]); t.line(x + 41, F - 26 - r * 2, x + 34, F - 35 - r * 2, WOOD[2]);
+      t.line(x + 29, F - 37 - r * 2, x + 29, F - 26, CREAM[1]); t.rect(x + 27, F - 26, 5, 4, ORE[3]); t.rect(x + 27, F - 23, 5, 1, ORE[1]);
+    });
+    const spots = [[10, -2, 9], [15, -1, 6], [35, -4, 7], [6, -8, 7], [20, -5, 11], [25, -2, 7], [40, -2, 9], [14, -17, 9], [22, -19, 12], [30, -16, 8], [44, -8, 8]];
+    for (const [i, j, h] of spots.slice(0, [3, 7, 11][r - 1])) gems(b, x + i, F + j, h, ORE);
+    if (r > 1) cart(b, x + 27, F, ORE);
+  },
+  timber(b, r, x, F) {
+    // serraria aberta, com a tora na serra
+    if (r > 1) trunks(b, x + 18, F - 17, r, 14);
+    b.stamp((t) => {
+      const sx = x + 22, w = 24, y = F - 12;
+      for (const i of [1, w - 3]) t.rect(sx + i, y - 11, 2, 12, WOOD[3]);
+      t.rect(sx + 3, y - 10, w - 6, 9, WOOD[0]);
+      for (let i = -1; i <= w; i++) for (let j = 0; j < 9 + r; j++) if (i > (8 - j) * 0.4 - 1 && i < w - (8 - j) * 0.4) t.set(sx + i, y - 19 - r + j, mat(WOOD, 'shingle', j < 1 ? 2 : j > 7 + r ? -1 : 1)(sx + i, j + 30));
+    });
+    b.stamp((t) => { t.rect(x + 24, F - 13, 20, 4, WOOD[3]); t.rect(x + 24, F - 13, 20, 1, WOOD[4]); t.rect(x + 42, F - 13, 3, 4, THATCH[3]); t.rect(x + 25, F - 9, 2, 4, WOOD[1]); t.rect(x + 41, F - 9, 2, 4, WOOD[1]); });
+    b.stamp((t) => { t.ell(x + 33, F - 13, 5.4, 5.4, (i, j) => STEEL[Math.hypot(i - x - 33, j - F + 13) > 4.3 ? ((i + j) % 2 ? 1 : 3) : i + j < x + 31 + F - 13 ? 4 : 3]); t.rect(x + 33, F - 13, 2, 2, INK); });
+    trunks(b, x + 11, F - 2, r, 9);
+    if (r > 1) trunks(b, x + 33, F - 1, r - 1, 8);
+    if (r > 2) b.stamp((t) => { for (let j = 0; j < 5; j++) t.rect(x + 41, F - 2 - j * 2, 9, 2, (i, k) => (k % 2 ? THATCH[4] : THATCH[2])); });
+    for (const [i, j] of [[3, -18], [14, -13], [1, -11]].slice(r > 2 ? 2 : r > 1 ? 1 : 0)) b.stamp((t) => { t.rect(x + i, F + j - 2, 5, 4, WOOD[2]); t.rect(x + i, F + j - 3, 5, 2, THATCH[3]); t.set(x + i + 2, F + j - 2, WOOD[2]); });
+  },
+  fertile(b, r, x, F) {
+    windmill(b, x + (r > 1 ? 12 : 23), F - 14);
+    if (r > 2) b.stamp((t) => sideHouse(t, x + 25, F - 15, 21, 8, 11, mat(['#5a2420', '#7d2f28', '#9c4032', '#b5583f', '#d6825a'], 'plank', 1), mat(THATCH, 'thatch'), { lift: 2 }));
+    if (r > 2) door(b, x + 33, F - 15, 5, 6);
+    else if (r > 1) b.stamp((t) => { for (const i of [28, 39]) t.ell(x + i, F - 17, 5, 5, (k, j) => THATCH[clamp(4 - ((j - F + 22) >> 1) - (k > x + i + 1 ? 1 : 0), 1, 4)]); });
+    if (r > 2) b.stamp((t) => { for (const i of [21, 46]) t.ell(x + i, F - 16, 4, 4, (k, j) => THATCH[clamp(4 - ((j - F + 20) >> 1) - (k > x + i + 1 ? 1 : 0), 1, 4)]); });
+    const beds = [[[2, -12, 19, 10], [27, -12, 19, 10]], [[0, -15, 23, 13], [25, -15, 23, 13]], [[-1, -17, 16, 15], [16, -17, 16, 15], [33, -17, 16, 15]]][r - 1];
+    beds.forEach(([i, j, w, h], n) => wheat(b, x + i, F + j + 1, w, h, n));
+    if (r > 1) b.stamp((t) => { for (let i = 1; i < 46; i += r > 2 ? 6 : 9) { t.rect(x + i, F - 1, 4, 2, LEAF[4]); t.rect(x + i + 1, F - 1, 2, 1, i % 2 ? FIRE[2] : CREAM[4]); } }, LEAF[0]);
+  },
+};
+export function resourceSprite(kind, richness) {
+  return memo(`site${kind},${richness}`, () => {
+    const b = new Pix(64, 72), x0 = 8, y0 = 38, F = y0 + 31;
+    SITES[kind](b, richness, x0, F);
+    const [ramp, k] = { iron: [RUST, 0.45], silver: [SCREE, 0], timber: [EARTH, 0], fertile: [LEAF, 0.75] }[kind];
+    b.under(() => {
+      for (let y = y0 - 2; y < 72; y++) for (let x = x0 - 4; x < x0 + 52; x++) {
+        const d = Math.min(x - x0 + 4, y - y0 + 2, x0 + 51 - x, 71 - y) - noise(x / 5, y / 5, 50) * 8 + bayer(x, y) * 3;
+        if (d > 0) b.set(x, y, mix((kind === 'silver' ? SCREE : EARTH)[noise(x / 6, y / 5, 51) + bayer(x, y) * 0.3 > 0.5 ? 3 : 2], ramp[2], k));
+      }
+    });
+    return b.sprite(x0, y0);
+  });
+}
+
 // ---------------------------------------------------------------- natureza
 export function treeSprite(variant) {
   return memo('tree' + variant, () => {
@@ -502,43 +657,6 @@ export function treeSprite(variant) {
     }
     b.outline('#13212b');
     b.under(() => b.ell(cx + 2, F - 1, 7, 2.6, SHADOW));
-    return b.sprite(cx, F);
-  });
-}
-
-// picos de trás para a frente: x, altura, meia largura
-const PEAKS = [
-  [[-5, 15, 8], [6, 12, 7], [1, 23, 10]],
-  [[5, 15, 8], [-4, 12, 8], [7, 7, 5]],
-  [[6, 17, 8], [-2, 21, 10], [8, 8, 5]],
-  [[-5, 11, 7], [4, 14, 9], [-8, 6, 4]],
-];
-export function rockSprite(variant) {
-  return memo('rock' + variant, () => {
-    const b = new Pix(32, 32), cx = 15, F = 28;
-    PEAKS[variant].forEach(([px, h, hw], n) => b.stamp((t) => {
-      let ridge = px, l = px, r = px;
-      for (let k = 0; k <= h; k++) {
-        const v = k / h, s = variant * 7 + n;
-        l = Math.min(l, Math.round(px - hw * v ** 0.85 + rnd(k, s, 21) * 1.8 - 0.4));
-        r = Math.max(r, Math.round(px + hw * v ** 0.85 - rnd(k, s, 22) * 1.8 + 0.4));
-        ridge += [-1, 0, 1, 1, 0][(rnd(k >> 1, s, 23) * 5) | 0] * (k % 2);
-        for (let x = l; x <= r; x++) {
-          const left = x < ridge;
-          let i = left ? 3 : 1;
-          if (x === ridge - 1) i = 4;
-          if (left && v > 0.55 && x < l + (ridge - l) * 0.45) i = 2;
-          if (!left && x > ridge + (r - ridge) * 0.6) i = 0;
-          if (rnd(x >> 1, k >> 1, s) > 0.86) i += left ? -1 : 1;
-          let c = STONE[clamp(i, 0, 4)];
-          if (h > 16 && k < h * 0.3 + rnd(x + 40, s, 24) * 5) c = SNOW[left ? 4 : 1];
-          if (v > 0.8 && rnd(x + 40, k, 25) > 0.75) c = LEAF[left ? 3 : 1];
-          t.set(cx + x, F - h + k, c);
-        }
-      }
-    }, '#262c3b'));
-    b.d.fill(0, F * b.w + b.w); // sem contorno embaixo, as fileiras se fundem em serra
-    b.under(() => b.ell(cx + 2, F, 12, 3, SHADOW));
     return b.sprite(cx, F);
   });
 }
@@ -708,6 +826,27 @@ const ICONS = {
   time(b) { b.rect(3, 1, 10, 2, WOOD[4]); b.rect(3, 13, 10, 2, WOOD[3]); b.poly([[4, 3], [11, 3], [8, 8], [11, 12], [4, 12], [7, 8]], SNOW[2]); b.poly([[6, 5], [10, 5], [8, 8]], THATCH[3]); b.rect(5, 11, 6, 2, THATCH[3]); b.rect(7, 8, 1, 4, THATCH[4]); },
   sound(b) { speaker(b); for (const r of [3, 6]) for (let a = -0.8; a <= 0.8; a += 0.1) b.set(8 + Math.cos(a) * r, 8 + Math.sin(a) * r, GOLD[3]); },
   mute(b) { speaker(b); b.line(11, 5, 14, 11, FIRE[1]); b.line(14, 5, 11, 11, FIRE[1]); },
+  iron(b) { pile(b, 7, 14, 7, RUST, 3); b.stamp((t) => { t.line(3, 12, 11, 4, WOOD[4]); t.line(4, 12, 12, 4, WOOD[2]); t.line(6, 1, 11, 2, STEEL[4]); t.line(11, 2, 14, 5, STEEL[4]); t.line(14, 5, 14, 9, STEEL[2]); t.line(6, 2, 10, 3, STEEL[2]); t.line(12, 4, 13, 8, STEEL[2]); }); },
+  timber(b) { for (const [x, y] of [[4, 11], [11, 11], [7.5, 5]]) b.stamp((t) => { t.ell(x, y, 3.2, 3.2, WOOD[2]); t.ell(x, y, 2.3, 2.3, THATCH[4]); t.ell(x, y, 1.2, 1.2, THATCH[2]); t.set(x, y, WOOD[1]); }); },
+  fertile(b) { b.poly([[1, 11], [15, 11], [15, 15], [1, 15]], (x, y) => EARTH[y % 2 ? 3 : 1]); for (const [x, h] of [[3, 7], [12, 7], [7, 10]]) { b.rect(x, 11 - h, 1, h, LEAF[4]); b.rect(x - 1, 11 - h, 3, 4, GOLD[3]); b.set(x, 10 - h, GOLD[4]); b.set(x + 1, 12 - h, GOLD[1]); b.set(x - 1, 14 - h, GOLD[1]); b.set(x + 1, 9, LEAF[4]); b.set(x - 1, 8, LEAF[4]); } },
+  mine(b) { b.stamp((t) => t.ell(7.5, 12, 6.5, 2.5, STONE[1])); for (const [x, h] of [[3, 7], [11, 8], [7, 12]]) gems(b, x, 13, h, ORE); },
+  war(b) {
+    b.ell(7.5, 7.5, 7, 7, '#7d2430'); b.ell(7.5, 7.5, 5.8, 5.8, '#c9412f');
+    b.stamp((t) => { for (const s of [1, -1]) { const X = (v) => (s > 0 ? v : 15 - v); t.line(X(3), 13, X(12), 4, WOOD[4]); t.poly([[X(9), 3], [X(12), 1], [X(14), 4], [X(12), 7]], STEEL[s > 0 ? 4 : 3]); } });
+  },
+  neutral(b) { b.ell(7.5, 7.5, 6.8, 6.8, WOOD[1]); b.ell(7.5, 7.5, 5.6, 5.6, (x, y) => CREAM[x % 4 === 3 ? 1 : x + y < 14 ? 3 : 2]); b.ell(7.5, 7.5, 2.2, 2.2, STEEL[1]); b.rect(7, 6, 2, 2, STEEL[4]); },
+  pact(b) { // dois aros de juramento entrelaçados
+    const aro = (cx, ramp, a0, a1) => b.stamp((t) => { for (let a = a0; a < a1; a += 0.08) for (const r of [3.4, 4.3]) t.set(cx + Math.cos(a) * r, 7.5 + Math.sin(a) * r * 1.15, ramp[a % 6.28 > 3.1 || r < 4 ? 3 : 2]); });
+    aro(5, GOLD, 0, 6.3); aro(10, STEEL, 0, 6.3); aro(5, GOLD, -1.1, 0);
+  },
+  honor(b) {
+    for (const s of [1, -1]) for (let i = 0; i < 7; i++) { const a = 1.35 - i * 0.42, x = 7.5 + s * Math.cos(a) * 6, y = 7.5 + Math.sin(a) * 6; b.rect(x - 0.5, y - 0.5, 2, 2, GOLD[s < 0 ? 3 : 2]); b.set(x + s, y - 1, GOLD[4]); }
+    b.stamp((t) => { t.ell(7.5, 7.5, 3.6, 3.6, (x, y) => GOLD[x + y < 14 ? 4 : 2]); t.rect(7, 5, 2, 5, FIRE[0]); t.set(9, 6, FIRE[0]); t.set(6, 8, FIRE[0]); });
+  },
+  tribute(b) {
+    b.ell(6.5, 10, 5.6, 4.6, (x, y) => WOOD[x + y < 14 ? 4 : x > 9 ? 2 : 3]); b.poly([[4, 2], [10, 2], [8, 6], [5, 6]], WOOD[3]); b.rect(4, 5, 6, 1, FIRE[1]); b.rect(5, 8, 3, 3, GOLD[3]);
+    b.stamp((t) => { t.ell(12, 12, 2.4, 2.4, GOLD[2]); t.ell(12, 12, 1.4, 1.4, GOLD[4]); });
+  },
   pause(b) { for (const x of [3, 9]) { b.rect(x, 2, 4, 12, CREAM[3]); b.rect(x + 3, 2, 1, 12, CREAM[1]); } },
 };
 export function iconSprite(name) {
@@ -853,6 +992,150 @@ function shoreOf(map) {
   return s;
 }
 
+// ---------------------------------------------------------------- montanhas
+// Cada grupo de tiles de pedra vira um relevo contínuo (altura por pixel do chão), projetado depois na tela.
+const ROW = 14; // linha do chão dentro do tile, a mesma das árvores
+const ranges = new WeakMap();
+function rangesOf(map) {
+  let s = ranges.get(map);
+  if (!s) {
+    const crag = raster((x, y) => map.tiles[idx(x, y)] === ROCK, 0.3, map.seed + 80);
+    ranges.set(map, (s = { crag, dist: shoreDistance(crag), high: new Float32Array(PW * PH), tiny: new Uint8Array(PW * PH) }));
+    for (const tiles of massifs(map)) raise(s, tiles, map.seed);
+  }
+  return s;
+}
+
+function massifs(map) {
+  const seen = new Uint8Array(W * H), groups = [];
+  for (let i = 0; i < seen.length; i++) {
+    if (map.tiles[i] !== ROCK || seen[i]) continue;
+    const list = [i];
+    seen[i] = 1;
+    for (const t of list) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = (t % W) + dx, y = ((t / W) | 0) + dy, n = idx(x, y);
+      if (inside(x, y) && !seen[n] && map.tiles[n] === ROCK) { seen[n] = 1; list.push(n); }
+    }
+    groups.push(list);
+  }
+  return groups;
+}
+
+// distância até um segmento medida num polígono girado: dá faces planas e arestas vivas
+const facets = (n, turn) => Array.from({ length: n }, (_, i) => [Math.cos(turn + (i * 2 * Math.PI) / n), Math.sin(turn + (i * 2 * Math.PI) / n)]);
+function reach(sides, dx, dy) {
+  let m = 0;
+  for (const [a, b] of sides) { const v = a * dx + b * dy; if (v > m) m = v; }
+  return m;
+}
+
+function raise({ crag, dist, high, tiny }, tiles, seed) {
+  const big = tiles.length > 3;
+  const spots = tiles.flatMap((t) => [[3, 3], [11, 4], [4, 11], [12, 12], [8, 8]].map(([i, j]) => {
+    const x = (t % W) * TILE + i, y = ((t / W) | 0) * TILE + j, p = y * PW + x;
+    return { x, y, d: crag[p] ? dist[p] / 3 : 0, r: hash2(x, y, seed + 81) };
+  })).sort((a, b) => b.d + b.r * 7 - a.d - a.r * 7);
+  const peaks = [], rocks = [];
+  for (const s of spots) {
+    if (big && s.d > 7 && peaks.every((p) => Math.hypot(p.x - s.x, p.y - s.y) > 9 + s.d * 0.55)) {
+      // o pico só passa alguns pixels da borda norte, para não esconder tropas logo atrás
+      let back = 0;
+      while (crag[(s.y - back) * PW + s.x]) back++;
+      s.h = Math.min(56, s.d * (1.55 + s.r * 0.55) + 3, back + 7 + s.r * 6);
+      s.wide = s.d * 1.35 + 3;
+      // aresta apontada mais ou menos para o sul: separa a face clara da escura
+      s.sides = facets(6, Math.PI / 2 + Math.PI / 6 + (s.r - 0.5) * 0.7);
+      let near = null;
+      for (const p of peaks) {
+        const gap = Math.hypot(p.x - s.x, p.y - s.y), mid = ((s.y + p.y) >> 1) * PW + ((s.x + p.x) >> 1);
+        if (gap < 64 && crag[mid] && gap < (near?.gap ?? 99)) near = { p, gap };
+      }
+      s.to = near?.p;
+      s.gap = near?.gap;
+      peaks.push(s);
+    } else if (s.d > 2 && s.r > (big ? (s.d < 9 ? 0.45 : 2) : 0.25)) {
+      const R = Math.min(s.d + 1, big ? 7 : 8) * (0.75 + s.r * 0.3);
+      rocks.push({ ...s, R, h: R * (big ? 1.35 : 1.8), sides: facets(5, s.r * 6) });
+    }
+  }
+  for (const t of tiles) for (let j = -6; j < TILE + 6; j++) for (let i = -6; i < TILE + 6; i++) {
+    const x = (t % W) * TILE + i, y = ((t / W) | 0) * TILE + j, p = y * PW + x;
+    if (x < 1 || y < 1 || x >= PW - 1 || y >= PH - 1 || !crag[p] || high[p]) continue;
+    const d = dist[p] / 3, inner = Math.min(1, d / 9);
+    const wx = x + (noise(x / 8, y / 8, seed + 82) - 0.5) * 9 * inner + (noise(x / 3, y / 3, seed + 83) - 0.5) * 3 * inner;
+    const wy = y + (noise(x / 8, y / 8, seed + 84) - 0.5) * 9 * inner;
+    let h = 0.5 + Math.min(d * 0.7, 3 + noise(x / 9, y / 9, seed + 85) * 7);
+    for (const q of peaks) {
+      let v = 0;
+      const dx = Math.abs(wx - q.x), dy = Math.abs(wy - q.y);
+      // perfil côncavo: sopé suave, topo agudo
+      if (q.h > h && dx < q.wide * 1.16 && dy < q.wide * 1.16) v = q.h * Math.max(0, 1 - reach(q.sides, wx - q.x, wy - q.y) / q.wide) ** 1.35;
+      if (v > h) h = v;
+      if (!q.to || Math.max(q.h, q.to.h) <= h || dx > q.gap + 38 || dy > q.gap + 38) continue;
+      const ex = q.to.x - q.x, ey = q.to.y - q.y, u = clamp(((wx - q.x) * ex + (wy - q.y) * ey) / (ex * ex + ey * ey), 0, 1);
+      v = (q.h + (q.to.h - q.h) * u) * (1 - 0.3 * Math.sin(u * Math.PI)) - 1.7 * reach(q.sides, wx - q.x - ex * u, wy - q.y - ey * u);
+      if (v > h) h = v;
+    }
+    h += (Math.abs(noise(x / 6, y / 9, seed + 86) - 0.5) * 2 - 0.4) * 4 * Math.min(1, d / 14);
+    for (const q of rocks) h = Math.max(h, Math.min(q.h, (q.R - reach(q.sides, x - q.x, y - q.y)) * (big ? 2.2 : 3.4)));
+    high[p] = clamp(h, 0.3, d * (big ? 2.1 : 3.2) + 1);
+    tiny[p] = big ? 0 : 1;
+  }
+}
+
+export function buildMountains(map) {
+  const { crag, dist, high, tiny } = rangesOf(map), { seed, tiles } = map;
+  const px = new Uint32Array(PW * PH), part = new Int32Array(PW * PH).fill(-1);
+  const stone = STONE.map(rgba), snow = SNOW.map(rgba), leaf = LEAF.map(rgba), scree = SCREE.map(rgba), edge = rgba('#2b3040'), deep = rgba('#4a5264');
+  const boxes = new Map();
+  for (let x = 1; x < PW - 1; x++) {
+    let top = PH, front = -99; // linha mais alta já pintada nesta coluna; o que fica abaixo dela está escondido
+    for (let y = PH - 2; y > 0; y--) {
+      const p = y * PW + x;
+      if (!crag[p]) { front = -99; continue; }
+      const h = high[p], sy = Math.max(0, Math.round(y - h));
+      if (sy >= top) continue;
+      const from = Math.min(top - 1, y), d = dist[p] / 3;
+      const hx = (high[p + 1] - high[p - 1]) / 2, hy = (high[p + PW] - high[p - PW]) / 2;
+      // a borda balança alguns pixels para fora do tile: a faixa pertence à linha de pedra mais próxima
+      let row = y >> 4;
+      for (const o of [0, -6, 6]) if (tiles[idx(x >> 4, (y + o) >> 4)] === ROCK) { row = (y + o) >> 4; break; }
+      const key = row * 64 + (x >> 6);
+      let box = boxes.get(key);
+      if (!box) boxes.set(key, (box = { key, row, x0: x, x1: x, y0: sy, y1: from }));
+      box.x1 = x; box.x0 = Math.min(box.x0, x); box.y0 = Math.min(box.y0, sy); box.y1 = Math.max(box.y1, from);
+      for (let v = from; v >= sy; v--) {
+        const n = rnd(x >> 1, v >> 1, seed + 87), dt = bayer(x, v);
+        const lum = 2.15 + hx * 1.25 - Math.max(0, -hx) * 0.2 - hy * 0.12 + (n - 0.5) * 0.7 + dt * 0.45;
+        let c;
+        const cold = h + (noise(x / 5, v / 7, seed + 88) - 0.5) * 13 + (hx > 0 ? 2 : -3);
+        if (cold > 32) c = snow[clamp(Math.round(lum + 1.1), 0, 4)];
+        else if (d < 11 && !(tiny[p] && h > 4) && noise(x / 5, v / 4, seed + 89) + dt * 0.25 > 0.42 + d * 0.035) c = leaf[clamp(Math.round(lum), 0, 3)];
+        else if (h < (tiny[p] ? 3 : 9)) c = scree[clamp(Math.round(lum), 0, 4)];
+        else c = stone[clamp(Math.round(lum), 0, 4)];
+        px[v * PW + x] = c;
+        part[v * PW + x] = key;
+      }
+      // contorno onde um morro da frente recorta o que está atrás
+      if (front - y > (tiny[p] ? 2 : 5) && top < PH && h > 6) px[Math.min(top, PH - 1) * PW + x] = deep;
+      top = sy;
+      front = y;
+    }
+  }
+  // silhueta escura só contra o céu do relevo; a base fica solta para se misturar ao chão
+  for (let y = 1; y < PH - 1; y++) for (let x = 1; x < PW - 1; x++) {
+    const p = y * PW + x;
+    if (part[p] < 0 || (dist[p] < 12 && crag[p] && high[p] < 5)) continue;
+    if (part[p - PW] < 0) px[p] = edge;
+  }
+  return [...boxes.values()].map(({ key, row, x0, x1, y0, y1 }) => {
+    const b = new Pix(x1 - x0 + 1, y1 - y0 + 1);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (part[y * PW + x] === key) b.d[(y - y0) * b.w + x - x0] = px[y * PW + x];
+    const y = row * TILE + ROW;
+    return { s: b.sprite(0, y - y0), x: x0, y };
+  });
+}
+
 // chão gasto em volta das cidades e trilha até o cais
 function dirtMask(map) {
   const dirt = new Uint8Array(PW * PH);
@@ -887,6 +1170,7 @@ function coarse(sx, sy, seed) {
   return out;
 }
 
+const shade = (c) => (0xff000000 | (((c >> 16) & 255) * 0.8 << 16) | (((c >> 8) & 255) * 0.72 << 8) | ((c & 255) * 0.66)) >>> 0;
 const TUFTS = [['l.l', 'dld', '.d.'], ['.l.l', 'ldl.', '.dd.'], ['l..', 'dl.', '.d.']];
 const FLOWERS = [CREAM[4], GOLD[3], '#b7a2cf', '#e08a72'];
 
@@ -895,12 +1179,12 @@ export function buildTerrain(map) {
   const tile = (x, y) => map.tiles[idx(x, y)];
   const green = raster((x, y) => tile(x, y) >= GRASS, 0.5, map.seed + 60);
   const wood = raster((x, y) => tile(x, y) === FOREST, 0.7, map.seed + 70);
-  const crag = raster((x, y) => tile(x, y) === ROCK, 0.6, map.seed + 80);
+  const { crag, dist: far, high } = rangesOf(map);
   const dirt = dirtMask(map);
   const px = new Uint32Array(PW * PH);
   const ramp = (a) => Uint32Array.from(a, rgba);
   const sea = ramp([...SEA].reverse()), sand = ramp(BEACH), grass = ramp([LEAF[1], LEAF[2], mix(LEAF[2], LEAF[3], 0.55), LEAF[3]]);
-  const floor = ramp(['#2b4639', '#35543f', '#3f6045']), scree = ramp(['#4d5a59', '#5f6b66', '#727d72', '#89917f']), earth = ramp(EARTH);
+  const floor = ramp(['#2b4639', '#35543f', '#3f6045']), scree = ramp(SCREE), gravel = ramp([mix(SCREE[1], LEAF[1], 0.5), mix(EARTH[3], LEAF[2], 0.55)]), earth = ramp(EARTH);
   const lip = ramp(['#a88a63', '#7c6350', '#4c4a50']), foam = rgba(FOAM), turf = rgba(LEAF[0]), turfLight = rgba(LEAF[4]);
   const depth = [6, 15, 29, 47, 68];
   const swell = coarse(26, 20, 92), abyss = coarse(70, 34, 93), meadow = coarse(34, 27, 95);
@@ -930,11 +1214,21 @@ export function buildTerrain(map) {
     if (y + 1 < PH && !green[p + PW]) { px[p] = turf; continue; }
     const n = meadow[q] * 0.62 + noise(x / 9, y / 7, 96) * 0.38;
     const worn = dirt[p] && dirt[p] / 200 + (noise(x / 7, y / 6, 97) - 0.5) * 0.42;
-    if (crag[p]) px[p] = scree[clamp(Math.floor(n * 4 + dt * 0.9), 0, 3)];
+    // cascalho que escorre da serra e vai sumindo na grama
+    const spill = crag[p] ? 1 : far[p] < 75 ? 1 - far[p] / 66 + (noise(x / 6, y / 5, 103) - 0.5) * 1.1 + dt * 0.35 : 0;
+    if (spill > 0.62) px[p] = scree[clamp(Math.floor(n * 4 + dt * 0.9), 0, 3)];
+    else if (spill > 0.46) px[p] = gravel[n + dt * 0.5 > 0.5 ? 1 : 0];
     else if (worn > 0.24) px[p] = earth[worn < 0.3 ? 1 : clamp(Math.floor(1.3 + n * 2.6 + dt * 0.7), 2, 3)];
     else if (wood[p]) px[p] = floor[clamp(Math.floor(n * 3 + dt * 0.8), 0, 2)];
     else if (worn > 0.17 && dt > 0) px[p] = earth[2];
     else px[p] = y && !green[p - PW] ? turfLight : grass[clamp(Math.floor((n - 0.22) * 6.6 + dt * 0.7), 0, 3)];
+  }
+
+  // sombra das serras, caindo para sudeste
+  for (let y = 8; y < PH; y++) for (let x = 24; x < PW; x++) {
+    const p = y * PW + x;
+    if (far[p] > 66 || crag[p] || !land[p]) continue;
+    for (let k = 3; k <= 21; k += 3) if (high[p - k - (k >> 2) * PW] > k * 1.5) { px[p] = shade(px[p]); break; }
   }
 
   // detalhes soltos: tufos, flores, seixos, conchas
@@ -948,8 +1242,8 @@ export function buildTerrain(map) {
       else if (r > 0.84) { put(x, y, foam); put(x + 1, y, sand[1]); }
       continue;
     }
-    if (dirt[p] > 50 || crag[p]) {
-      if (r > 0.78) { put(x, y, stone[4]); put(x + 1, y, stone[2]); put(x, y + 1, stone[1]); put(x + 1, y + 1, stone[0]); }
+    if (dirt[p] > 50 || crag[p] || far[p] < 40) {
+      if (r > (far[p] < 40 ? 0.5 : 0.78)) { put(x, y, stone[4]); put(x + 1, y, stone[2]); put(x, y + 1, stone[1]); put(x + 1, y + 1, stone[0]); }
     } else if (r < 0.34) {
       const dark = wood[p];
       TUFTS[(r * 50 | 0) % 3].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') put(x + i, y + j, blade[ch === 'l' ? (dark ? 3 : 1) : (dark ? 2 : 0)]); }));
