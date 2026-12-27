@@ -903,9 +903,9 @@ const GLYPH = {
   A: [24, [9, 0, 0, 36], [9, 0, 18, 36], [5, 19, 14, 26]],
   D: [23, STEM, [4, 0, 16, 13], [16, 12, 16, 24], [16, 23, 4, 36]],
 };
-// Cabeça de dragão das pontas da trança, olhando para a direita: escamas azuis e chifres varridos para trás
+// Cabeça de dragão das pontas da trança, olhando para a direita: escamas douradas e chifres varridos para trás
 export function dragonPix() {
-  const b = new Pix(44, 30), skin = ['#1c2f3d', '#2b4858', '#3d6675', '#588a93', '#86b5b3'], horn = ['#7a2f3d', '#a8454b', '#cf6a62', '#eb9a85'];
+  const b = new Pix(44, 30), skin = GOLD, horn = [FIRE[0], FIRE[0], FIRE[1], FIRE[2]];
   // ponta clara, base escura
   const spike = (pts) => b.stamp((t) => t.poly(pts, (x, y) => horn[clamp(Math.round((20 - x) / 6 + (bayer(x, y) - 0.5) * 0.8 + 0.8), 0, 3)]));
   spike([[17, 24], [6, 28], [13, 19]]);
