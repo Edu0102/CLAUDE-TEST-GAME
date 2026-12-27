@@ -1,4 +1,4 @@
-import { TILE, W, H, FOREST, ROCK, DEEP, SHALLOW, SAND, LEVELS, UNITS, clanOf } from './config.js';
+import { TILE, W, H, FOREST, ROCK, DEEP, SHALLOW, SAND, LEVELS, UNITS, RESOURCES, clanOf } from './config.js';
 import { hash2, idx } from './map.js';
 import { maxHp } from './sim.js';
 import * as art from './sprites.js';
@@ -7,6 +7,7 @@ const WORLD_W = W * TILE, WORLD_H = H * TILE;
 const TOP = [36, 42, 50, 58]; // altura do nome acima de cada nível de cidade
 const DAY = 480; // segundos por ciclo de luz
 const PANEL = 70; // centraliza na área livre acima do painel
+const MINE = { iron: '#e0704a', timber: '#c98f4e', fertile: '#ffd84a', silver: '#dff4ff' };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 function make(w, h, paint) {
@@ -111,6 +112,8 @@ export function createRenderer(canvas, overlay) {
   }
   const seen = (x, y, m = 2) => x * TILE > view.x - m * TILE && y * TILE > view.y - m * TILE && x * TILE < view.x + view.w + m * TILE && y * TILE < view.y + view.h + m * TILE;
 
+  const isles = () => world.map.isles.filter(Boolean);
+
   function setWorld(w) {
     world = w;
     bits = [];
@@ -119,6 +122,7 @@ export function createRenderer(canvas, overlay) {
     terrain = art.buildTerrain(w.map);
     scenery = Array.from({ length: H }, () => []);
     for (const m of art.buildMountains(w.map)) scenery[Math.floor(m.y / TILE)].push(m);
+    for (const { site, kind, rich } of isles()) scenery[site.y + 1].push({ s: art.resourceSprite(kind, rich), x: site.x * TILE, y: site.y * TILE, z: (site.y + 2) * TILE - 2 });
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (w.map.tiles[idx(x, y)] !== FOREST) continue;
       const jx = Math.round((hash2(x, y, 11) - 0.5) * 7), jy = Math.round((hash2(x, y, 12) - 0.5) * 6);
@@ -338,6 +342,11 @@ export function createRenderer(canvas, overlay) {
       const [x, y] = toScreen(t.x, t.y);
       label(t.name, x, y - (TOP[t.level] + 5) * view.zoom, t.owner < 0 ? '#e4dcc2' : `color-mix(in srgb, ${clanOf(t.owner).color}, white 45%)`, view.zoom > 1 ? 14 : 11);
     }
+    for (const { site, kind, rich } of isles()) {
+      if (view.zoom < 2 || !seen(site.x, site.y)) continue;
+      const [x, y] = toScreen(site.x + 1.5, site.y + 2);
+      label(`${RESOURCES[kind].name} ${'★'.repeat(rich)}`, x, y + 14, '#ffe08a', 12);
+    }
     for (const u of world.units) {
       if (u.type !== 'ship' || u.owner !== 0 || !seen(u.x, u.y)) continue;
       const waiting = u.order?.type === 'pickup';
@@ -350,6 +359,15 @@ export function createRenderer(canvas, overlay) {
 
   function drawMini(m, pings, time) {
     m.drawImage(mini, 0, 0);
+    // um losango por ilha, na cor do recurso, com um ponto por riqueza
+    for (const { site, kind, rich } of isles()) {
+      for (let d = -2; d <= 2; d++) { m.fillStyle = '#10182a'; m.fillRect(site.x + 1 + d, site.y - 2 + Math.abs(d), 1, 5 - 2 * Math.abs(d)); }
+      m.fillStyle = MINE[kind];
+      m.fillRect(site.x, site.y, 3, 1);
+      m.fillRect(site.x + 1, site.y - 1, 1, 3);
+      m.fillStyle = '#ffe08a';
+      for (let i = 0; i < rich; i++) m.fillRect(site.x + 2 - rich + i * 2, site.y + 4, 1, 1);
+    }
     for (const u of world.units) { m.fillStyle = clanOf(u.owner).color; const s = u.type === 'ship' ? 2 : 1; m.fillRect(u.x | 0, u.y | 0, s, s); }
     for (const t of world.towns) {
       m.fillStyle = '#10182a';
