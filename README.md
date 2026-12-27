@@ -22,6 +22,8 @@ Abra http://localhost:5173.
 
 Opcional no menu e sempre ligada no Viking. Você só vê o que está perto das suas tropas, navios e cidades. Lugares já visitados ficam escurecidos, com as cidades como você as viu pela última vez. Os rivais seguem a mesma regra: precisam explorar para achar você e decidem pelo que viram por último.
 
+Quando o Ragnarök definitivo começa, todos os menus e painéis ficam vermelhos até o fim da partida.
+
 ## Emboscadas
 
 Dentro da floresta e logo atrás dos picos, uma tropa fica escondida: os outros clãs não a veem nem a atacam até chegarem a 2,5 tiles dela. Quem ataca aparece por 4 segundos. Vale para todos os clãs, com ou sem névoa. As suas tropas escondidas ficam translúcidas, e o painel mostra quantas são.

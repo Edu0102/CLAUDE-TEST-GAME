@@ -322,6 +322,8 @@ function newWorld(seed) {
 const anySeed = () => (Math.random() * 1e9) | 0;
 function start(mode, fog) {
   setMode(game.w, mode, fog);
+  // provisório, só para testar os menus vermelhos: ?ragnarok começa o definitivo em 5 segundos
+  if (new URLSearchParams(location.search).has('ragnarok')) game.w.doomAt = 5;
   if (fog) r.setFog(game.fog = game.w.fog[0]);
   game.started = true;
   hud.hide();
