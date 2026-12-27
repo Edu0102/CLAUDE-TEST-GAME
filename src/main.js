@@ -5,11 +5,12 @@ import {
 import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
+import { foe, relation } from './diplomacy.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const r = createRenderer(canvas, $('labels'));
-const game = { w: null, sel: [], groups: {}, hover: null, drag: null, started: false, paused: false, over: false, speed: 1, attack: false, showOrders: false, sound: createSound() };
+const game = { w: null, sel: [], groups: {}, hover: null, clan: null, drag: null, started: false, paused: false, over: false, speed: 1, attack: false, showOrders: false, sound: createSound() };
 window.game = game; // para depurar no console
 const mouse = { x: 0, y: 0, in: false };
 const keys = new Set();
@@ -21,7 +22,7 @@ const troopsSel = () => game.sel.filter((e) => e.kind === 'unit');
 // ---------- ações ----------
 const actions = {
   look: (x, y) => r.center(x, y),
-  select(list) { game.sel = list; game.attack = false; canvas.classList.remove('attack'); },
+  select(list) { game.sel = list; game.clan = null; game.attack = false; canvas.classList.remove('attack'); },
   attack() { if (!troopsSel().length) return; game.attack = true; canvas.classList.add('attack'); },
   stop() { orderStop(troopsSel()); game.sound.play('order'); },
   speed() { game.speed = game.speed === 1 ? 2 : game.speed === 2 ? 3 : 1; },
@@ -79,6 +80,10 @@ function command(x, y, queue, attack) {
   if (!units.length) return;
   const t = pick(x, y, (u) => u.owner !== 0 || u.type === 'ship');
   let err, color = '#a9f08a';
+  if (t && t.owner > 0 && !foe(w, 0, t.owner) && !attack) {
+    // clique distraído não pode começar uma guerra
+    return hud.say(`${relation(w, 0, t.owner).state === 'pact' ? 'Vocês têm um pacto' : 'Vocês não estão em guerra'} com o ${clanOf(t.owner).name}. Use A e clique para atacar sem aviso`);
+  }
   if (t && t.owner !== 0) { err = orderAttack(w, units, t, queue); color = '#ff7a5c'; }
   else if (t?.type === 'ship' && units.some((u) => u.type !== 'ship')) err = orderBoard(w, units, t);
   else { err = orderMove(w, units, x, y, { attack, queue }); if (attack) color = '#ff7a5c'; }
@@ -197,6 +202,18 @@ const TAUNTS = {
   expansionista: (t) => `"${t} ficará melhor sob nossa bandeira."`,
   defensivo: (t) => `"Cansamos de esperar. ${t} é nossa."`,
 };
+const who = (i) => (i === 0 ? 'Você' : clanOf(i).name);
+const pair = (e) => (e.a === 0 || e.b === 0 ? `Você e o ${clanOf(e.a || e.b).name}` : `${who(e.a)} e ${who(e.b)}`);
+const NEWS = {
+  declare: (e) => (e.b === 0 ? `${who(e.a)} declarou guerra a você: 20 segundos para se preparar` : `${who(e.a)} declarou guerra ao ${who(e.b)}`),
+  surprise: (e) => (e.b === 0 ? `${who(e.a)} atacou você sem aviso` : `${who(e.a)} atacou o ${who(e.b)} sem aviso e perdeu honra`),
+  betray: (e) => (e.b === 0 ? `${who(e.a)} rompeu o pacto com você` : `${who(e.a)} rompeu o pacto com o ${who(e.b)} e perdeu honra`),
+  peace: (e) => `${pair(e)} fizeram as pazes`,
+  pact: (e) => `${pair(e)} firmaram um pacto`,
+  refuse: (e) => (e.a === 0 ? `${who(e.b)} recusou sua proposta` : null),
+  tribute: (e) => (e.b === 0 ? `${who(e.a)} enviou tributo a você` : e.a === 0 ? `${who(e.b)} recebeu seu tributo` : null),
+  offer: (e) => (e.b === 0 ? '' : null),
+};
 function onEvent(e) {
   const { sound, w } = game;
   r.onEvent(e);
@@ -234,8 +251,12 @@ function onEvent(e) {
   } else if (e.type === 'fall' && e.clan !== 0) {
     hud.toast(`${clanOf(e.clan).name} caiu`, { color: clanOf(e.clan).color, life: 9000 });
     sound.play('capture');
+  } else if (NEWS[e.type]) {
+    const text = NEWS[e.type](e);
+    if (text) hud.toast(text, { color: clanOf(e.a || e.b).color, life: 9000 });
+    if (e.a === 0 || e.b === 0) sound.play({ declare: 'horn', surprise: 'horn', betray: 'lost', refuse: 'error', peace: 'capture', pact: 'capture', offer: 'select', tribute: 'build' }[e.type] ?? 'order');
   } else if (e.type === 'ragnarok') {
-    hud.toast('Ragnarök: as muralhas de todas as cidades enfraquecem a cada minuto', { life: 12000 });
+    hud.toast('Ragnarök: todos os pactos caíram, todos estão em guerra e as muralhas enfraquecem', { life: 12000 });
     sound.play('horn');
   }
 }
@@ -243,7 +264,7 @@ function onEvent(e) {
 // ---------- partida ----------
 function newWorld(seed) {
   game.w = createWorld(seed);
-  Object.assign(game, { sel: [], groups: {}, over: false, paused: false, attack: false, drag: null });
+  Object.assign(game, { sel: [], clan: null, groups: {}, over: false, paused: false, attack: false, drag: null });
   for (const u of game.w.units) { u.px = u.x; u.py = u.y; }
   alerts = [];
   pings = [];
