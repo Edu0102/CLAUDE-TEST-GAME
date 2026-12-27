@@ -24,6 +24,19 @@ Opcional no menu e sempre ligada no Viking. Você só vê o que está perto das 
 
 Quando o Ragnarök definitivo começa, todos os menus e painéis ficam vermelhos até o fim da partida.
 
+## Clãs
+
+Você escolhe o clã na tela inicial; os outros três viram rivais. Todos têm as mesmas tropas e construções. O que muda:
+
+| Clã | Como joga |
+|---|---|
+| Corvo | Rápido: leva até 10 tropas para uma cidade sua em qualquer ilha |
+| Lobo | Caça em bando: deixa os inimigos mais lentos |
+| Urso | Resistente: as tropas sofrem menos dano |
+| Serpente | Devoto: começa com o altar pronto, junta 50% mais Fé e solta névoa venenosa |
+
+Como rivais, o Lobo é agressivo, o Urso expansionista e a Serpente defensiva. O Corvo assume o temperamento do clã que você escolheu, e voa para socorrer cidades atacadas.
+
 ## Torres
 
 Cada cidade tem 2 lugares para uma torre arqueira, marcados no mapa por uma base de pedra. Selecione a base, ou use o botão **Torres** no painel da cidade. A torre atira sozinha uma flecha a cada 1,1 s e enxerga longe na névoa.
@@ -55,9 +68,9 @@ Cada clã tem ainda um ritual só seu:
 
 | Clã | Ritual | Fé | Efeito |
 |---|---|---|---|
-| Corvo (você) | Asas do Corvo | 60 | Leva até 10 tropas selecionadas, juntas, para uma cidade sua. Selecione as tropas, escolha o ritual e aponte a cidade, no mapa ou no minimapa |
+| Corvo | Asas do Corvo | 60 | Leva até 10 tropas selecionadas, juntas, para uma cidade sua. Selecione as tropas, escolha o ritual e aponte a cidade, no mapa ou no minimapa |
 | Lobo | Uivo de Fenrir | 50 | Inimigos na área 30% mais lentos por 15 s |
-| Urso | Pele de Urso | 50 | Tropas dele na área sofrem 30% menos dano por 15 s |
+| Urso | Pele de Urso | 50 | Suas tropas na área sofrem 30% menos dano por 15 s |
 | Serpente | Sopro de Jörmungandr | 60 | Névoa venenosa: 3 de dano por segundo nos inimigos dentro dela, por 12 s |
 
 A Serpente começa a partida com o altar pronto e junta 50% mais Fé.

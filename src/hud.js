@@ -1,22 +1,24 @@
-import { CLANS, UNITS, LEVELS, FOCUS, SHIP_MAX, RESOURCES, MODES, STOCKS, GOODS, RESEARCH, TECH_MAX, clanOf } from './config.js';
+import { CLANS, HOUSES, UNITS, LEVELS, FOCUS, SHIP_MAX, RESOURCES, MODES, STOCKS, GOODS, RESEARCH, TECH_MAX, clanOf } from './config.js';
 import { maxHp, popCap, popUsed, fleetSize, income, costOf, townIncome, growth, townsOf, planTraining, train, recruit, cancelRecruit, setFocus } from './sim.js';
 import { relation, declareWar, propose, sendTribute, answer, foe, unsettled, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
 import { have, yieldOf, research, researchCost, missing, refuses, priceToBuy, priceToSell, buy, sell, answerTrade } from './economy.js';
 import { jobs } from './folk.js';
 import { ALTAR, statsOf, build, towersOf, nextTower } from './towers.js';
-import { RITES, ritesOf, FAITH, altarOf, faithRate, barred, offerFood } from './rituals.js';
+import { RITES, devotion, ritesOf, FAITH, altarOf, faithRate, barred, offerFood } from './rituals.js';
 import { WEATHER } from './weather.js';
 import { iconSprite, logoSprite } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
-const url = {};
+let url = {};
 const icon = (n) => (url[n] ??= iconSprite(n).canvas.toDataURL());
 const img = (n) => `<i data-icon style="background-image:url(${icon(n)})"></i>`;
 const KEYS = { axe: 'Q', spear: 'W', bow: 'E', ship: 'R' };
 export const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 export function createHud(game, actions) {
-  for (const el of document.querySelectorAll('i[data-icon]')) el.style.backgroundImage = `url(${icon(el.dataset.icon)})`;
+  // alguns ícones levam a cor do clã do jogador
+  const paint = () => { url = {}; for (const el of document.querySelectorAll('i[data-icon]')) if (el.dataset.icon) el.style.backgroundImage = `url(${icon(el.dataset.icon)})`; };
+  paint();
   $('logo').innerHTML = `<img alt="Skergard" src="${logoSprite().canvas.toDataURL()}">`;
   let key = '', offerKey = '', clansKey = '', sheetKey = '';
   const shop = { clan: 1, mode: 'buy', good: 'iron', lot: 20, pay: 'silver' }; // troca montada no painel de recursos
@@ -178,14 +180,14 @@ export function createHud(game, actions) {
     const pad = altar ?? townsOf(w, 0).flatMap((t) => towersOf(w, t)).find((o) => o.hp <= 0);
     return `${sheetHead('Rituais')}
       ${altar?.level ? `<div class="row pick">${img("altar")}<span>Fé</span><div class="meter faith" style="--fill:#f0c463"><div data-faith></div></div><b data-faitht></b></div>
-        <div class="study"><b>Oferenda</b><button class="cmd ${c.stock.fertile >= FAITH.food && c.faith < FAITH.max ? 'on' : 'off'}" data-offer="1">${good('fertile')}${FAITH.food}</button><small>Troca ${FAITH.food} de comida por ${FAITH.offer} de Fé</small></div>`
+        <div class="study"><b>Oferenda</b><button class="cmd ${c.stock.fertile >= FAITH.food && c.faith < FAITH.max ? 'on' : 'off'}" data-offer="1">${good('fertile')}${FAITH.food}</button><small>Troca ${FAITH.food} de comida por ${devotion(0, FAITH.offer)} de Fé</small></div>`
       : `<p>${altar ? 'Altar em obra.' : 'Rituais pedem um altar, erguido em um dos lugares de torre das suas cidades.'}</p>${pad ? `<div class="row pick"><button class="cmd on" data-pad="${pad.id}">${img('altar')}${altar ? 'Ver o altar' : 'Escolher o lugar'}</button></div>` : '<p>Todos os lugares estão ocupados por torres.</p>'}`}
       ${ritesOf(0).map((id) => {
         const r = RITES[id];
         const button = (sky, html) => `<button class="cmd ${barred(w, 0, id) ? 'off' : 'on'}" data-rite="${id}" ${sky ? `data-sky="${sky}" title="${WEATHER[sky].name}: ${WEATHER[sky].hint}"` : ''}>${html}</button>`;
         return `<div class="study rite"><b>${img(id)}${r.name}</b><span class="row">${id === 'thor' ? button('rain', img('rain') + r.cost) + button('wind', img('wind') + r.cost) : button('', r.cost)}</span><small>${r.hint}</small></div>`;
       }).join('')}
-      <p data-rest></p><p>O efeito vem 3 s depois do círculo no chão. Matar ou perder uma tropa rende ${FAITH.battle} de Fé.</p>`;
+      <p data-rest></p><p>O efeito vem 3 s depois do círculo no chão. Matar ou perder uma tropa rende ${devotion(0, FAITH.battle).toLocaleString('pt-BR')} de Fé.</p>`;
   }
   function updateRites(el, text) {
     const { w } = game, c = w.clans[0], bar = el.querySelector('[data-faith]');
@@ -346,7 +348,7 @@ export function createHud(game, actions) {
     $('panel').hidden = !cl && !sel.length && localStorage.getItem('semDica') === '1';
     if (k !== key) {
       key = k;
-      $('panel').innerHTML = tw ? towerPanel(tw) : cl ? clanPanel(cl) : t ? townPanel(t) : sel.length ? armyPanel(sel) : `<div class="row head"><h2>Clã do Corvo</h2><button data-tip="1" aria-label="Fechar dica" title="Fechar dica">✕</button></div><p>${forUser('Clique em uma cidade para escolher o foco e recrutar, ou arraste uma caixa sobre suas tropas. <kbd>F</kbd> seleciona o exército inteiro.', 'Toque em uma cidade para escolher o foco e recrutar. Para selecionar tropas, toque nelas ou segure o dedo e arraste.')}</p>`;
+      $('panel').innerHTML = tw ? towerPanel(tw) : cl ? clanPanel(cl) : t ? townPanel(t) : sel.length ? armyPanel(sel) : `<div class="row head"><h2>${clanOf(0).name}</h2><button data-tip="1" aria-label="Fechar dica" title="Fechar dica">✕</button></div><p>${forUser('Clique em uma cidade para escolher o foco e recrutar, ou arraste uma caixa sobre suas tropas. <kbd>F</kbd> seleciona o exército inteiro.', 'Toque em uma cidade para escolher o foco e recrutar. Para selecionar tropas, toque nelas ou segure o dedo e arraste.')}</p>`;
     }
     const set = (q, frac) => { const el = $('panel').querySelector(q); if (el) el.style.width = Math.min(100, frac * 100) + '%'; };
     if (tw) {
@@ -399,13 +401,17 @@ export function createHud(game, actions) {
     $('top').hidden = $('bottom').hidden = $('side').hidden = true;
     const saved = localStorage.getItem('modo');
     const now = MODES[saved] ? saved : 'normal';
+    const clan = (HOUSES.find((c) => c.id === localStorage.getItem('cla')) ?? HOUSES[0]).id;
     show(`<p>Quatro clãs disputam o arquipélago. Suas cidades crescem sozinhas; você escolhe o foco delas, recruta e comanda cada tropa. Só um clã fica de pé.</p>
+      <fieldset class="modes houses"><legend>Seu clã</legend>${HOUSES.map((c) => `<label style="--c:${c.color}"><input type="radio" name="cla" value="${c.id}" ${c.id === clan ? 'checked' : ''}><span>${img(c.id)}<b>${c.name.replace(/^Clã d[oa] /, '')}</b><small>${c.about}</small></span></label>`).join('')}</fieldset>
       <fieldset class="modes"><legend>Dificuldade</legend>${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="modo" value="${k}" ${k === now ? 'checked' : ''}><span>${img(m.icon)}<b>${m.name}</b><small>${m.hint}</small></span></label>`).join('')}</fieldset>
       <label class="check"><input type="checkbox" name="nevoa"><span><b>Névoa de guerra</b><small data-fog></small></span></label>
       <div class="row"><button class="big">Zarpar</button></div>
       <details><summary>Como jogar</summary><p>${img('axe')} vence ${img('spear')} vence ${img('bow')} vence ${img('axe')}</p>${HELP()}</details>`, () => {
       localStorage.setItem('modo', mode());
-      go(mode(), fog.checked);
+      const house = $('card').querySelector('[name=cla]:checked').value;
+      localStorage.setItem('cla', house);
+      go(mode(), fog.checked, house);
     });
     const mode = () => $('card').querySelector('[name=modo]:checked').value;
     const fog = $('card').querySelector('[name=nevoa]');
@@ -414,7 +420,7 @@ export function createHud(game, actions) {
       fog.checked = fog.disabled || localStorage.getItem('nevoa') === '1';
       $('card').querySelector('[data-fog]').textContent = fog.disabled ? 'Sempre ligada no Viking.' : 'Cada clã, inclusive os rivais, só vê o que está perto das suas tropas e cidades.';
     };
-    $('card').querySelector('.modes').onchange = sync;
+    $('card').querySelector('.modes:not(.houses)').onchange = sync;
     fog.onchange = () => localStorage.setItem('nevoa', fog.checked ? '1' : '');
     sync();
   };
@@ -426,5 +432,5 @@ export function createHud(game, actions) {
     }).join('')}</tbody></table><div class="row"><button class="big">Jogar de novo</button>${MENU}</div>`, go);
   const hide = () => { $('screen').hidden = true; $('logo').hidden = true; $('top').hidden = $('bottom').hidden = $('side').hidden = false; };
 
-  return { toast, say, hire, update, title, pause, end, hide, reset: () => { document.body.classList.remove('ragnarok'); key = offerKey = clansKey = sheetKey = ''; $('offers').innerHTML = ''; $('toasts').innerHTML = ''; } };
+  return { paint, toast, say, hire, update, title, pause, end, hide, reset: () => { document.body.classList.remove('ragnarok'); key = offerKey = clansKey = sheetKey = ''; $('offers').innerHTML = ''; $('toasts').innerHTML = ''; } };
 }

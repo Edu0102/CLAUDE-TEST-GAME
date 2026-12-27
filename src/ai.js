@@ -1,10 +1,10 @@
-import { W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES } from './config.js';
+import { CLANS, W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES } from './config.js';
 import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf } from './sim.js';
 import { foe, others, wars, pacts, relation, declareWar, propose, willing, DISHONOR } from './diplomacy.js';
 import { visible } from './stealth.js';
 import { manage, missing, refuses, priceToBuy, buy, have } from './economy.js';
 import { build, nextTower, towersOf, ALTAR } from './towers.js';
-import { RITES, FAITH, ritesOf, altarOf, barred, cast, offerFood } from './rituals.js';
+import { RITES, FAITH, altarOf, barred, cast, offerFood } from './rituals.js';
 
 // ecoUntil: nível até o qual a cidade fica em economia
 // warAt: quando começa a pensar em guerra; wars: quantas aguenta ao mesmo tempo
@@ -110,7 +110,14 @@ function worship(w, me, towns, troops, foes, raids, plan) {
   if (have(w, me, 'fertile') >= 60 && clan.faith < FAITH.max - FAITH.offer) offerFood(w, me);
   if (w.time < clan.riteAt) return;
   const near = (list, c, r) => list.filter((u) => dist(u, c) <= r);
-  const own = ritesOf(me).find((id) => RITES[id].clan === me);
+  const own = CLANS[me].id;
+  // o Corvo voa para a cidade atacada com o bando parado mais numeroso que está longe dela
+  if (own === 'corvo' && raids.length && !barred(w, me, own)) {
+    const [town] = raids.toSorted((a, b) => b[1].length - a[1].length)[0];
+    const idle = troops.filter((u) => !u.order && dist(u, town) > 20), pals = (u) => near(idle, u, RITES.corvo.radius).length;
+    const lead = idle.toSorted((a, b) => pals(b) - pals(a))[0];
+    if (lead && pals(lead) >= 5) { cast(w, me, own, lead.x, lead.y, town); return; }
+  }
   // quem ataca as cidades da Serpente respira veneno; ela guarda a Fé para isso
   if (own === 'serpente' && raids.length) {
     const crowd = (f) => near(foes, f, RITES.serpente.radius).length;

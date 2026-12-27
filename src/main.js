@@ -1,8 +1,9 @@
 import { WEATHER } from './weather.js';
-import { DT, TILE, W, H, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH } from './config.js';
+import { DT, TILE, W, H, CLANS, playAs, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH } from './config.js';
 import {
   createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall, drawable, orderFormation } from './sim.js';
 import { lengthOf, lineup } from './formation.js';
+import { clearSprites } from './sprites.js';
 import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
@@ -469,7 +470,13 @@ function newWorld(seed) {
   r.center(home.x, home.y);
 }
 const anySeed = () => (Math.random() * 1e9) | 0;
-function start(mode, fog) {
+function start(mode, fog, house = CLANS[0].id) {
+  if (house !== CLANS[0].id) {
+    playAs(house);
+    clearSprites();
+    hud.paint();
+    newWorld(game.w.seed);
+  }
   setMode(game.w, mode, fog);
   if (fog) r.setFog(game.fog = game.w.fog[0]);
   game.started = true;

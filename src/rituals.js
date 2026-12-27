@@ -16,12 +16,12 @@ export const RITES = {
   tyr: { name: 'Fúria de Tyr', cost: 45, radius: 6, last: 20, dmg: 0.25, color: '#ff7a5c', hint: 'Suas tropas na área causam +25% de dano por 20 s' },
   thor: { name: 'Chamado de Thor', cost: 50, radius: 3, last: 60, color: '#ffe08a', hint: 'Chuva ou ventania por 60 s, para todos os clãs' },
   // exclusivos: clan é o dono
-  corvo: { clan: 0, name: 'Asas do Corvo', cost: 60, radius: 6, last: 0, max: 10, color: '#a9b4ff', hint: 'Leva até 10 tropas selecionadas, juntas, para uma cidade sua' },
-  lobo: { clan: 1, name: 'Uivo de Fenrir', cost: 50, radius: 6, last: 15, slow: 0.3, color: '#7fb4ff', hint: 'Inimigos na área ficam 30% mais lentos por 15 s' },
-  urso: { clan: 2, name: 'Pele de Urso', cost: 50, radius: 6, last: 15, guard: 0.3, color: '#ffb94a', hint: 'Suas tropas na área sofrem 30% menos dano por 15 s' },
-  serpente: { clan: 3, name: 'Sopro de Jörmungandr', cost: 60, radius: 5, last: 12, dmg: 3, color: '#b26be0', hint: 'Névoa venenosa: 3 de dano por segundo nos inimigos dentro dela, por 12 s' },
+  corvo: { clan: 'corvo', name: 'Asas do Corvo', cost: 60, radius: 6, last: 0, max: 10, color: '#a9b4ff', hint: 'Leva até 10 tropas selecionadas, juntas, para uma cidade sua' },
+  lobo: { clan: 'lobo', name: 'Uivo de Fenrir', cost: 50, radius: 6, last: 15, slow: 0.3, color: '#7fb4ff', hint: 'Inimigos na área ficam 30% mais lentos por 15 s' },
+  urso: { clan: 'urso', name: 'Pele de Urso', cost: 50, radius: 6, last: 15, guard: 0.3, color: '#ffb94a', hint: 'Suas tropas na área sofrem 30% menos dano por 15 s' },
+  serpente: { clan: 'serpente', name: 'Sopro de Jörmungandr', cost: 60, radius: 5, last: 12, dmg: 3, color: '#b26be0', hint: 'Névoa venenosa: 3 de dano por segundo nos inimigos dentro dela, por 12 s' },
 };
-export const ritesOf = (o) => Object.keys(RITES).filter((id) => (RITES[id].clan ?? o) === o);
+export const ritesOf = (o) => Object.keys(RITES).filter((id) => (RITES[id].clan ?? CLANS[o].id) === CLANS[o].id);
 
 export function initRites(w) {
   Object.assign(w, { rites: [], eyes: [], mists: [] });
@@ -31,8 +31,10 @@ export function initRites(w) {
 
 export const altarOf = (w, o) => w.towers.find((t) => t.altar && t.owner === o && t.hp > 0);
 const ready = (w, o) => altarOf(w, o)?.level > 0;
-export const faithRate = (w, o) => (ready(w, o) ? FAITH.altar + (w.towns.filter((t) => t.owner === o).length - 1) * FAITH.town : 0);
-export const addFaith = (w, o, n) => { const c = w.clans[o]; if (c) c.faith = Math.min(FAITH.max, c.faith + n * (CLANS[o].devout ?? 1)); };
+// quanto de fato entra quando o clã `o` ganha n de Fé
+export const devotion = (o, n) => n * (CLANS[o].devout ?? 1);
+export const faithRate = (w, o) => (ready(w, o) ? devotion(o, FAITH.altar + (w.towns.filter((t) => t.owner === o).length - 1) * FAITH.town) : 0);
+export const addFaith = (w, o, n) => { const c = w.clans[o]; if (c) c.faith = Math.min(FAITH.max, c.faith + devotion(o, n)); };
 
 // Troca comida por Fé. Devolve null ou um aviso para o jogador
 export function offerFood(w, o) {
@@ -48,7 +50,7 @@ export function offerFood(w, o) {
 // por que o clã não pode lançar o ritual agora, ou null
 export function barred(w, o, id) {
   const c = w.clans[o];
-  if ((RITES[id].clan ?? o) !== o) return 'Este ritual é de outro clã';
+  if (!ritesOf(o).includes(id)) return 'Este ritual é de outro clã';
   if (!ready(w, o)) return 'Você precisa de um altar pronto';
   if (w.time < c.riteAt) return `Os deuses descansam por mais ${Math.ceil(c.riteAt - w.time)} s`;
   return c.faith < RITES[id].cost ? 'Fé insuficiente' : null;
@@ -97,7 +99,7 @@ function land(w, r) {
 }
 
 export function tickRites(w) {
-  w.clans.forEach((c, o) => { if (c.alive) addFaith(w, o, faithRate(w, o) * DT); });
+  w.clans.forEach((c, o) => { if (c.alive) c.faith = Math.min(FAITH.max, c.faith + faithRate(w, o) * DT); });
   for (const r of w.rites) if (w.time >= r.at) land(w, r);
   w.rites = w.rites.filter((r) => w.time < r.at);
   w.eyes = w.eyes.filter((e) => w.time < e.until);

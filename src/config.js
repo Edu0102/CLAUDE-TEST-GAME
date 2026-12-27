@@ -8,12 +8,20 @@ export const DEEP = 0, SHALLOW = 1, SAND = 2, GRASS = 3, FOREST = 4, ROCK = 5;
 export const NEUTRAL = -1;
 
 // devout: multiplica toda a Fé que o clã junta; quem tem começa com o altar pronto
+// id é também o nome do ritual exclusivo; about aparece na escolha do clã. A posição 0 é a do jogador
 export const CLANS = [
-  { name: 'Clã do Corvo', color: '#c9412f', dark: '#7d2430' },
-  { name: 'Clã do Lobo', color: '#3f78c4', dark: '#27457f', style: 'agressivo' },
-  { name: 'Clã do Urso', color: '#e0a526', dark: '#94601c', style: 'expansionista' },
-  { name: 'Clã da Serpente', color: '#9a55b8', dark: '#5b2f78', style: 'defensivo', devout: 1.5 },
+  { id: 'corvo', name: 'Clã do Corvo', color: '#c9412f', dark: '#7d2430', about: 'Rápido e imprevisível. As Asas do Corvo levam até 10 tropas para uma cidade sua em qualquer ilha.' },
+  { id: 'lobo', name: 'Clã do Lobo', color: '#3f78c4', dark: '#27457f', style: 'agressivo', about: 'Caça em bando. O Uivo de Fenrir deixa os inimigos 30% mais lentos: bom para cercar e para fugir.' },
+  { id: 'urso', name: 'Clã do Urso', color: '#e0a526', dark: '#94601c', style: 'expansionista', about: 'Aguenta o tranco. Com a Pele de Urso, suas tropas sofrem 30% menos dano no meio da batalha.' },
+  { id: 'serpente', name: 'Clã da Serpente', color: '#9a55b8', dark: '#5b2f78', style: 'defensivo', devout: 1.5, about: 'Devoto dos deuses. Começa com um altar pronto, junta 50% mais Fé e solta uma névoa venenosa.' },
 ];
+export const HOUSES = [...CLANS]; // os quatro clãs, sempre na mesma ordem
+// Põe o clã escolhido na posição do jogador. O Corvo, como rival, herda o temperamento do escolhido,
+// para sempre haver um agressivo, um expansionista e um defensivo. Vale para o próximo createWorld
+export function playAs(id) {
+  const me = HOUSES.find((c) => c.id === id) ?? HOUSES[0];
+  CLANS.splice(0, CLANS.length, { ...me, style: undefined }, ...HOUSES.filter((c) => c !== me).map((c) => (c.style ? c : { ...c, style: me.style })));
+}
 export const NEUTRAL_CLAN = { name: 'Aldeões livres', color: '#b9b3a0', dark: '#716c62' };
 export const clanOf = (o) => CLANS[o] ?? NEUTRAL_CLAN;
 

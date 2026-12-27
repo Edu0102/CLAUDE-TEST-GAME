@@ -24,6 +24,7 @@ const SKIN = ['#8a5148', '#c38467', '#ebb891'];
 const BEARD = { axe: ['#8c4526', '#c96d33', '#e8974a'], spear: ['#9a7036', '#d6a94d', '#f0d482'], bow: ['#432e2c', '#694434', '#8d6042'] };
 
 const memoAll = new Map();
+export const clearSprites = () => memoAll.clear(); // as cores dos clãs mudaram
 const memo = (key, make) => {
   let s = memoAll.get(key);
   if (!s) memoAll.set(key, (s = make()));
@@ -1072,6 +1073,9 @@ const ICONS = {
   tyr(b) { blade(b, 7, 1, 7, 10); b.rect(6, 2, 1, 8, STEEL[3]); b.rect(3, 10, 10, 2, GOLD[3]); b.rect(7, 12, 2, 3, FIRE[1]); for (const x of [3, 12]) { b.rect(x, 4, 1, 4, FIRE[2]); b.set(x, 3, FIRE[3]); } },
   thor(b) { b.rect(2, 2, 12, 6, (x, y) => STEEL[y < 4 ? 4 : x > 11 ? 1 : 2]); b.rect(7, 8, 2, 6, WOOD[4]); b.rect(8, 8, 1, 6, WOOD[2]); b.rect(6, 14, 4, 1, GOLD[3]); },
   corvo(b) { b.art(1, 1, ['........###...', '.......##o##..', '..#....######y', '..##..#######y', '.l###.######..', '.ll#########..', '..ll########..', '...lll#####...', '....######....', '..#####.y.....', '.####...y.....', '.##....yyy....'], { '#': '#3a4263', l: '#7b88b8', o: '#fff6dc', y: GOLD[3] }); },
+  lobo(b) { b.art(2, 2, ['#.........#.', '##.......##.', '#l#.....#l#.', '#ll#####ll#.', '#lllllllll#.', '#lyylllyyl#.', '.#lllllll#..', '..#lwwwl#...', '...#wnw#....', '....#w#.....', '.....#......'], { '#': STEEL[1], l: STEEL[3], w: CREAM[4], y: GOLD[4], n: INK }); },
+  urso(b) { b.art(2, 2, ['.##......##.', '#ll######ll#', '#llllllllll#', '.#llllllll#.', '.#lollllol#.', '.#llcccclL#.', '.#lcccnccl#.', '..#ccnnnc#..', '..#lcccccl#.', '...######...'], { '#': WOOD[1], l: WOOD[3], L: WOOD[3], c: CREAM[3], o: INK, n: INK }); },
+  serpente(b) { b.art(2, 1, ['....#####...', '...#lllll#..', '..#lyllyl#..', '..#llllll#..', '...#lll##...', '...rr#ll#...', '....##ll#...', '..##lll#....', '.#lll##.....', '.#ll#.......', '.#lll#####..', '..#llllllll#', '...#######..'], { '#': '#2f5a35', l: '#7fcf6a', y: GOLD[4], r: FIRE[1] }); },
   formation(b) { for (const [x, y] of [[1, 10], [4, 5], [10, 5], [13, 10], [7, 3]]) { b.rect(x, y, 2, 2, CREAM[4]); b.rect(x, y + 2, 2, 3, clanRamp(0)[3]); } },
   pause(b) { for (const x of [3, 9]) { b.rect(x, 2, 4, 12, CREAM[3]); b.rect(x + 3, 2, 1, 12, CREAM[1]); } },
 };
