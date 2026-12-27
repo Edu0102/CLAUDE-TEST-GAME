@@ -3,8 +3,8 @@ import { W, H } from './config.js';
 // Alcance de visão em tiles
 export const SIGHT = { town: 13, ship: 11, unit: 9 };
 
-// O que o jogador (clã 0) enxerga. state: 0 nunca visto, 1 já visto, 2 à vista.
-export function createFog(w) {
+// O que um clã enxerga. state: 0 nunca visto, 1 já visto, 2 à vista.
+export function createFog(w, o = 0) {
   const state = new Uint8Array(W * H);
   const memory = new Map(); // cidade -> como estava quando foi vista
   const at = (x, y) => state[(y | 0) * W + (x | 0)] ?? 0;
@@ -18,14 +18,17 @@ export function createFog(w) {
       state.fill(2, (y + dy) * W + Math.max(0, x - half), (y + dy) * W + Math.min(W - 1, x + half) + 1);
     }
   }
-  const remember = () => { for (const t of w.towns) if (sees(t.x, t.y)) memory.set(t, { ...t, real: t }); };
+  // basta ver um pedaço da cidade, não só o centro
+  const spots = (t) => [-2, 0, 2].some((dy) => [-2, 0, 2].some((dx) => sees(t.x + dx, t.y + dy)));
+  const guards = (t) => w.units.filter((u) => u.owner === t.owner && u.type !== 'ship' && Math.hypot(u.x - t.x, u.y - t.y) < 12).length;
+  const remember = () => { for (const t of w.towns) if (spots(t)) memory.set(t, { ...t, real: t, guards: guards(t), seenAt: w.time }); };
 
   function update() {
     // lembra antes de perder a vista: uma cidade que caiu fica guardada com o novo dono
     remember();
     for (let i = 0; i < state.length; i++) if (state[i] === 2) state[i] = 1;
-    for (const t of w.towns) if (t.owner === 0) stamp(t.x, t.y, SIGHT.town);
-    for (const u of w.units) if (u.owner === 0 && u.hp > 0) stamp(u.x, u.y, u.type === 'ship' ? SIGHT.ship : SIGHT.unit);
+    for (const t of w.towns) if (t.owner === o) stamp(t.x, t.y, SIGHT.town);
+    for (const u of w.units) if (u.owner === o && u.hp > 0) stamp(u.x, u.y, u.type === 'ship' ? SIGHT.ship : SIGHT.unit);
     remember();
   }
   update();
@@ -33,8 +36,8 @@ export function createFog(w) {
   return {
     state, sees, update,
     known: (x, y) => at(x, y) > 0,
-    // a cidade como o jogador a conhece, ou null se nunca a viu
-    look: (t) => (t.owner === 0 || sees(t.x, t.y) ? t : memory.get(t) ?? null),
-    shows: (u) => u.owner === 0 || sees(u.x, u.y),
+    // a cidade como o clã a conhece, ou null se nunca a viu
+    look: (t) => (t.owner === o || spots(t) ? t : memory.get(t) ?? null),
+    shows: (u) => u.owner === o || sees(u.x, u.y),
   };
 }

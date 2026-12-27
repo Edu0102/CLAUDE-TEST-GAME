@@ -20,7 +20,7 @@ Abra http://localhost:5173.
 
 ## Névoa de guerra
 
-Opcional no menu e sempre ligada no Viking. Você só vê o que está perto das suas tropas, navios e cidades. Lugares já visitados ficam escurecidos, com as cidades como você as viu pela última vez. Os rivais não são afetados.
+Opcional no menu e sempre ligada no Viking. Você só vê o que está perto das suas tropas, navios e cidades. Lugares já visitados ficam escurecidos, com as cidades como você as viu pela última vez. Os rivais seguem a mesma regra: precisam explorar para achar você e decidem pelo que viram por último.
 
 ## Controles
 

@@ -291,7 +291,7 @@ export function createHud(game, actions) {
     const sync = () => {
       fog.disabled = mode() === 'viking';
       fog.checked = fog.disabled || localStorage.getItem('nevoa') === '1';
-      $('card').querySelector('[data-fog]').textContent = fog.disabled ? 'Sempre ligada no Viking.' : 'Você só vê o que está perto das suas tropas e cidades.';
+      $('card').querySelector('[data-fog]').textContent = fog.disabled ? 'Sempre ligada no Viking.' : 'Cada clã, inclusive os rivais, só vê o que está perto das suas tropas e cidades.';
     };
     $('card').querySelector('.modes').onchange = sync;
     fog.onchange = () => localStorage.setItem('nevoa', fog.checked ? '1' : '');

@@ -5,7 +5,6 @@ import {
 import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
-import { createFog } from './fog.js';
 import { foe, relation } from './diplomacy.js';
 
 const $ = (id) => document.getElementById(id);
@@ -297,8 +296,8 @@ function newWorld(seed) {
 }
 const anySeed = () => (Math.random() * 1e9) | 0;
 function start(mode, fog) {
-  setMode(game.w, mode);
-  if (fog) r.setFog(game.fog = createFog(game.w));
+  setMode(game.w, mode, fog);
+  if (fog) r.setFog(game.fog = game.w.fog[0]);
   game.started = true;
   hud.hide();
   const home = townsOf(game.w, 0)[0];
@@ -313,11 +312,10 @@ function finish(won) {
   hud.end(won, () => { const { mode } = game.w, fog = !!game.fog; newWorld(anySeed()); start(mode, fog); });
 }
 
-let last = performance.now(), acc = 0, hudT = 0, looks = 0;
+let last = performance.now(), acc = 0, hudT = 0;
 function step() {
   for (const u of game.w.units) { u.px = u.x; u.py = u.y; }
   tick(game.w);
-  if (game.fog && ++looks % 4 === 0) game.fog.update();
   for (const u of game.w.units) if (u.px === undefined || Math.hypot(u.px - u.x, u.py - u.y) > 2) { u.px = u.x; u.py = u.y; }
   for (const e of game.w.events) onEvent(e);
   game.w.events.length = 0;

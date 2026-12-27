@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, spawn, townsOf } from '../src/sim.js';
+import { createWorld, setMode, spawn, tick, townsOf } from '../src/sim.js';
 import { createFog } from '../src/fog.js';
 
 const setup = () => {
@@ -48,4 +48,17 @@ test('visão na borda do mapa não vaza para o outro lado', () => {
   assert.ok(fog.sees(0.5, 0.5));
   assert.equal(fog.sees(143.5, 0.5), false);
   assert.equal(fog.sees(143.5, 1.5), false);
+});
+
+test('com névoa, rivais exploram, encontram os outros e tomam cidades', () => {
+  const w = createWorld(5);
+  setMode(w, 'normal', true);
+  const knows = (o) => w.towns.filter((t) => w.fog[o].look(t)).length;
+  assert.deepEqual([1, 2, 3].map(knows).map((n) => n <= 2), [true, true, true]);
+  while (w.time < 300) { tick(w); w.events.length = 0; }
+  for (const o of [1, 2, 3]) {
+    if (!w.clans[o].alive) continue;
+    assert.ok(knows(o) >= 4, `clã ${o} conhece ${knows(o)} cidades`);
+    assert.ok(townsOf(w, o).length > 1, `clã ${o} cresceu`);
+  }
 });
