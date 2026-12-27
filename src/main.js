@@ -1,6 +1,6 @@
 import { DT, TILE, W, H, clanOf, UNITS, NEUTRAL, LEVELS } from './config.js';
 import {
-  createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop,
+  createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall,
 } from './sim.js';
 import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
@@ -26,6 +26,14 @@ const actions = {
   attack() { if (!troopsSel().length) return; game.attack = true; canvas.classList.add('attack'); },
   stop() { orderStop(troopsSel()); game.sound.play('order'); },
   view(v) { game.view = game.view === v ? null : v; hud.update(); game.sound.play('select'); },
+  recall() {
+    // as selecionadas ou, sem seleção de tropas, o exército inteiro
+    const { n, stuck } = recall(game.w, troopsSel().length ? troopsSel() : own());
+    if (!n) return hud.say('Nenhuma tropa para recolher');
+    if (stuck < n) hud.toast(`${n - stuck} ${n - stuck === 1 ? 'tropa volta' : 'tropas voltam'} para as cidades`, { life: 3500 });
+    if (stuck) hud.say(`${stuck} sem drakkar para voltar`);
+    game.sound.play('order');
+  },
   speed() { game.speed = game.speed === 1 ? 2 : game.speed === 2 ? 3 : 1; },
   mute() { game.sound.toggleMute(); },
   pause() {
@@ -137,7 +145,9 @@ canvas.addEventListener('pointerup', (e) => {
   if (d.live) {
     const [x0, x1] = [Math.min(d.x0, x), Math.max(d.x0, x)], [y0, y1] = [Math.min(d.y0, y), Math.max(d.y0, y)];
     const hit = own().filter((u) => u.x > x0 - 0.3 && u.x < x1 + 0.3 && u.y > y0 && u.y - 0.9 < y1);
-    actions.select([...new Set([...keep, ...hit])]);
+    // drakkar é apoio: na caixa, só entra quando não há tropas
+    const men = hit.filter((u) => u.type !== 'ship');
+    actions.select([...new Set([...keep, ...(men.length ? men : hit)])]);
   } else {
     const t = pick(x, y, (u) => u.owner === 0);
     const twice = t && t.id === lastClick.id && e.timeStamp - lastClick.t < 350;
@@ -186,6 +196,7 @@ addEventListener('keydown', (e) => {
   if (hire) return hud.hire(hire);
   if (e.code === 'KeyA') actions.attack();
   else if (e.code === 'KeyS') actions.stop();
+  else if (e.code === 'KeyG') actions.recall();
   else if (e.code === 'KeyT') actions.view('train');
   else if (e.code === 'KeyC') actions.view('clans');
   else if (e.code === 'KeyV') actions.speed();

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, UNITS } from '../src/config.js';
 import {
-  createWorld, tick, spawn, orderMove, orderAttack, orderBoard, orderStop, recruit, cancelRecruit, setFocus, maxHp, townsOf, popCap, popUsed, income, costOf, splitOrder, train,
+  createWorld, tick, spawn, orderMove, orderAttack, orderBoard, orderStop, recruit, cancelRecruit, setFocus, maxHp, townsOf, popCap, popUsed, income, costOf, splitOrder, train, recall,
 } from '../src/sim.js';
 
 // mundo sem IA e sem tropas, para testar uma regra por vez
@@ -189,4 +189,40 @@ test('treinar cobra o preço certo e explica o que não coube', () => {
   assert.equal(train(w, 0, 'ship', 1).why, 'limite de 6 drakkars');
   const poor = realm();
   assert.equal(train(poor, 0, 'axe', 5).n, 0);
+});
+
+const nearest = (w, u) => w.towns.filter((t) => t.owner === 0).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0];
+
+test('recolher divide 3:2:1 entre Defesa, Economia e Militar, atravessando o mar', () => {
+  const w = realm('def', 'eco', 'mil'), [def, eco, mil] = w.towns;
+  const units = Array.from({ length: 12 }, (_, i) => spawn(w, 'axe', 0, mil.tx + 0.5 + (i % 4), mil.ty + 3.5));
+  // 12 tropas: 6 na Defesa, 4 na Economia, 2 na Militar; def e eco dividem a ilha
+  for (let i = 0; i < 2; i++) spawn(w, 'ship', 0, mil.dock.wx + 0.5, mil.dock.wy + 0.5);
+  assert.deepEqual(recall(w, units), { n: 12, stuck: 0 });
+  for (let i = 0; i < 20 * 120; i++) tick(w);
+  const at = units.map((u) => nearest(w, u));
+  assert.deepEqual([def, eco, mil].map((t) => at.filter((x) => x === t).length), [6, 4, 2]);
+  assert.ok(units.every((u) => !u.aboard));
+});
+
+test('recolher sem drakkar cancela o ataque e avisa quem ficou', () => {
+  const w = realm('def'), home = w.towns[0], away = w.towns.find((t) => t.region !== home.region);
+  const u = spawn(w, 'axe', 0, away.tx + 0.5, away.ty + 3.5);
+  u.order = { type: 'move', x: 1, y: 1 };
+  assert.deepEqual(recall(w, [u]), { n: 1, stuck: 1 });
+  assert.equal(u.order, null);
+  assert.deepEqual(recall(w, []), { n: 0, stuck: 0 });
+});
+
+test('recolher traz de volta quem já está a bordo', () => {
+  const w = realm('def'), home = w.towns[0], other = w.towns.find((t) => t.region !== home.region);
+  const ship = spawn(w, 'ship', 0, other.dock.wx + 0.5, other.dock.wy + 0.5);
+  const u = spawn(w, 'axe', 0, home.tx + 0.5, home.ty + 3.5);
+  w.units = w.units.filter((x) => x !== u);
+  u.aboard = ship;
+  ship.cargo.push(u);
+  assert.deepEqual(recall(w, [ship]), { n: 1, stuck: 0 });
+  for (let i = 0; i < 20 * 90; i++) tick(w);
+  assert.equal(u.aboard, null);
+  assert.equal(u.region, home.region);
 });

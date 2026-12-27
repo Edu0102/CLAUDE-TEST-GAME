@@ -26,13 +26,14 @@ Opcional no menu e sempre ligada no Viking. Você só vê o que está perto das 
 
 | Ação | Comando |
 |---|---|
-| Selecionar | Clique, ou arraste uma caixa (Shift soma) |
+| Selecionar | Clique, ou arraste uma caixa (Shift soma). Drakkars só entram na caixa quando não há tropas nela |
 | Selecionar todas do mesmo tipo na tela | Clique duplo |
 | Mover, atacar, embarcar, desembarcar | Botão direito no alvo |
 | Avançar atacando | `A` e clique |
 | Encadear ordens | `Shift` + botão direito |
 | Parar | `S` |
 | Exército inteiro / capital | `F` / `H` |
+| Recolher às cidades as tropas selecionadas, ou todas (3 para Defesa, 2 para Economia, 1 para Militar) | `G` |
 | Recrutar na cidade selecionada | `Q` `W` `E` `R` |
 | Treinar o clã inteiro / relações entre os clãs | `T` / `C` |
 | Criar grupo / chamar grupo | `Shift`+`1`-`9` / `1`-`9` |
