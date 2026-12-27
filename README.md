@@ -22,6 +22,10 @@ Abra http://localhost:5173.
 
 Opcional no menu e sempre ligada no Viking. Você só vê o que está perto das suas tropas, navios e cidades. Lugares já visitados ficam escurecidos, com as cidades como você as viu pela última vez. Os rivais seguem a mesma regra: precisam explorar para achar você e decidem pelo que viram por último.
 
+## Emboscadas
+
+Dentro da floresta e logo atrás dos picos, uma tropa fica escondida: os outros clãs não a veem nem a atacam até chegarem a 2,5 tiles dela. Quem ataca aparece por 4 segundos. Vale para todos os clãs, com ou sem névoa. As suas tropas escondidas ficam translúcidas, e o painel mostra quantas são.
+
 ## Controles
 
 | Ação | Comando |
@@ -82,7 +86,7 @@ Para repetir um mapa, use `?seed=6` no endereço.
 |---|---|
 | `config.js` | Números do jogo: tropas, cidades, focos |
 | `map.js`, `path.js` | Ilhas e rotas |
-| `sim.js`, `diplomacy.js`, `economy.js`, `folk.js`, `ai.js` | Regras, relações, estoque e pesquisas, cidadãos e clãs de IA, sem depender do navegador |
+| `sim.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `ai.js` | Regras, relações, estoque e pesquisas, cidadãos, emboscadas e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `fog.js` | O que o jogador enxerga com a névoa |
 | `render.js`, `hud.js`, `main.js` | Tela, interface e controles |

@@ -1,4 +1,5 @@
 import { W, H } from './config.js';
+import { visible } from './stealth.js';
 
 // Alcance de visão em tiles
 export const SIGHT = { town: 13, ship: 11, unit: 9 };
@@ -20,7 +21,7 @@ export function createFog(w, o = 0) {
   }
   // basta ver um pedaço da cidade, não só o centro
   const spots = (t) => [-2, 0, 2].some((dy) => [-2, 0, 2].some((dx) => sees(t.x + dx, t.y + dy)));
-  const guards = (t) => w.units.filter((u) => u.owner === t.owner && u.type !== 'ship' && Math.hypot(u.x - t.x, u.y - t.y) < 12).length;
+  const guards = (t) => w.units.filter((u) => u.owner === t.owner && u.type !== 'ship' && visible(o, u) && Math.hypot(u.x - t.x, u.y - t.y) < 12).length;
   const remember = () => { for (const t of w.towns) if (spots(t)) memory.set(t, { ...t, real: t, guards: guards(t), seenAt: w.time }); };
 
   function update() {
@@ -38,6 +39,6 @@ export function createFog(w, o = 0) {
     known: (x, y) => at(x, y) > 0,
     // a cidade como o clã a conhece, ou null se nunca a viu
     look: (t) => (t.owner === o || spots(t) ? t : memory.get(t) ?? null),
-    shows: (u) => u.owner === o || sees(u.x, u.y),
+    shows: (u) => u.owner === o || (sees(u.x, u.y) && visible(o, u)),
   };
 }

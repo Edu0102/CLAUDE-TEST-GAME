@@ -1,6 +1,7 @@
 import { W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES } from './config.js';
 import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf } from './sim.js';
 import { foe, others, wars, pacts, relation, declareWar, propose, willing, DISHONOR } from './diplomacy.js';
+import { visible } from './stealth.js';
 import { manage } from './economy.js';
 
 // ecoUntil: nível até o qual a cidade fica em economia
@@ -21,7 +22,7 @@ export function think(w, me) {
   const mine = w.units.filter((u) => u.owner === me);
   const troops = mine.filter((u) => u.type !== 'ship');
   const fog = w.fog?.[me];
-  const foes = w.units.filter((u) => foe(w, me, u.owner) && (!fog || fog.shows(u)));
+  const foes = w.units.filter((u) => foe(w, me, u.owner) && visible(me, u) && (!fog || fog.shows(u)));
   if (!w.final && w.rng() < 0.2) politics(w, me, st);
 
   manage(w, me, w.clans[me].style);

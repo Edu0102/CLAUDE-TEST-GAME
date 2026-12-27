@@ -5,6 +5,7 @@ import {
 import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
+import { visible } from './stealth.js';
 import { foe, relation } from './diplomacy.js';
 
 const $ = (id) => document.getElementById(id);
@@ -75,7 +76,7 @@ function pick(x, y, prefer, folk = false) {
   // cidadão só serve de alvo, e só em guerra
   const targets = folk ? game.w.folk.filter((f) => !f.aboard && foe(game.w, 0, f.owner)) : [];
   for (const u of [...game.w.units, ...targets]) {
-    if (game.fog && !game.fog.shows(u)) continue;
+    if (game.fog ? !game.fog.shows(u) : !visible(0, u)) continue;
     const ship = u.type === 'ship';
     const d = Math.hypot(u.x - x, u.y - (ship ? 0.9 : 0.5) - y) / (ship ? 1.9 : 0.95);
     if (d > 1) continue;

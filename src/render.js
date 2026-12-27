@@ -1,3 +1,4 @@
+import { visible } from './stealth.js';
 import { TILE, W, H, FOREST, ROCK, DEEP, SHALLOW, SAND, LEVELS, UNITS, RESOURCES, clanOf } from './config.js';
 import { hash2, idx } from './map.js';
 import { maxHp } from './sim.js';
@@ -119,7 +120,7 @@ export function createRenderer(canvas, overlay) {
   // com névoa, só entra na tela o que o jogador enxerga ou lembra
   const isles = () => world.map.isles.filter((i) => i && (!fog || fog.known(i.site.x + 1, i.site.y + 1)));
   const towns = () => (fog ? world.towns.map(fog.look).filter(Boolean) : world.towns);
-  const units = () => (fog ? world.units.filter(fog.shows) : world.units);
+  const units = () => world.units.filter(fog ? fog.shows : (u) => visible(0, u));
   const real = (t) => t.real ?? t;
 
   function setFog(f) {
@@ -219,6 +220,7 @@ export function createRenderer(canvas, overlay) {
   }
 
   function drawUnit(u, k, time) {
+    g.globalAlpha = u.hidden && u.owner === 0 ? 0.55 : 1; // sua tropa escondida fica translúcida
     const x = (u.px + (u.x - u.px) * k) * TILE, y = (u.py + (u.y - u.py) * k) * TILE;
     const ship = u.type === 'ship';
     const frame = world.time - u.struck < 0.28 ? 'attack' : u.moving ? (Math.floor(time * (ship ? 3 : 6.5) + u.id * 0.37) % 2 ? 'walk1' : 'walk2') : 'idle';
@@ -227,6 +229,7 @@ export function createRenderer(canvas, overlay) {
     put(s, x, y + bob);
     if (world.time - u.hurt < 0.08) g.drawImage(silhouette(s.canvas), Math.round(x) - s.ax, Math.round(y + bob) - s.ay);
     if (ship && u.moving && Math.random() < 0.3) bits.push({ x: x + (u.flip ? 18 : -18), y: y + 3 + Math.random() * 5, vx: 0, vy: 0, g: 0, t: 0, life: 0.9, c: '#a9d6d6', s: 1 });
+    g.globalAlpha = 1;
   }
 
   const housesOf = (t) => Math.min(t.plots.length, Math.floor(((t.level + (t.level < 3 ? t.grow / LEVELS[t.level].grow : 0)) / 3) * t.plots.length + 0.35));
