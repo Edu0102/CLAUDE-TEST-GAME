@@ -1,6 +1,7 @@
 import { TILE, W, H, FOREST, ROCK, DEEP, SHALLOW, SAND, LEVELS, UNITS, RESOURCES, clanOf } from './config.js';
 import { hash2, idx } from './map.js';
 import { maxHp } from './sim.js';
+import { relation } from './diplomacy.js';
 import * as art from './sprites.js';
 
 const WORLD_W = W * TILE, WORLD_H = H * TILE;
@@ -183,7 +184,8 @@ export function createRenderer(canvas, overlay) {
   function draw(state, k, dt, time) {
     const { sel, drag, hover } = state;
     const selected = new Set(sel);
-    const hp = (e) => (e.owner === 0 ? '#7ddc6a' : e.owner < 0 ? '#d8cfae' : '#e8604a');
+    // verde: seu; azul: pacto; creme: neutro; vermelho: inimigo
+    const hp = (e) => (e.owner === 0 ? '#7ddc6a' : e.owner < 0 ? '#d8cfae' : { war: '#e8604a', pact: '#6fb4ff', neutral: '#d8cfae' }[relation(world, 0, e.owner).state]);
     if (shake > 0) shake -= dt;
     const vx = Math.round(view.x + (shake > 0 ? (Math.random() - 0.5) * 5 * shake * 2 : 0)), vy = Math.round(view.y + (shake > 0 ? (Math.random() - 0.5) * 5 * shake * 2 : 0));
     const box = { x: vx, y: vy, w: view.w, h: view.h };

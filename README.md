@@ -32,7 +32,21 @@ Abra http://localhost:5173.
 
 Machado vence Lança, Lança vence Arco, Arco vence Machado.
 
-Mandar tropas para outra ilha chama sozinho um drakkar livre: elas embarcam, atravessam e desembarcam. A partir dos 15 minutos começa o Ragnarök, e as muralhas enfraquecem até sobrar um clã.
+## Ilhas e recursos
+
+Cada ilha tem um recurso, com riqueza de 1 a 3 estrelas. Ter cidades nela dá o bônus ao clã inteiro, sozinho: Ferro (dano), Madeira (drakkars), Terra fértil (crescimento e tropas) ou Prata (renda). A ilha central é a mais rica e a mais guardada.
+
+## Guerra e honra
+
+Os clãs começam neutros. Clique em um clã no topo da tela para declarar guerra, propor paz ou pacto e enviar tributo.
+
+- Declarar guerra dá 20 segundos de aviso e não custa honra.
+- Atacar sem aviso (`A` e clique no alvo) custa 25 de honra; romper um pacto custa 40.
+- Pactos rendem prata. Com honra baixa, ninguém aceita pacto e os clãs se voltam contra você.
+
+## Travessia e fim de jogo
+
+Mandar tropas para outra ilha chama sozinho um drakkar livre: elas embarcam, atravessam e desembarcam. A partir dos 15 minutos começa o Ragnarök: todo pacto cai, todos entram em guerra e as muralhas enfraquecem até sobrar um clã.
 
 Para repetir um mapa, use `?seed=6` no endereço.
 
@@ -44,7 +58,7 @@ Para repetir um mapa, use `?seed=6` no endereço.
 |---|---|
 | `config.js` | Números do jogo: tropas, cidades, focos |
 | `map.js`, `path.js` | Ilhas e rotas |
-| `sim.js`, `ai.js` | Regras e clãs de IA, sem depender do navegador |
+| `sim.js`, `diplomacy.js`, `ai.js` | Regras, relações e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `render.js`, `hud.js`, `main.js` | Tela, interface e controles |
 
