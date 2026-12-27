@@ -722,8 +722,18 @@ export function treeSprite(variant) {
   });
 }
 
-export function dockSprite(dx, dy) {
-  return memo(`dock${dx},${dy}`, () => {
+// bote amarrado na ponta da doca: sobe e desce com a água
+function rowboat(b, x, y, f) {
+  const bob = f % TOIL < 8 ? 0 : 1, wide = bob ? 9 : 8;
+  b.rect(x - wide, y + 4, wide * 2, 1, SEA[5]);
+  b.stamp((t) => {
+    t.poly([[x - 8, y - 2 + bob], [x + 8, y - 2 + bob], [x + 5, y + 3 + bob], [x - 5, y + 3 + bob]], (i, j) => WOOD[j < y + bob - 1 ? 4 : j < y + bob + 1 ? 3 : 2]);
+    t.rect(x - 5, y - 2 + bob, 11, 1, WOOD[0]); t.rect(x - 1, y - 2 + bob, 2, 1, WOOD[4]);
+    t.line(x - 3, y - 4 + bob, x + 5, y + 1 + bob, CREAM[2]); // remo
+  });
+}
+export function dockSprite(dx, dy, frame = 0) {
+  return memo(`dock${dx},${dy},${frame}`, () => {
     const b = new Pix(80, 88), X = 40, Y = 44, L = 34;
     const post = (x, y) => { b.rect(x, y - 5, 2, 8, WOOD[3]); b.rect(x + 1, y - 5, 1, 8, WOOD[1]); b.rect(x, y - 6, 2, 1, SNOW[3]); };
     if (dx) {
@@ -733,15 +743,18 @@ export function dockSprite(dx, dy) {
       b.rect(x0, Y + 5, w, 2, WOOD[0]);
       for (let i = 2; i < w; i += 9) post(x0 + i, Y + 6);
       b.stamp((t) => barrel(t, X + dx * 24 - 2, Y + 2));
+      torch(b, X + dx * 31, Y - 2, 9, frame);
     } else {
       const y0 = dy > 0 ? Y - 5 : Y - L, h = L + 6;
       for (let j = 6; j < h; j += 9) { post(X - 7, y0 + j); post(X + 6, y0 + j); }
       b.rect(X - 5, y0, 11, h, (x, y) => ((y - y0) % 4 === 3 ? WOOD[1] : WOOD[(x === X - 5 ? 4 : 3) - (rnd((y - y0) / 4, 1) > 0.65 ? 1 : 0)]));
       b.rect(X - 5, y0 + h, 11, 2, WOOD[0]);
       b.stamp((t) => barrel(t, X + 1, Y + dy * 24 + 2));
+      torch(b, X - 4, Y + dy * 31 + 2, 9, frame);
     }
     b.outline();
     b.under(() => (dx ? b.rect(X + (dx > 0 ? 6 : -L), Y + 8, L - 5, 3, SHADOW) : b.rect(X + 7, Y + (dy > 0 ? 6 : -L + 3), 3, L - 5, SHADOW)));
+    if (dx) rowboat(b, X + dx * 26, Y + 16, frame); else rowboat(b, X + 19, Y + dy * 26, frame);
     return b.sprite(X, Y);
   });
 }
