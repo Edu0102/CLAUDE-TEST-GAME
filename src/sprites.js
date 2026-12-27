@@ -903,49 +903,49 @@ const GLYPH = {
   A: [24, [9, 0, 0, 36], [9, 0, 18, 36], [5, 19, 14, 26]],
   D: [23, STEM, [4, 0, 16, 13], [16, 12, 16, 24], [16, 23, 4, 36]],
 };
-// Cabeça de dragão das pontas da trança, olhando para a direita: escamas douradas e chifres varridos para trás
-// cabeça de dragão de perfil: h/H/i chifre, e/d/g sombra do chifre, c/f/s pele, j/J garganta, k marfim, b contorno
+// Cabeça de dragão das pontas da trança, olhando para a direita, um pixel por letra:
+// a/g/d/e/i chifre, c/m/f/s escamas do escuro ao claro, j/J garganta, b contorno interno
 const DRAGON_HEAD = [
-  '.......aaaaa.....aa..............',
-  '........eeeaaa...eaa.............',
-  '...........eaaa...eaaa...........',
-  '...........eedaa..edaaa..........',
-  '....aaaa....edgia.eggga..........',
-  '...aaddaaaa..bdgkaddggaa.........',
-  '.eeeeeeeeddaaabdggaabggaa........',
-  '........eddebbbdggaibbcac........',
-  '.........eeggdbbdgasssccfb.......',
-  '.........eeggdbbdgasssccfb.......',
-  '........aagegdbccbbfsssfcsc......',
-  '.....aaaaagegagiccfcbbbfffc......',
-  '....aaadddebbbgdbccbddabfccf.....',
-  '...aeeeeeeebbcbbcccfffebcfsfff...',
-  '.eee....ddeebccbbcccfffffbffssfc.',
-  '.......dddebbccbjbbccccccfbbffb..',
-  '.....aaeeeebcccbjjjbbbbbbccccbb..',
-  '....ee...eebfcbjJJJbddeeebkbb....',
-  '..........ebccbjJJbcfekeeekeb....',
-  '...........bbcbbjJJbcffffffsb....',
-  '.............bbcbjJJJJJJJjbb.....',
-  '...............bbbbbbbbbbb.......',
+  '..aaaaaaa..........aa.....................',
+  '...eaaaaaaa........aaa....................',
+  '.....eeeaaaaa......eaaaa..................',
+  '.......eedaaaa.....edaaaaa................',
+  '.........edgaaa.....edgaaaa...............',
+  '..........edgaaa....edggaaaa..............',
+  '..........eddggaa...edgggaaa..............',
+  '...........edggiaa..edggggaaa.............',
+  '............eddgiaa.eddgggaaa.............',
+  '............ceddggiaaeddggggaa............',
+  '...........cmceddggiaabbdgggaaa...........',
+  '..........cmmcbeddggiaabbbddgaa...........',
+  '.........cmffmcbeddgggaibbcccaac..........',
+  '.........cmfffmcbeddgggassssccmfc.........',
+  '........cmfffmcccbedgggassssscmmfb........',
+  '........cmffmcmmccbbdggfssssscmfssb.......',
+  '.......cmfffmcmffmccbbbfssssffcfssc.......',
+  '.......cmffmccmffmmccfmmffssffmfffmc......',
+  '......cmfffmccmmmmmccfbbbbbffffmcmmmc.....',
+  '.....ccmffmccccccmmccbbdddbbbfmmcmfffc....',
+  '....ccmfffmcccccccmcccbdddaabbmccffsffm...',
+  '...ccmffffmcccbbcccccfffbbebbmccfsffffffc.',
+  '..cmmfffmmccccbbbccmffffffffmbbfffffssffmc',
+  '.cmfffffmccccccbbbccmmfffffffmbbfffffssffm',
+  '.cmffffmcccccccbbjbbcccmmmmmmmmfbbbffffmbb',
+  '.cmfffmccmmcccccbbjjbbbccccccccccmmbbmmcb.',
+  '.cmffmccmffmcccbbjjjjbbbbbbbbbbccccccccb..',
+  '.cmfmcccmfmccccbjjJJJmfffffffffbbbbbbbb...',
+  '.cmmcccccmccccbbjJJJJJmmffffffffffmb......',
+  '.ccccccccccccbbbjJJJJJJJmmmmmmmmmcb.......',
+  '.bbcccccccbbbb.bbjJJJJJJJJJJJjjbb.........',
+  '...bbbbbbbb......bbbbbbbbbbbbbb...........',
 ];
 export const DRAGON_KEYS = {
-  ref: { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: '#111625', c: '#24434c', f: '#4b7881', s: '#7fabbf', j: '#6b5d40', J: '#a39a76', k: '#eee9cd' },
-  ouro: { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: INK, c: GOLD[0], f: GOLD[2], s: GOLD[4], j: GOLD[0], J: GOLD[1], k: CREAM[4] },
+  ouro: { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: INK, c: GOLD[0], m: GOLD[1], f: GOLD[2], s: GOLD[4], j: GOLD[0], J: GOLD[1] },
+  ref: { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: '#111625', c: '#24434c', m: '#376169', f: '#4b7881', s: '#7fabbf', j: '#6b5d40', J: '#a39a76' },
 };
 export function dragonPix(key = DRAGON_KEYS.ouro) {
-  const w = DRAGON_HEAD[0].length, h = DRAGON_HEAD.length, s = new Pix(w, h), b = new Pix(w * 2 + 2, h * 2 + 2);
-  s.art(0, 0, DRAGON_HEAD, key);
-  // dobra o tamanho arredondando os cantos (Scale2x), para o pixel ficar igual ao das letras
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const c = s.get(x, y), up = s.get(x, y - 1), dn = s.get(x, y + 1), lf = s.get(x - 1, y), rt = s.get(x + 1, y);
-    const cut = up !== dn && lf !== rt, X = x * 2 + 1, Y = y * 2 + 1;
-    b.set(X, Y, cut && lf === up ? up : c); b.set(X + 1, Y, cut && up === rt ? rt : c);
-    b.set(X, Y + 1, cut && lf === dn ? lf : c); b.set(X + 1, Y + 1, cut && dn === rt ? rt : c);
-  }
-  // olho e narina refeitos à mão: arredondados, perdiam a cara de bravo
-  b.art(39, 23, ['ccbbbbbbff', 'cbbbbbbbbf', 'bbddddaabb', 'bbddddaabb', 'ffbdddeebb', 'ffffffeebb'], key);
-  b.art(51, 29, ['bbffff', 'bbbfff', 'ffbbbb', 'fffbbb'], key);
+  const b = new Pix(DRAGON_HEAD[0].length + 1, DRAGON_HEAD.length + 2);
+  b.art(0, 1, DRAGON_HEAD, key);
   b.outline();
   return b;
 }
@@ -953,7 +953,7 @@ export function logoSprite(key) {
   return memo('logo' + key?.f, () => {
     const word = 'SKERGARD', T = 7, gap = 4;
     const total = [...word].reduce((s, ch) => s + GLYPH[ch][0] + gap, -gap);
-    const W0 = total + 144, H0 = 84, x0 = 72, y0 = 8;
+    const W0 = total + 110, H0 = 84, x0 = 55, y0 = 8;
     const m = new Pix(W0, H0);
     let x = x0;
     for (const ch of word) {
@@ -969,14 +969,12 @@ export function logoSprite(key) {
       b.rect(px, Math.round(y) - 3, 1, 7, INK);
       for (let j = -2; j <= 2; j++) b.set(px, Math.round(y) + j, (s > 0 ? GOLD : SLATE)[clamp(2 - j, 0, 4)]);
     };
-    for (let px = x0 - 16; px < x0 + total + 16; px++) {
+    for (let px = x0 - 14; px < x0 + total + 14; px++) {
       const over = Math.round(((px - x0) * k) / Math.PI) % 2 === 0 ? 1 : -1;
       strand(px, -over); strand(px, over);
     }
-    // sombra da juba: a trança some atrás dos chifres sem deixar buraco
-    for (const px of [x0 - 24, x0 + total + 14]) b.rect(px, cy - 6, 10, 11, INK);
     const head = dragonPix(key);
-    b.blit(head, x0 + total + 3, cy - 30); head.flip(); b.blit(head, x0 - 3 - head.w, cy - 30);
+    b.blit(head, x0 + total + 10, cy - 27); head.flip(); b.blit(head, x0 - 10 - head.w, cy - 27);
     const on = (i, j) => m.get(i, j) !== 0;
     for (let y = 0; y < H0; y++) for (let i = 0; i < W0; i++) {
       if (!on(i, y)) continue;
