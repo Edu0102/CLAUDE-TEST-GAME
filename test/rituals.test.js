@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, setMode, spawn, tick, townsOf } from '../src/sim.js';
 import { build, towersOf, ALTAR } from '../src/towers.js';
-import { RITES, FAITH, WARN, REST, altarOf, cast, offerFood, faithRate } from '../src/rituals.js';
+import { RITES, ritesOf, FAITH, WARN, REST, altarOf, cast, offerFood, faithRate } from '../src/rituals.js';
 import { visible } from '../src/stealth.js';
+import { damage } from '../src/sim.js';
 import { FOREST } from '../src/config.js';
 
 function calm(seed = 1) {
@@ -135,4 +136,65 @@ test('rivais erguem altar e usam rituais', () => {
   w.clans[0].style = 'expansionista';
   for (let i = 0; i < 20 * 60 * 9 && w.winner === null; i++) { tick(w); for (const e of w.events) if (e.type === 'rite') used.add(e.rite.id); w.events.length = 0; }
   assert.ok(used.size, 'nenhum ritual em 9 minutos');
+});
+
+const war = (w, a, b) => { for (const [x, y] of [[a, b], [b, a]]) Object.assign(w.rel[x][y], { state: 'war', since: 0, warAt: null }); };
+// a Serpente já tem altar; os outros ganham um pronto
+function castBy(w, o, id, x, y, arg) {
+  if (!altarOf(w, o)) Object.assign(w.towers.find((t) => t.owner === o), { altar: true, level: 1, hp: ALTAR.hp });
+  Object.assign(w.clans[o], { faith: 100, riteAt: 0 });
+  assert.equal(cast(w, o, id, x, y, arg), null);
+}
+
+test('cada clã tem um ritual só seu, e a Serpente começa com altar e junta mais Fé', () => {
+  const w = calm();
+  assert.deepEqual([0, 1, 2, 3].map((o) => ritesOf(o).at(-1)), ['corvo', 'lobo', 'urso', 'serpente']);
+  assert.match(cast(w, 0, 'lobo', 5, 5), /outro clã/);
+  assert.deepEqual([0, 1, 2, 3].map((o) => altarOf(w, o)?.hp), [undefined, undefined, undefined, ALTAR.hp]);
+  run(w, 60);
+  assert.ok(Math.abs(w.clans[3].faith - 18) < 0.1, w.clans[3].faith);
+});
+
+test('Asas do Corvo leva até 10 tropas da área para a cidade escolhida, em outra ilha', () => {
+  const w = calm(), home = townsOf(w, 0)[0], to = w.towns.find((t) => t.region !== home.region && t.owner === -1);
+  to.owner = 0;
+  const crew = Array.from({ length: 12 }, () => spawn(w, 'axe', 0, home.x, home.y + 3)), rival = spawn(w, 'axe', 1, home.x, home.y + 3);
+  castBy(w, 0, 'corvo', home.x, home.y + 3, to);
+  run(w, WARN + 0.1);
+  const there = crew.filter((u) => u.region === to.region);
+  assert.equal(there.length, 10);
+  assert.ok(there.every((u) => Math.hypot(u.x - to.x, u.y - to.y) < 8 && w.map.region[(u.y | 0) * 144 + (u.x | 0)] === to.region));
+  assert.equal(rival.region, home.region);
+  // destino perdido no meio do caminho: ninguém voa
+  const left = crew.filter((u) => u.region === home.region);
+  castBy(w, 0, 'corvo', left[0].x, left[0].y, to);
+  to.owner = -1;
+  run(w, WARN + 0.1);
+  assert.ok(left.every((u) => u.region === home.region));
+});
+
+test('Uivo de Fenrir atrasa só inimigos; Pele de Urso protege só os seus', () => {
+  const w = calm(), t = townsOf(w, 0)[0];
+  war(w, 0, 1);
+  const enemy = spawn(w, 'axe', 0, t.x, t.y + 3), calmOne = spawn(w, 'axe', 2, t.x, t.y + 3), pal = spawn(w, 'axe', 1, t.x, t.y + 3);
+  castBy(w, 1, 'lobo', t.x, t.y + 3);
+  castBy(w, 2, 'urso', t.x, t.y + 3);
+  for (const u of [enemy, pal]) u.cd = 1e6;
+  run(w, WARN + 0.1);
+  assert.deepEqual([enemy, calmOne, pal].map((u) => u.slow > w.time), [true, false, false]);
+  assert.deepEqual([enemy, calmOne, pal].map((u) => u.skin > w.time), [false, true, false]);
+  const lost = (u) => { const { hp } = u; damage(w, u, 10, { owner: -1 }); return Math.round((hp - u.hp) * 10) / 10; };
+  assert.deepEqual([lost(calmOne), lost(pal)], [7, 10]);
+});
+
+test('Sopro de Jörmungandr tira 36 de vida em 12 s de quem fica, e poupa quem não está em guerra', () => {
+  const w = calm(), t = w.towns.find((v) => v.owner === -1);
+  w.towns = w.towns.filter((v) => v !== t);
+  war(w, 3, 0);
+  const [enemy, other, own] = [0, 1, 3].map((o) => spawn(w, 'spear', o, t.x, t.y + 3));
+  for (const u of [enemy, own]) u.cd = 1e6;
+  castBy(w, 3, 'serpente', t.x, t.y + 3);
+  run(w, WARN + 14);
+  assert.deepEqual([enemy, other, own].map((u) => Math.round(u.maxHp - u.hp)), [36, 0, 0]);
+  assert.equal(w.mists.length, 0);
 });

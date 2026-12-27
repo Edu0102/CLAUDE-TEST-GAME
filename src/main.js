@@ -59,12 +59,13 @@ const actions = {
   rite(id, sky) {
     const no = barred(game.w, 0, id);
     if (no) return hud.say(no);
+    if (id === 'corvo' && !crewAt()) return hud.say('Selecione antes as tropas que vão voar');
     game.view = null;
     if (sky) { cast(game.w, 0, id, 0, 0, sky); const { x, y } = altarOf(game.w, 0); return r.center(x, y); }
     game.attack = false;
     game.rite = id;
     canvas.classList.add('attack');
-    hud.toast(`${RITES[id].name}: ${game.touch ? 'toque' : 'clique'} no lugar${game.touch ? '' : '. Botão direito cancela'}`, { color: RITES[id].color, life: 4000 });
+    hud.toast(`${RITES[id].name}: ${game.touch ? 'toque' : 'clique'} ${id === 'corvo' ? 'na cidade sua de destino' : 'no lugar'}${game.touch ? '' : '. Botão direito cancela'}`, { color: RITES[id].color, life: 4000 });
   },
   rites() { actions.view('rites'); },
   dropRite() { game.rite = null; canvas.classList.toggle('attack', game.attack); },
@@ -155,8 +156,24 @@ function command(x, y, queue, attack) {
   if (err) hud.say(err); else sound.play('order');
 }
 
+// centro das Asas do Corvo: a tropa selecionada com mais companheiras selecionadas em volta
+function crewAt() {
+  const list = troopsSel().filter((u) => u.type !== 'ship' && u.hp > 0), { radius } = RITES.corvo;
+  const pals = (u) => list.filter((v) => Math.hypot(u.x - v.x, u.y - v.y) <= radius).length;
+  return list.length ? list.reduce((a, b) => (pals(b) > pals(a) ? b : a)) : null;
+}
 function castAt(x, y) {
-  const err = cast(game.w, 0, game.rite, x, y);
+  let to;
+  if (game.rite === 'corvo') {
+    // folga grande: no minimapa do celular 4 tiles são poucos pixels
+    const far = (t) => Math.hypot(t.x - x, t.y - y);
+    to = townsOf(game.w, 0).filter((t) => far(t) < 10).sort((a, b) => far(a) - far(b))[0];
+    if (!to) return hud.say('Escolha uma cidade sua como destino');
+    const from = crewAt();
+    if (!from) { actions.dropRite(); return hud.say('Selecione antes as tropas que vão voar'); }
+    ({ x, y } = from);
+  }
+  const err = cast(game.w, 0, game.rite, x, y, to);
   actions.dropRite();
   if (err) hud.say(err);
 }
@@ -475,8 +492,9 @@ function frame(now) {
     // passeio de câmera atrás do título
     r.center(W / 2 + Math.cos(now / 24000) * 42, H / 2 + Math.sin(now / 24000) * 30);
   }
-  const aim = game.rite && mouse.in && mouse.over ? r.toTile(mouse.x, mouse.y) : null;
-  r.draw({ ...game, aim: aim && { x: aim[0], y: aim[1] }, showOrders: game.showOrders || game.chain, drag: game.drag?.live ? game.drag : null }, playing ? acc / DT : 1, dt, now / 1000);
+  const at = game.rite && mouse.in && mouse.over ? r.toTile(mouse.x, mouse.y) : null;
+  const aim = game.rite === 'corvo' ? crewAt() : at && { x: at[0], y: at[1] };
+  r.draw({ ...game, aim, showOrders: game.showOrders || game.chain, drag: game.drag?.live ? game.drag : null }, playing ? acc / DT : 1, dt, now / 1000);
   hudT -= dt;
   if (hudT <= 0 && game.started) {
     hudT = 0.12;

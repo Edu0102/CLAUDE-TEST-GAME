@@ -216,7 +216,8 @@ export function createRenderer(canvas, overlay) {
     } else if (e.type === 'landed') {
       const { color, radius } = RITES[e.rite.id];
       for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * radius * TILE; bits.push({ x: e.x * TILE + Math.cos(a) * d, y: e.y * TILE + Math.sin(a) * d, vx: 0, vy: -18 - Math.random() * 20, g: 0, t: 0, life: 0.7 + Math.random() * 0.7, c: Math.random() < 0.3 ? '#ffffff' : color, s: Math.random() < 0.4 ? 2 : 1 }); }
-    } else if (e.type === 'splash') burst(e.x, e.y, 8, ['#d9f0ee', '#7fb6bf'], 36, 0.5);
+    } else if (e.type === 'flown') burst(e.x, e.y, 40, [RITES.corvo.color, '#2a2f45', '#fff6dc'], 60, 1, 30);
+    else if (e.type === 'splash') burst(e.x, e.y, 8, ['#d9f0ee', '#7fb6bf'], 36, 0.5);
     else if (e.type === 'house') {
       if (!calm.matches) works.set(e.plot, { at: world.time });
       burst(e.x, e.y, 14, ['#d9c9a4', '#a58d68'], 34, 0.7, 20);
@@ -440,9 +441,27 @@ export function createRenderer(canvas, overlay) {
       g.globalAlpha = 1;
     }
     for (const e of world.eyes) if (e.o === 0) circle(e.x, e.y, e.radius, RITES.odin.color, 0);
+    for (const m of world.mists) {
+      if (!seen(m.x, m.y, 10) || (fog && !fog.sees(m.x, m.y))) continue;
+      const { color } = RITES.serpente, R = m.radius * TILE;
+      circle(m.x, m.y, m.radius, color);
+      g.save();
+      g.beginPath(); g.arc(m.x * TILE, m.y * TILE, R, 0, 6.3); g.clip();
+      g.globalAlpha = 0.2 * Math.min(1, m.left / 2);
+      g.fillStyle = color;
+      g.fillRect(m.x * TILE - R, m.y * TILE - R, R * 2, R * 2);
+      for (let i = 0; i < 16; i++) {
+        const a = i * 2.4 + (calm.matches ? 0 : time * (0.12 + (i % 3) * 0.05)), d = Math.sqrt((i + 0.5) / 16) * R;
+        g.globalAlpha = 0.2 * Math.min(1, m.left / 2);
+        g.fillStyle = i % 3 ? color : '#7fcf6a';
+        g.beginPath(); g.ellipse(Math.round(m.x * TILE + Math.cos(a) * d), Math.round(m.y * TILE + Math.sin(a) * d), 26, 14, 0, 0, 6.3); g.fill();
+      }
+      g.restore();
+      if (!calm.matches && Math.random() < 0.3) { const a = Math.random() * 6.28, d = Math.random() * R; bits.push({ x: m.x * TILE + Math.cos(a) * d, y: m.y * TILE + Math.sin(a) * d, vx: 0, vy: -10, g: 0, t: 0, life: 1, c: Math.random() < 0.5 ? color : '#7fcf6a', s: 2 }); }
+    }
     if (state.aim) circle(state.aim.x, state.aim.y, RITES[state.rite].radius, RITES[state.rite].color);
     for (const u of allUnits) {
-      const c = u.mend > world.time ? RITES.freyr.color : u.fury > world.time ? RITES.tyr.color : null;
+      const c = u.mend > world.time ? RITES.freyr.color : u.fury > world.time ? RITES.tyr.color : u.skin > world.time ? RITES.urso.color : u.slow > world.time ? RITES.lobo.color : null;
       if (!c) continue;
       g.drawImage(ring(8, c), Math.round(u.x * TILE) - 8, Math.round(u.y * TILE) - 4);
       if (!calm.matches && Math.random() < 0.08) bits.push({ x: u.x * TILE + (Math.random() - 0.5) * 10, y: u.y * TILE - 6, vx: 0, vy: -16, g: 0, t: 0, life: 0.7, c, s: 1 });

@@ -7,11 +7,12 @@ export const DEEP = 0, SHALLOW = 1, SAND = 2, GRASS = 3, FOREST = 4, ROCK = 5;
 
 export const NEUTRAL = -1;
 
+// devout: multiplica toda a Fé que o clã junta; quem tem começa com o altar pronto
 export const CLANS = [
   { name: 'Clã do Corvo', color: '#c9412f', dark: '#7d2430' },
   { name: 'Clã do Lobo', color: '#3f78c4', dark: '#27457f', style: 'agressivo' },
   { name: 'Clã do Urso', color: '#e0a526', dark: '#94601c', style: 'expansionista' },
-  { name: 'Clã da Serpente', color: '#9a55b8', dark: '#5b2f78', style: 'defensivo' },
+  { name: 'Clã da Serpente', color: '#9a55b8', dark: '#5b2f78', style: 'defensivo', devout: 1.5 },
 ];
 export const NEUTRAL_CLAN = { name: 'Aldeões livres', color: '#b9b3a0', dark: '#716c62' };
 export const clanOf = (o) => CLANS[o] ?? NEUTRAL_CLAN;

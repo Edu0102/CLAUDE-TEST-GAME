@@ -10,7 +10,7 @@ import { initFolk, tickFolk, staff, worked } from './folk.js';
 import { initStealth, tickStealth, visible } from './stealth.js';
 import { WEATHER, setWeather, tickWeather } from './weather.js';
 import { createFog } from './fog.js';
-import { initRites, tickRites, addFaith, fury, FAITH } from './rituals.js';
+import { initRites, tickRites, addFaith, fury, drag, hide, FAITH } from './rituals.js';
 import { statsOf, initTowers, towerHp, tickWorks, raze, inherit } from './towers.js';
 
 const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
@@ -346,10 +346,10 @@ export function setFocus(town, focus) {
 // ---------- combate ----------
 export const siege = (w) => (w.doom ? 1 + (w.time - w.doomAt) / 240 : 1);
 
-function damage(w, target, amount, from) {
+export function damage(w, target, amount, from) {
   if (target.hp <= 0) return;
   if (built(target)) amount *= siege(w) / (1 + tech(w, target.owner, 'walls'));
-  target.hp -= amount;
+  target.hp -= amount * hide(w, target);
   target.hurt = target.lastHit = w.time;
   target.hitBy = from.owner;
   w.events.push({ type: 'hit', x: target.x, y: target.y, target, from });
@@ -437,7 +437,7 @@ function walk(w, u, tx, ty) {
   const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy);
   if (d < 0.01) return;
   const slow = (w.map.tiles[idx(u.x | 0, u.y | 0)] === FOREST ? 0.7 : 1) * (u.type === 'ship' ? 1 : WEATHER[w.weather.type].speed ?? 1);
-  const s = Math.min(d, UNITS[u.type].speed * slow * DT * (u.type === 'ship' ? 1 + w.clans[u.owner].bonus.timber * RESOURCES.timber.speed + tech(w, u.owner, 'sails') : 1));
+  const s = Math.min(d, UNITS[u.type].speed * slow * DT * drag(w, u) * (u.type === 'ship' ? 1 + w.clans[u.owner].bonus.timber * RESOURCES.timber.speed + tech(w, u.owner, 'sails') : 1));
   u.moving = true;
   if (Math.abs(dx) > 0.05) u.flip = dx < 0;
   nudge(w, u, (dx / d) * s, (dy / d) * s);
