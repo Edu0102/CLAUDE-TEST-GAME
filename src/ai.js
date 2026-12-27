@@ -2,7 +2,8 @@ import { W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES } from './config.js
 import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf } from './sim.js';
 import { foe, others, wars, pacts, relation, declareWar, propose, willing, DISHONOR } from './diplomacy.js';
 import { visible } from './stealth.js';
-import { manage } from './economy.js';
+import { manage, missing, refuses, priceToBuy, buy, have } from './economy.js';
+import { build, nextTower, towersOf } from './towers.js';
 
 // ecoUntil: nível até o qual a cidade fica em economia
 // warAt: quando começa a pensar em guerra; wars: quantas aguenta ao mesmo tempo
@@ -25,7 +26,7 @@ export function think(w, me) {
   const foes = w.units.filter((u) => foe(w, me, u.owner) && visible(me, u) && (!fog || fog.shows(u)));
   if (!w.final && w.rng() < 0.2) politics(w, me, st);
 
-  manage(w, me, w.clans[me].style);
+  if (!fortify(w, me, towns)) manage(w, me, w.clans[me].style);
 
   const raids = towns.map((t) => [t, foes.filter((f) => f.owner !== NEUTRAL && dist(f, t) < 11)]).filter(([, f]) => f.length);
   for (const t of towns) {
@@ -65,6 +66,29 @@ export function think(w, me) {
   }
   orderAttack(w, plan.group, plan.target);
   w.events.push({ type: 'warn', clan: me, town: plan.target });
+}
+
+// Torres: a partir de `at` segundos o clã junta recursos até ter `n`; além disso, só com o que sobra
+const FORTS = { agressivo: { at: 420, n: 1 }, expansionista: { at: 300, n: 2 }, defensivo: { at: 150, n: Infinity } };
+// Devolve true quando está guardando recursos para a próxima torre.
+function fortify(w, me, towns) {
+  const clan = w.clans[me], { at, n: want } = FORTS[clan.style];
+  const keen = w.time > at && w.towers.filter((t) => t.owner === me && t.hp > 0).length < want;
+  const next = towns.flatMap((t) => { const own = towersOf(w, t); return own.some((o) => o.work) ? [] : own; }).filter(nextTower)
+    .sort((a, b) => a.level - b.level || b.town.level - a.town.level)[0];
+  if (!next) return false;
+  const { cost } = nextTower(next);
+  if (!missing(w, me, keen ? cost : { silver: cost.silver + 120, timber: cost.timber + 30 }).length) { build(w, next); return false; }
+  if (!keen || next.level) return false;
+  const lack = cost.timber - have(w, me, 'timber');
+  if (lack <= 0) { clan.saving = w.time + 3; return true; }
+  if (w.time < (clan.woodAt ?? 0)) return true;
+  clan.woodAt = w.time + 20;
+  const n = Math.min(20, Math.ceil(lack / 10) * 10), price = (o) => priceToBuy(w, o, me, 'timber', n, 'silver');
+  const seller = others(w, me).filter((o) => w.clans[o].style && !refuses(w, me, o) && !refuses(w, o, me) && have(w, o, 'timber') >= n).sort((a, b) => price(a) - price(b))[0];
+  if (seller !== undefined && clan.silver > price(seller) + 40) buy(w, me, seller, 'timber', n, 'silver');
+  // sem madeira própria nem à venda, as pesquisas não esperam
+  return seller !== undefined;
 }
 
 // Decide guerra, paz e pactos a cada ~10 s, com as mesmas regras do jogador
@@ -166,6 +190,7 @@ function enlist(w, me, towns, foes) {
 }
 
 function chooseTarget(w, me, st, towns, troops, foes, raids) {
+  const fog = w.fog?.[me];
   const full = popUsed(w, me) >= Math.min(POP_MAX, popCap(w, me)) - 1;
   const map = known(w, me);
   let best = null;
@@ -182,7 +207,8 @@ function chooseTarget(w, me, st, towns, troops, foes, raids) {
       if (w.time < GRACE * MODES[w.mode].rush && (map.some((h) => h.region === t.region && h.owner !== me && h.owner !== NEUTRAL && !foe(w, me, h.owner)))) continue;
       // guarnição lembrada perde peso com o tempo, senão um susto antigo paralisa o clã
       const guards = t.real ? t.guards * Math.max(0, 1 - (w.time - t.seenAt) / 180) : foes.filter((f) => f.owner === t.owner && f.region === t.region && dist(f, t) < 12).length;
-      const need = 3 + (LEVELS[t.level].hp * FOCUS[t.focus].hp) / (160 * siege(w)) + guards * 1.1;
+      const need = 3 + (LEVELS[t.level].hp * FOCUS[t.focus].hp) / (160 * siege(w)) + guards * 1.1
+        + w.towers.reduce((s, o) => s + (o.town === (t.real ?? t) ? 1.5 * ((fog ? fog.look(o) : o)?.level ?? 0) : 0), 0);
       const sea = t.region !== region;
       // acabar com um clã quase caído vale a viagem
       const finish = rival ? Math.max(0, 4 - map.filter((v) => v.owner === t.owner).length) * 12 : 0;

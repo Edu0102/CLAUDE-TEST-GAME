@@ -24,6 +24,18 @@ Opcional no menu e sempre ligada no Viking. Você só vê o que está perto das 
 
 Quando o Ragnarök definitivo começa, todos os menus e painéis ficam vermelhos até o fim da partida.
 
+## Torres
+
+Cada cidade tem 2 lugares para uma torre arqueira, marcados no mapa por uma base de pedra. Selecione a base, ou use o botão **Torres** no painel da cidade. A torre atira sozinha uma flecha a cada 1,1 s e enxerga longe na névoa.
+
+| Nível | Custo | Obra | Vida | Dano | Alcance | Visão |
+|---|---|---|---|---|---|---|
+| 1 | 160 prata, 40 madeira | 20 s | 400 | 10 | 9 | 14 |
+| 2 | 240 prata, 80 madeira | 30 s | 650 | 14 | 9,5 | 16 |
+| 3 | 360 prata, 120 madeira | 40 s | 950 | 18 | 10 | 18 |
+
+Só há uma obra por vez em cada cidade; durante a melhoria a torre continua atirando. Ela pode ser destruída, e refazer custa o preço inteiro. Fora de combate, conserta-se sozinha. Quem toma a cidade fica com as torres um nível abaixo, e as de nível 1 caem. Paliçadas a reforçam, flechas a ferem menos e ela não vê tropas escondidas. Os rivais também constroem; aldeias livres, não.
+
 ## Emboscadas
 
 Dentro da floresta e logo atrás dos picos, uma tropa fica escondida: os outros clãs não a veem nem a atacam até chegarem a 2,5 tiles dela. Quem ataca aparece por 4 segundos. Vale para todos os clãs, com ou sem névoa. As suas tropas escondidas ficam translúcidas, e o painel mostra quantas são.
@@ -63,7 +75,7 @@ Machado vence Lança, Lança vence Arco, Arco vence Machado.
 
 | Gesto | Efeito |
 |---|---|
-| Tocar em tropa ou cidade | Selecionar (duas vezes: todas do mesmo tipo na tela) |
+| Tocar em tropa, cidade ou torre | Selecionar (duas vezes: todas do mesmo tipo na tela) |
 | Tocar no mapa ou no inimigo | Mover ou atacar com as tropas selecionadas |
 | Arrastar / pinça | Câmera / zoom |
 | Segurar e arrastar | Caixa de seleção |
@@ -84,7 +96,7 @@ Cada ilha tem um recurso, com riqueza de 1 a 3 estrelas. Ter cidades nela dá o 
 
 O arquipélago muda a cada partida: de 6 a 9 ilhas, com tamanhos e posições diferentes. Os quatro clãs começam em ilhas do mesmo tamanho e riqueza, a distâncias parecidas dos rivais, da ilha livre mais próxima e da mais rica. Para repetir um mapa, abra o jogo com `?seed=5` (ou outro número) no endereço.
 
-Ferro, madeira e comida também enchem um estoque. No painel `X` você gasta esse estoque em seis pesquisas de três níveis (treinamento, dano, cidades, drakkars, limite de tropas e crescimento) e troca recursos com os outros clãs. O preço sobe quando falta estoque ao vendedor e quando ele não gosta de você. Não há comércio com quem está em guerra com você ou odeia você. Os rivais pesquisam, trocam entre si e às vezes propõem comprar de você.
+Ferro, madeira e comida também enchem um estoque. As roças, os lenhadores e a mini mina em volta das cidades dão uma produção básica de cada um: 3 por minuto com a primeira cidade e mais 1,5 por cidade extra. A ilha do recurso soma a isso de 15 (1 estrela) a 45 por minuto quando é toda sua. No painel `X` você gasta esse estoque em seis pesquisas de três níveis (treinamento, dano, cidades, drakkars, limite de tropas e crescimento) e troca recursos com os outros clãs. O preço sobe quando falta estoque ao vendedor e quando ele não gosta de você. Não há comércio com quem está em guerra com você ou odeia você. Os rivais pesquisam, trocam entre si e às vezes propõem comprar de você.
 
 ## Cidadãos
 
@@ -112,7 +124,7 @@ Para repetir um mapa, use `?seed=6` no endereço.
 |---|---|
 | `config.js` | Números do jogo: tropas, cidades, focos |
 | `map.js`, `path.js` | Ilhas e rotas |
-| `sim.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `ai.js` | Regras, relações, estoque e pesquisas, cidadãos, emboscadas, clima e clãs de IA, sem depender do navegador |
+| `sim.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `ai.js` | Regras, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `fog.js` | O que o jogador enxerga com a névoa |
 | `render.js`, `hud.js`, `main.js`, `touch.js` | Tela, interface, controles e gestos |

@@ -64,6 +64,8 @@ export const RESOURCES = {
 export const STOCKS = ['iron', 'timber', 'fertile'];
 export const GOODS = { iron: 'Ferro', timber: 'Madeira', fertile: 'Comida', silver: 'Prata' };
 export const RATE = 0.25;
+// Produção básica de cada estoque por segundo: 3 por minuto com a primeira cidade, 1,5 a mais por cidade extra
+export const BASIC = { first: 0.05, more: 0.025 };
 export const TECH_MAX = 3;
 // gain por nível; main paga todos os níveis, second entra do nível 2 em diante
 export const RESEARCH = {

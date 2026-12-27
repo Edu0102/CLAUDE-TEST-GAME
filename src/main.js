@@ -110,7 +110,10 @@ function pick(x, y, prefer, folk = false) {
     const score = d + (prefer(u) ? 0 : 2);
     if (score < bd) { bd = score; best = u; }
   }
-  return best ?? game.w.towns.find((t) => (!game.fog || game.fog.look(t)) && Math.abs(t.x - x) < 1.7 && y > t.y - 2.8 && y < t.y + 1.7) ?? null;
+  if (best) return best;
+  // base vazia só interessa ao dono da cidade
+  const tower = game.w.towers.find((t) => { const s = game.fog ? game.fog.look(t) : t; return s && (s.hp > 0 || t.owner === 0) && Math.abs(t.x - x) < 1.2 && y > t.y - (s.hp > 0 ? 3.4 : 1.2) && y < t.y + 1.2; });
+  return tower ?? game.w.towns.find((t) => (!game.fog || game.fog.look(t)) && Math.abs(t.x - x) < 1.7 && y > t.y - 2.8 && y < t.y + 1.7) ?? null;
 }
 
 function command(x, y, queue, attack) {
@@ -131,7 +134,7 @@ function command(x, y, queue, attack) {
     // clique distraído não pode começar uma guerra
     return hud.say(`${relation(w, 0, t.owner).state === 'pact' ? 'Vocês têm um pacto' : 'Vocês não estão em guerra'} com o ${clanOf(t.owner).name}. ${game.touch ? 'Use Avançar e toque' : 'Use A e clique'} para atacar sem aviso`);
   }
-  if (t && t.owner !== 0) { err = orderAttack(w, units, t, queue); color = '#ff7a5c'; }
+  if (t && t.owner !== 0 && t.hp > 0) { err = orderAttack(w, units, t, queue); color = '#ff7a5c'; }
   else if (t?.type === 'ship' && units.some((u) => u.type !== 'ship')) err = orderBoard(w, units, t);
   else { err = orderMove(w, units, x, y, { attack, queue }); if (attack) color = '#ff7a5c'; }
   r.mark(t ? t.x : x, t ? t.y : y, color);
@@ -181,7 +184,7 @@ function pickSelect(t, stamp, keep = [], add = false) {
   if (t?.kind === 'unit' && t.owner === 0) {
     if (twice) actions.select([...new Set([...keep, ...own().filter((u) => u.type === t.type && r.seen(u.x, u.y, 0))])]);
     else actions.select(keep.includes(t) ? keep.filter((u) => u !== t) : [...keep, t]);
-  } else if (t?.kind === 'town') actions.select([t]);
+  } else if (t?.kind === 'town' || t?.kind === 'tower') actions.select([t]);
   else if (!add) actions.select([]);
 }
 canvas.addEventListener('pointerup', (e) => {
@@ -321,16 +324,22 @@ function onEvent(e) {
     if (e.target.owner !== 0 && e.from.owner !== 0) return;
     battle = w.time;
     if (e.target.owner !== 0) return;
-    const town = e.target.kind === 'town' ? e.target : null;
+    const town = e.target.kind === 'town' || e.target.kind === 'tower' ? e.target : null;
     const slot = town?.id ?? (e.target.kind === 'folk' ? 'folk' : 'troops');
     const quietFor = w.time - (lastHurt[slot] ?? -99);
     lastHurt[slot] = w.time;
     if (quietFor < 15 || (near && !town)) return;
-    alertAtPlace(town ? `${town.name} está sob ataque` : e.target.kind === 'folk' ? `Cidadãos de ${e.target.town.name} sob ataque` : e.target.type === 'ship' ? 'Drakkar sob ataque' : 'Tropas sob ataque', e.x, e.y, '#ff5b45');
+    alertAtPlace(town ? (town.kind === 'tower' ? `Torre de ${town.town.name} sob ataque` : `${town.name} está sob ataque`) : e.target.kind === 'folk' ? `Cidadãos de ${e.target.town.name} sob ataque` : e.target.type === 'ship' ? 'Drakkar sob ataque' : 'Tropas sob ataque', e.x, e.y, '#ff5b45');
     sound.play('horn');
   } else if (e.type === 'levelup' && e.town.owner === 0) {
     hud.toast(`${e.town.name} cresceu: agora é ${LEVELS[e.town.level].name}`, { x: e.x, y: e.y, color: '#f0c463' });
     sound.play('levelup');
+  } else if (e.type === 'tower' && e.tower.owner === 0) {
+    hud.toast(`Torre de ${e.tower.town.name} pronta: nível ${e.tower.level}`, { x: e.x, y: e.y, color: '#f0c463' });
+    sound.play('levelup');
+  } else if (e.type === 'razed') {
+    if (e.tower.owner === 0 && e.by !== 0) alertAtPlace(`Torre de ${e.tower.town.name} destruída`, e.x, e.y, '#ff5b45');
+    local('death', 1);
   } else if (e.type === 'trained' && e.unit.owner === 0) {
     sound.play('build', 0.6);
     if (e.unit.type === 'ship') hud.toast(`${UNITS.ship.name} pronto em ${e.town.name}`, { x: e.x, y: e.y });
@@ -421,7 +430,7 @@ function frame(now) {
     }
     // tropa embarcada: a seleção passa para o navio dela
     if (game.sel.some((e) => e.aboard)) game.sel = [...new Set(game.sel.map((e) => e.aboard || e))];
-    game.sel = game.sel.filter((e) => e.kind === 'town' || e.hp > 0);
+    game.sel = game.sel.filter((e) => e.kind === 'town' || e.kind === 'tower' || e.hp > 0);
     game.sound.setMood(game.w.time - battle < 6 ? 'battle' : 'calm');
 
     const pace = (dt * 900) / r.view.zoom;

@@ -46,7 +46,7 @@ test('chuva: tropa mais lenta, navio igual, mais comida e nada nos outros recurs
     const dry = yieldOf(w, 0, k);
     assert.ok(dry > 0);
     w.weather.type = 'rain';
-    assert.equal(yieldOf(w, 0, k) / dry, i ? 1 : 1.5);
+    assert.ok(Math.abs(yieldOf(w, 0, k) / dry - (i ? 1 : 1.5)) < 1e-9);
   }
 });
 

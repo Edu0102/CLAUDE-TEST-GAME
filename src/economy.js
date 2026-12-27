@@ -1,4 +1,4 @@
-import { STOCKS, RESEARCH, TECH_MAX, RATE, NEUTRAL } from './config.js';
+import { STOCKS, RESEARCH, TECH_MAX, RATE, BASIC, NEUTRAL } from './config.js';
 import { worked } from './folk.js';
 import { WEATHER } from './weather.js';
 import { relation, like, others } from './diplomacy.js';
@@ -17,7 +17,8 @@ export function initEconomy(w) {
 // ---------- estoque ----------
 export const have = (w, o, k) => (k === 'silver' ? w.clans[o].silver : w.clans[o].stock[k]);
 const add = (w, o, k, n) => { if (k === 'silver') w.clans[o].silver += n; else w.clans[o].stock[k] += n; };
-export const yieldOf = (w, o, k) => worked(w, o, k) * RATE * w.clans[o].boost * (k === 'fertile' ? WEATHER[w.weather.type].food ?? 1 : 1);
+const basic = (n) => (n ? BASIC.first + (n - 1) * BASIC.more : 0);
+export const yieldOf = (w, o, k) => (worked(w, o, k) * RATE + basic(w.towns.filter((t) => t.owner === o).length)) * w.clans[o].boost * (k === 'fertile' ? WEATHER[w.weather.type].food ?? 1 : 1);
 
 export function tickEconomy(w, dt) {
   w.clans.forEach((c, o) => { if (c.alive) for (const k of STOCKS) c.stock[k] += yieldOf(w, o, k) * dt; });
@@ -33,11 +34,13 @@ export function researchCost(w, o, id) {
 }
 export const missing = (w, o, cost) => Object.entries(cost).filter(([k, n]) => have(w, o, k) < n).map(([k, n]) => [k, n - have(w, o, k)]);
 
+export const pay = (w, o, cost) => { for (const [k, n] of Object.entries(cost)) add(w, o, k, -n); };
+
 export function research(w, o, id) {
   const cost = researchCost(w, o, id);
   if (!cost) return 'Pesquisa já no nível máximo';
   if (missing(w, o, cost).length) return 'Recursos insuficientes';
-  for (const [k, n] of Object.entries(cost)) add(w, o, k, -n);
+  pay(w, o, cost);
   w.clans[o].tech[id]++;
   w.events.push({ type: 'research', clan: o, id, level: w.clans[o].tech[id] });
   return null;

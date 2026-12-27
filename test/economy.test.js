@@ -16,9 +16,10 @@ test('ilhas enchem o estoque do dono na medida das cidades que ele tem', () => {
   const w = calm(), isle = w.map.isles.find((i) => i?.kind === 'iron' && i.home >= 0), me = isle.home;
   for (let i = 0; i < 20 * 30; i++) tick(w);
   // metade das cidades de uma ilha de riqueza 1
-  assert.equal(yieldOf(w, me, 'iron'), 0.125);
-  assert.ok(Math.abs(have(w, me, 'iron') - 3.75) < 0.1, have(w, me, 'iron'));
-  assert.equal(have(w, me, 'timber'), 0);
+  assert.ok(Math.abs(yieldOf(w, me, 'iron') - 0.175) < 1e-9);
+  assert.ok(Math.abs(have(w, me, 'iron') - 5.25) < 0.1, have(w, me, 'iron'));
+  // o resto vem só do básico da cidade
+  for (const k of ['timber', 'fertile']) assert.ok(Math.abs(have(w, me, k) - 1.5) < 0.1, have(w, me, k));
 });
 
 test('pesquisa cobra, sobe de nível, tem efeito e para no máximo', () => {

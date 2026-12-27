@@ -10,6 +10,7 @@ import { initFolk, tickFolk, staff, worked } from './folk.js';
 import { initStealth, tickStealth, visible } from './stealth.js';
 import { WEATHER, setWeather, tickWeather } from './weather.js';
 import { createFog } from './fog.js';
+import { TOWERS, initTowers, towerHp, tickWorks, raze, inherit } from './towers.js';
 
 const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
 const TOWN_RANGE = 6.5;
@@ -36,6 +37,7 @@ export function createWorld(seed) {
     const at = spots(map, t.region, t.tx, t.ty + 3, army.length);
     army.forEach((type, i) => spawn(w, type, t.owner, at[i][0] + 0.5, at[i][1] + 0.5));
   }
+  initTowers(w);
   updateBonus(w);
   setWeather(w, 'clear');
   initDiplomacy(w);
@@ -78,7 +80,9 @@ export function spawn(w, type, owner, x, y) {
 }
 
 // ---------- consultas ----------
-export const maxHp = (t) => (t.kind === 'town' ? LEVELS[t.level].hp * FOCUS[t.focus].hp : t.maxHp);
+export const maxHp = (t) => (t.kind === 'town' ? LEVELS[t.level].hp * FOCUS[t.focus].hp : t.kind === 'tower' ? towerHp(t) : t.maxHp);
+const built = (e) => e.kind === 'town' || e.kind === 'tower';
+const half = (e) => (e.kind === 'town' ? 1.5 : 1); // tiles do centro à parede
 export const townsOf = (w, o) => w.towns.filter((t) => t.owner === o);
 // Fome do Ragnarök: depois dos 15 minutos o limite de tropas encolhe até 40% em 10 minutos.
 // Sem isso, dois clãs no teto de 100 tropas trocam cidades para sempre.
@@ -98,7 +102,7 @@ export const alive = (e) => e.hp > 0 && !e.aboard;
 
 // distância até a borda do alvo
 export function gap(a, b) {
-  if (b.kind === 'town') return Math.hypot(Math.max(Math.abs(a.x - b.x) - 1.5, 0), Math.max(Math.abs(a.y - b.y) - 1.5, 0));
+  if (built(b)) return Math.hypot(Math.max(Math.abs(a.x - b.x) - half(b), 0), Math.max(Math.abs(a.y - b.y) - half(b), 0));
   return Math.max(0, Math.hypot(a.x - b.x, a.y - b.y) - (b.type === 'ship' ? 0.9 : 0) - (a.type === 'ship' ? 0.9 : 0));
 }
 
@@ -114,7 +118,9 @@ function field(w, region, key, seeds) {
 const fieldTo = (w, region, x, y) => field(w, region, `${region}:${x},${y}`, () => [[x, y]]);
 const ring = (t) => {
   const out = [];
-  for (let d = -2; d <= 2; d++) out.push([t.tx + d, t.ty - 2], [t.tx + d, t.ty + 2], [t.tx - 2, t.ty + d], [t.tx + 2, t.ty + d]);
+  // tx, ty: centro da cidade, mas canto superior esquerdo da torre
+  const [a, b] = t.kind === 'town' ? [-2, 2] : [-1, 2];
+  for (let d = a; d <= b; d++) out.push([t.tx + d, t.ty + a], [t.tx + d, t.ty + b], [t.tx + a, t.ty + d], [t.tx + b, t.ty + d]);
   return out;
 };
 
@@ -340,13 +346,14 @@ export const siege = (w) => (w.doom ? 1 + (w.time - w.doomAt) / 240 : 1);
 
 function damage(w, target, amount, from) {
   if (target.hp <= 0) return;
-  if (target.kind === 'town') amount *= siege(w) / (1 + tech(w, target.owner, 'walls'));
+  if (built(target)) amount *= siege(w) / (1 + tech(w, target.owner, 'walls'));
   target.hp -= amount;
   target.hurt = target.lastHit = w.time;
   target.hitBy = from.owner;
   w.events.push({ type: 'hit', x: target.x, y: target.y, target, from });
   if (target.hp > 0) return;
   if (target.kind === 'town') capture(w, target, from.owner);
+  else if (target.kind === 'tower') raze(w, target, from.owner);
   else if (target.kind === 'folk') w.events.push({ type: 'slain', x: target.x, y: target.y, folk: target });
   else kill(w, target, from.owner);
 }
@@ -364,11 +371,12 @@ function capture(w, t, by) {
   const from = t.owner;
   Object.assign(t, { owner: by, level: Math.max(0, t.level - 1), grow: 0, queue: [], progress: 0, rally: null, focus: 'eco' });
   t.hp = maxHp(t) * 0.45;
+  inherit(w, t, by);
   updateBonus(w);
   if (w.clans[by]) w.clans[by].stats.captured++;
   w.events.push({ type: 'capture', x: t.x, y: t.y, town: t, from, by });
   // flechas e ordens antigas não podem ferir a cidade recém-tomada pelo próprio clã
-  w.arrows = w.arrows.filter((a) => a.target !== t);
+  w.arrows = w.arrows.filter((a) => a.target !== t && a.target.town !== t);
   if (from === NEUTRAL) return;
   if (w.clans[by]) {
     like(w, from, by, -25);
@@ -395,7 +403,7 @@ function strike(w, u, t) {
   u.hidden = false; // atacou, apareceu
   u.flip = t.x < u.x;
   let dmg = s.dmg * (s.beats === t.type ? BONUS : 1) * (1 + (w.clans[u.owner]?.bonus.iron ?? 0) * RESOURCES.iron.dmg) * (1 + tech(w, u.owner, 'blades'));
-  if (t.kind === 'town' && s.range > 2) dmg *= 0.6;
+  if (built(t) && s.range > 2) dmg *= 0.6;
   // no vento a flecha do arqueiro pode cair ao lado: mira um ponto do chão, que não sofre dano
   const miss = u.type === 'bow' && w.rng() < (WEATHER[w.weather.type].miss ?? 0);
   if (s.range > 2) shoot(w, u, miss ? { x: t.x + 1.5, y: t.y + 0.4 } : t, dmg);
@@ -411,9 +419,9 @@ function nearestEnemy(w, u, radius, reach) {
     const d = gap(u, e);
     if (d < bd && reach(e, d)) { bd = d; best = e; }
   }
-  if (best || u.kind === 'town' || u.owner === NEUTRAL) return best;
-  // sem tropas por perto: o que estiver mais próximo entre cidadãos e cidades
-  for (const e of [...w.folk, ...w.towns]) {
+  if (best || built(u) || u.owner === NEUTRAL) return best;
+  // sem tropas por perto: o que estiver mais próximo entre cidadãos, cidades e torres
+  for (const e of [...w.folk, ...w.towns, ...w.towers]) {
     if (!alive(e) || !foe(w, u.owner, e.owner)) continue;
     const d = gap(u, e);
     if (d < bd && reach(e, d)) { bd = d; best = e; }
@@ -472,8 +480,8 @@ function fight(w, u, o, t) {
     }
     return !goTo(w, u, o, o.coast[0] + 0.5, o.coast[1] + 0.5);
   }
-  if (d < 6 && lineClear(w.map, u.region, u.x, u.y, t.x, t.kind === 'town' ? t.y + 2 * Math.sign(u.y - t.y || 1) : t.y)) { walk(w, u, t.x, t.y); return true; }
-  const f = t.kind === 'town' ? field(w, t.region, `t${t.id}`, () => ring(t)) : fieldTo(w, u.region, t.x | 0, t.y | 0);
+  if (d < 6 && lineClear(w.map, u.region, u.x, u.y, t.x, built(t) ? t.y + (half(t) + 0.5) * Math.sign(u.y - t.y || 1) : t.y)) { walk(w, u, t.x, t.y); return true; }
+  const f = built(t) ? field(w, t.region, `t${t.id}`, () => ring(t)) : fieldTo(w, u.region, t.x | 0, t.y | 0);
   const step = nextStep(w.map, u.region, f, u.x | 0, u.y | 0);
   if (step) walk(w, u, step[0] + 0.5, step[1] + 0.5);
   else walk(w, u, t.x, t.y);
@@ -495,7 +503,7 @@ function act(w, u) {
     u.scan = w.time + 0.35;
     // sem ordem, navio não persegue; tropas ficam perto do posto
     const reach = (e, d) => d <= s.range || (e.region === u.region && u.region > 0
-      && (o || Math.hypot(e.x - u.home.x, e.y - u.home.y) < AGGRO + 2) && (o || e.kind !== 'town'));
+      && (o || Math.hypot(e.x - u.home.x, e.y - u.home.y) < AGGRO + 2) && (o || !built(e)));
     return (u.target = nearestEnemy(w, u, AGGRO, reach));
   };
 
@@ -516,11 +524,11 @@ function act(w, u) {
   } else if (o.type === 'attack') {
     if (!hostile(w, u, o.target)) return finish(u);
     // cercando uma cidade, primeiro os guardas que estão em cima
-    if (o.target.kind === 'town' && u.region > 0) {
+    if (built(o.target) && u.region > 0) {
       if (!hostile(w, u, u.target) || gap(u, u.target) > GUARD_RANGE + 1) u.target = null;
       if (!u.target && w.time >= u.scan) {
         u.scan = w.time + 0.35;
-        u.target = nearestEnemy(w, u, GUARD_RANGE, (e, d) => e.kind !== 'town' && (d <= s.range || (e.region === u.region && e.kind !== 'folk')));
+        u.target = nearestEnemy(w, u, GUARD_RANGE, (e, d) => !built(e) && (d <= s.range || (e.region === u.region && e.kind !== 'folk')));
       }
       if (u.target && fight(w, u, (u.chase ??= {}), u.target)) { o.field = null; return; }
     }
@@ -586,6 +594,18 @@ function separate(w) {
   }
 }
 
+function tickTower(w, t) {
+  if (t.hp <= 0) return;
+  tickWorks(w, t);
+  if (!t.level) return;
+  if (w.time - t.lastHit > REPAIR_DELAY) t.hp = Math.min(towerHp(t), t.hp + towerHp(t) * 0.01 * DT);
+  t.cd -= DT;
+  if (t.cd > 0) return;
+  const { range, dmg } = TOWERS[t.level - 1], e = nearestEnemy(w, t, range, () => true);
+  t.cd = e ? 1.1 : 0.3;
+  if (e) shoot(w, t, e, dmg);
+}
+
 export const growth = (w, t) => FOCUS[t.focus].grow * w.clans[t.owner].boost
   * (1 + w.clans[t.owner].bonus.fertile * RESOURCES.fertile.grow + tech(w, t.owner, 'feasts'));
 
@@ -639,6 +659,7 @@ export function tick(w) {
   tickEconomy(w, DT);
   w.clans.forEach((c, o) => { if (c.alive) c.silver += income(w, o) * c.boost * DT; });
   for (const t of w.towns) tickTown(w, t);
+  for (const t of w.towers) tickTower(w, t);
   if (Math.round(w.time / DT) % 4 === 0) tickStealth(w);
   tickFolk(w);
   for (const u of w.units.slice()) {
