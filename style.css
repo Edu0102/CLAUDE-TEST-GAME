@@ -89,7 +89,7 @@ button:disabled { opacity: .45; cursor: default; }
 #sheet td i { vertical-align: -4px; margin-right: 4px; }
 #sheet td small { margin-left: 4px; }
 #sheet tr.dead { opacity: .45; }
-.views { display: flex; gap: 6px; margin-bottom: 6px; line-height: 1.35; }
+.views { width: 216px; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; line-height: 1.35; }
 .views button { flex: 1; display: flex; justify-content: center; align-items: center; gap: 6px; }
 .offer { padding: 8px 12px 12px; border-left: 5px solid var(--c); animation: in .18s ease-out; }
 .offer p { margin: 0 0 8px; }

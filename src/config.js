@@ -43,6 +43,7 @@ export const MODES = {
 };
 export const QUEUE_MAX = 10;
 export const SHARE = { mil: 3, def: 2, eco: 1 }; // peso de cada foco no treinamento dividido
+export const GUARD_SHARE = { def: 3, eco: 2, mil: 1 }; // e ao recolher o exército
 export const SHIP_MAX = 6; // fora do limite de tropas: exército cheio não pode ficar preso na ilha
 
 export const FOCUS = {

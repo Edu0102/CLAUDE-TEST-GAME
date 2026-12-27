@@ -1,5 +1,5 @@
 import {
-  DT, W, H, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, FOCUS, RESOURCES, MODES,
+  DT, W, H, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, GUARD_SHARE, FOCUS, RESOURCES, MODES,
 } from './config.js';
 import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
@@ -242,20 +242,52 @@ export function recruit(w, town, type) {
   return null;
 }
 
-// Divide n tropas entre as cidades na proporção do foco. Sobra de arredondamento e fila
+// Divide n tropas entre as cidades na proporção do foco. Sobra de arredondamento e cidade
 // cheia passam adiante na ordem de prioridade, uma tropa por cidade a cada volta.
-export function splitOrder(w, o, n) {
-  const plan = townsOf(w, o).map((town) => ({ town, room: QUEUE_MAX - town.queue.length, n: 0 }))
-    .sort((a, b) => SHARE[b.town.focus] - SHARE[a.town.focus] || b.room - a.room);
-  const total = plan.reduce((s, p) => s + SHARE[p.town.focus], 0);
+function divide(w, o, n, share, roomOf) {
+  const plan = townsOf(w, o).map((town) => ({ town, room: roomOf(town), n: 0 }))
+    .sort((a, b) => share[b.town.focus] - share[a.town.focus] || b.room - a.room);
+  const total = plan.reduce((s, p) => s + share[p.town.focus], 0);
   let left = Math.min(n, plan.reduce((s, p) => s + p.room, 0));
   const want = left;
   for (const p of plan) {
-    p.n = Math.min(p.room, Math.floor((want * SHARE[p.town.focus]) / total));
+    p.n = Math.min(p.room, Math.floor((want * share[p.town.focus]) / total));
     left -= p.n;
   }
   while (left > 0) for (const p of plan) if (left > 0 && p.n < p.room) { p.n++; left--; }
   return plan;
+}
+
+export const splitOrder = (w, o, n) => divide(w, o, n, SHARE, (t) => QUEUE_MAX - t.queue.length);
+
+// Recolhe as tropas (a bordo também) para as cidades do clã, divididas pelo foco.
+// Devolve { n, stuck }: quantas voltam e quantas ficaram sem drakkar.
+export function recall(w, units) {
+  const troops = units.filter((u) => u.type !== 'ship'), loaded = units.filter((u) => u.cargo?.length);
+  const n = troops.length + loaded.reduce((s, u) => s + u.cargo.length, 0);
+  if (!n) return { n, stuck: 0 };
+  const o = units[0].owner, far = (u, t) => Math.hypot(u.x - t.x, u.y - t.y);
+  const plan = divide(w, o, n, GUARD_SHARE, () => n);
+  orderStop(troops);
+  // navio que só esperava essas tropas fica livre para trazê-las
+  orderStop(w.units.filter((s) => s.owner === o && s.order?.type === 'pickup' && !s.cargo.length && !boarding(w, s).length));
+  for (const s of loaded) {
+    const p = plan.toSorted((a, b) => b.n - a.n || far(s, a.town) - far(s, b.town))[0];
+    p.n = Math.max(0, p.n - s.cargo.length);
+    orderMove(w, [s], p.town.x, p.town.y + 3);
+  }
+  // cada tropa pega a vaga mais próxima; atravessar o mar só quando não há vaga na ilha
+  const pairs = troops.flatMap((u) => plan.map((p) => ({ u, p, d: far(u, p.town) + (u.region === p.town.region ? 0 : 300) }))).sort((a, b) => a.d - b.d);
+  const going = new Map();
+  for (const { u, p } of pairs) if (p.n && !going.has(u)) { going.set(u, p); p.n--; }
+  for (const p of plan) orderMove(w, troops.filter((u) => going.get(u) === p), p.town.x, p.town.y + 3);
+  // sem navio para todos: quem sobrou guarda a cidade da ilha em que está, se houver
+  const left = troops.filter((u) => !u.order);
+  for (const u of left) {
+    const near = plan.filter((p) => p.town.region === u.region).sort((a, b) => far(u, a.town) - far(u, b.town))[0];
+    if (near) orderMove(w, [u], near.town.x, near.town.y + 3);
+  }
+  return { n, stuck: left.filter((u) => !u.order).length };
 }
 
 // O que dá para treinar agora: { plan, n, cost, why }, com why explicando o que ficou de fora

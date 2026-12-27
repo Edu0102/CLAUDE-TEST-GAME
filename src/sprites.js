@@ -847,6 +847,7 @@ const ICONS = {
     b.ell(6.5, 10, 5.6, 4.6, (x, y) => WOOD[x + y < 14 ? 4 : x > 9 ? 2 : 3]); b.poly([[4, 2], [10, 2], [8, 6], [5, 6]], WOOD[3]); b.rect(4, 5, 6, 1, FIRE[1]); b.rect(5, 8, 3, 3, GOLD[3]);
     b.stamp((t) => { t.ell(12, 12, 2.4, 2.4, GOLD[2]); t.ell(12, 12, 1.4, 1.4, GOLD[4]); });
   },
+  home(b) { for (let i = 0; i < 6; i++) b.rect(7 - i, 2 + i, 2 + i * 2, 1, CREAM[1]); b.rect(4, 8, 8, 6, CREAM[3]); b.rect(7, 10, 2, 4, CREAM[0]); },
   pause(b) { for (const x of [3, 9]) { b.rect(x, 2, 4, 12, CREAM[3]); b.rect(x + 3, 2, 1, 12, CREAM[1]); } },
 };
 export function iconSprite(name) {

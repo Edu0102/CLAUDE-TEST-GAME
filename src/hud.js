@@ -51,7 +51,7 @@ export function createHud(game, actions) {
     if (d.tip) { localStorage.setItem('semDica', '1'); update(); }
     b.blur(); // devolve o teclado ao jogo
   });
-  for (const id of ['speed', 'mute', 'pause', 'idle']) $(id).onclick = () => { actions[id](); $(id).blur(); };
+  for (const id of ['speed', 'mute', 'pause', 'idle', 'recall']) $(id).onclick = () => { actions[id](); $(id).blur(); };
 
   const openClan = (b) => {
     if (!b) return;
@@ -190,7 +190,7 @@ export function createHud(game, actions) {
     const only = by.size === 1 ? UNITS[sel[0].type] : null;
     return `<div class="row head"><h2>${sel.length === 1 ? only.name : only ? `${sel.length} ${only.plural}` : `${sel.length} tropas`}</h2><small data-army></small></div>
       <div class="row">${[...by].map(([k, us]) => `<button class="cmd" data-only="${k}" title="Selecionar só ${UNITS[k].plural}">${img(k)}<span>${us.length}<small>${UNITS[k].name}</small></span></button>`).join('')}
-      <button class="cmd" data-act="attack">${img('attack')}Avançar<kbd>A</kbd></button><button class="cmd" data-act="stop">${img('stop')}Parar<kbd>S</kbd></button></div>
+      <button class="cmd" data-act="attack">${img('attack')}Avançar<kbd>A</kbd></button><button class="cmd" data-act="stop">${img('stop')}Parar<kbd>S</kbd></button><button class="cmd" data-act="recall" title="Voltar para as cidades: 3 para Defesa, 2 para Economia, 1 para Militar">${img('home')}Recolher<kbd>G</kbd></button></div>
       <p>${cargo ? `${cargo} a bordo. Botão direito em uma ilha para desembarcar.` : only?.beats ? `Vence ${UNITS[only.beats].name}. Botão direito em outra ilha chama um drakkar livre.` : by.has('ship') && by.size === 1 ? 'Selecione tropas e clique com o direito no navio para embarcar.' : 'Botão direito move ou ataca. Segure Shift para encadear ordens.'}</p>`;
   }
 
@@ -260,7 +260,7 @@ export function createHud(game, actions) {
   const HELP = `<dl><dt>Arrastar</dt><dd>Selecionar tropas</dd><dt>Botão direito</dt><dd>Mover, atacar, embarcar</dd>
     <dt>A + clique</dt><dd>Avançar atacando</dd><dt>Shift</dt><dd>Encadear ordens</dd>
     <dt>Q W E R</dt><dd>Recrutar na cidade</dd><dt>T · C</dt><dd>Treinar o clã · relações</dd><dt>Shift + 1-9</dt><dd>Criar grupo (1-9 chama)</dd>
-    <dt>F · H · .</dt><dd>Exército · capital · paradas</dd><dt>Espaço</dt><dd>Ir ao último alerta</dd>
+    <dt>F · H · .</dt><dd>Exército · capital · paradas</dd><dt>G</dt><dd>Recolher às cidades</dd><dt>Espaço</dt><dd>Ir ao último alerta</dd>
     <dt>Setas ou borda</dt><dd>Mover a câmera</dd><dt>Roda</dt><dd>Zoom</dd></dl>`;
 
   function show(html, onGo) {
