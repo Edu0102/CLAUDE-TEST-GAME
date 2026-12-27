@@ -4,8 +4,7 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-1. **Clima**: chuva e ventania (`feat/clima`). Tirar o atalho `?clima=` de `src/main.js` antes de juntar.
-2. **Animações das construções**: em sessão separada.
+1. **Animações das construções**: em sessão separada.
 
 
 ## Próxima grande atualização: Rituais/Religião

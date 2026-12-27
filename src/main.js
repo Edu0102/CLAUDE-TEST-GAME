@@ -325,9 +325,6 @@ function newWorld(seed) {
 const anySeed = () => (Math.random() * 1e9) | 0;
 function start(mode, fog) {
   setMode(game.w, mode, fog);
-  // provisório, só para testar o clima: ?clima=chuva ou ?clima=vento
-  const sky = { chuva: 'rain', vento: 'wind' }[new URLSearchParams(location.search).get('clima')];
-  if (sky) game.w.weather = { type: sky, until: Infinity };
   if (fog) r.setFog(game.fog = game.w.fog[0]);
   game.started = true;
   hud.hide();
