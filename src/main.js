@@ -1,0 +1,323 @@
+import { DT, TILE, W, H, clanOf, UNITS, NEUTRAL, LEVELS } from './config.js';
+import {
+  createWorld, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop,
+} from './sim.js';
+import { createRenderer } from './render.js';
+import { createHud } from './hud.js';
+import { createSound } from './sound.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('game');
+const r = createRenderer(canvas, $('labels'));
+const game = { w: null, sel: [], groups: {}, hover: null, drag: null, started: false, paused: false, over: false, speed: 1, attack: false, showOrders: false, sound: createSound() };
+window.game = game; // para depurar no console
+const mouse = { x: 0, y: 0, in: false };
+const keys = new Set();
+let alerts = [], alertAt = 0, pings = [], lastHurt = {}, battle = -99;
+
+const own = () => game.w.units.filter((u) => u.owner === 0);
+const troopsSel = () => game.sel.filter((e) => e.kind === 'unit');
+
+// ---------- ações ----------
+const actions = {
+  look: (x, y) => r.center(x, y),
+  select(list) { game.sel = list; game.attack = false; canvas.classList.remove('attack'); },
+  attack() { if (!troopsSel().length) return; game.attack = true; canvas.classList.add('attack'); },
+  stop() { orderStop(troopsSel()); game.sound.play('order'); },
+  speed() { game.speed = game.speed === 1 ? 2 : game.speed === 2 ? 3 : 1; },
+  mute() { game.sound.toggleMute(); },
+  pause() {
+    if (!game.started || game.over) return;
+    game.paused = !game.paused;
+    game.sound.setPaused(game.paused);
+    if (game.paused) hud.pause(actions.pause); else hud.hide();
+  },
+  idleTroops: () => own().filter((u) => u.type !== 'ship' && !u.order && !u.target && !townsOf(game.w, 0).some((t) => Math.hypot(t.x - u.x, t.y - u.y) < 12)),
+  idle() {
+    const list = actions.idleTroops();
+    if (!list.length) return;
+    // passa para o próximo bando, não para o próximo homem
+    const from = game.sel[0]?.id ?? 0;
+    const lead = list.find((u) => u.id > from && !game.sel.includes(u)) ?? list[0];
+    actions.select(list.filter((u) => Math.hypot(u.x - lead.x, u.y - lead.y) < 9));
+    r.center(lead.x, lead.y);
+  },
+};
+const hud = createHud(game, actions);
+
+function alertAtPlace(text, x, y, color) {
+  hud.toast(text, { x, y, color });
+  alerts = [[x, y], ...alerts].slice(0, 6);
+  alertAt = 0;
+  pings.push({ x, y, until: performance.now() + 5000 });
+}
+
+// ---------- alvo sob o mouse ----------
+function pick(x, y, prefer) {
+  let best = null, bd = Infinity;
+  for (const u of game.w.units) {
+    const ship = u.type === 'ship';
+    const d = Math.hypot(u.x - x, u.y - (ship ? 0.9 : 0.5) - y) / (ship ? 1.9 : 0.95);
+    if (d > 1) continue;
+    const score = d + (prefer(u) ? 0 : 2);
+    if (score < bd) { bd = score; best = u; }
+  }
+  return best ?? game.w.towns.find((t) => Math.abs(t.x - x) < 1.7 && y > t.y - 2.8 && y < t.y + 1.7) ?? null;
+}
+
+function command(x, y, queue, attack) {
+  const { w, sound } = game;
+  const town = game.sel[0]?.kind === 'town' ? game.sel[0] : null;
+  if (town) {
+    if (town.owner !== 0) return;
+    town.rally = { x, y };
+    r.mark(x, y, '#fff0b8');
+    sound.play('order');
+    return;
+  }
+  const units = troopsSel();
+  if (!units.length) return;
+  const t = pick(x, y, (u) => u.owner !== 0 || u.type === 'ship');
+  let err, color = '#a9f08a';
+  if (t && t.owner !== 0) { err = orderAttack(w, units, t, queue); color = '#ff7a5c'; }
+  else if (t?.type === 'ship' && units.some((u) => u.type !== 'ship')) err = orderBoard(w, units, t);
+  else { err = orderMove(w, units, x, y, { attack, queue }); if (attack) color = '#ff7a5c'; }
+  r.mark(t ? t.x : x, t ? t.y : y, color);
+  if (err) hud.say(err); else sound.play('order');
+}
+
+// ---------- mouse ----------
+const tileAt = (e) => r.toTile(e.clientX, e.clientY);
+let pan = null, lastClick = { t: 0, id: 0 };
+
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('pointerdown', (e) => {
+  if (!game.started || game.paused || game.over) return;
+  canvas.setPointerCapture(e.pointerId);
+  const [x, y] = tileAt(e);
+  if (e.button === 1) { e.preventDefault(); pan = { x: e.clientX, y: e.clientY }; }
+  if (e.button === 2) { if (game.attack) actions.select(game.sel); else command(x, y, e.shiftKey, false); }
+  if (e.button === 0) {
+    if (game.attack) { command(x, y, e.shiftKey, true); if (!e.shiftKey) actions.select(game.sel); } else game.drag = { x0: x, y0: y, x1: x, y1: y, sx: e.clientX, sy: e.clientY, live: false };
+  }
+});
+addEventListener('pointermove', (e) => {
+  Object.assign(mouse, { x: e.clientX, y: e.clientY, in: true, over: e.target === canvas });
+  if (pan) {
+    r.view.x -= (e.clientX - pan.x) / r.view.zoom;
+    r.view.y -= (e.clientY - pan.y) / r.view.zoom;
+    pan = { x: e.clientX, y: e.clientY };
+    r.clamp();
+  }
+  if (game.drag && Math.hypot(e.clientX - game.drag.sx, e.clientY - game.drag.sy) > 5) game.drag.live = true;
+});
+document.documentElement.addEventListener('pointerleave', () => { mouse.in = false; });
+addEventListener('pointercancel', () => { pan = null; game.drag = null; });
+canvas.addEventListener('pointerup', (e) => {
+  if (e.button === 1) pan = null;
+  if (e.button !== 0 || !game.drag) return;
+  const d = game.drag;
+  game.drag = null;
+  const [x, y] = tileAt(e);
+  const keep = e.shiftKey ? troopsSel() : [];
+  if (d.live) {
+    const [x0, x1] = [Math.min(d.x0, x), Math.max(d.x0, x)], [y0, y1] = [Math.min(d.y0, y), Math.max(d.y0, y)];
+    const hit = own().filter((u) => u.x > x0 - 0.3 && u.x < x1 + 0.3 && u.y > y0 && u.y - 0.9 < y1);
+    actions.select([...new Set([...keep, ...hit])]);
+  } else {
+    const t = pick(x, y, (u) => u.owner === 0);
+    const twice = t && t.id === lastClick.id && e.timeStamp - lastClick.t < 350;
+    lastClick = { t: e.timeStamp, id: t?.id };
+    if (t?.kind === 'unit' && t.owner === 0) {
+      if (twice) actions.select([...new Set([...keep, ...own().filter((u) => u.type === t.type && r.seen(u.x, u.y, 0))])]);
+      else actions.select(keep.includes(t) ? keep.filter((u) => u !== t) : [...keep, t]);
+    } else if (t?.kind === 'town') actions.select([t]);
+    else if (!e.shiftKey) actions.select([]);
+  }
+  if (game.sel.length) game.sound.play('select');
+});
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); r.zoomTo(r.view.zoom + (e.deltaY < 0 ? 1 : -1), e.clientX, e.clientY); }, { passive: false });
+
+const mini = $('mini');
+const miniAt = (e) => { const b = mini.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * W, ((e.clientY - b.top) / b.height) * H]; };
+mini.addEventListener('contextmenu', (e) => e.preventDefault());
+mini.addEventListener('pointerdown', (e) => {
+  const [x, y] = miniAt(e);
+  mini.setPointerCapture(e.pointerId);
+  if (e.button === 2) command(x, y, e.shiftKey, false);
+  else if (game.attack) { command(x, y, e.shiftKey, true); actions.select(game.sel); } else r.center(x, y);
+});
+mini.addEventListener('pointermove', (e) => { if (e.buttons & 1) r.center(...miniAt(e)); });
+
+// ---------- teclado ----------
+addEventListener('keydown', (e) => {
+  if (e.key === 'Shift') game.showOrders = true;
+  if (!game.started || game.over || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'KeyP' && !e.repeat) return actions.pause();
+  if (e.code === 'KeyM' && !e.repeat) return actions.mute();
+  if (game.paused) { if (e.key === 'Escape') actions.pause(); return; }
+  if (e.code.startsWith('Arrow')) { keys.add(e.code); e.preventDefault(); return; }
+  if (e.repeat) return;
+  const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
+  if (digit) {
+    if (e.shiftKey) { if (troopsSel().length) { game.groups[digit] = troopsSel(); hud.toast(`Grupo ${digit} criado`, { life: 1800 }); } return; }
+    const group = (game.groups[digit] ?? []).filter((u) => u.hp > 0 && !u.aboard);
+    if (!group.length) return;
+    // chamar o mesmo grupo de novo leva a câmera até ele
+    if (game.sel.length === group.length && group.every((u) => game.sel.includes(u))) r.center(group[0].x, group[0].y);
+    actions.select(group);
+    return;
+  }
+  const hire = { KeyQ: 'axe', KeyW: 'spear', KeyE: 'bow', KeyR: 'ship' }[e.code];
+  if (hire) return hud.hire(hire);
+  if (e.code === 'KeyA') actions.attack();
+  else if (e.code === 'KeyS') actions.stop();
+  else if (e.code === 'KeyV') actions.speed();
+  else if (e.code === 'KeyF') actions.select(own().filter((u) => u.type !== 'ship'));
+  else if (e.code === 'KeyH') {
+    const t = townsOf(game.w, 0).sort((a, b) => b.level - a.level)[0];
+    actions.select([t]);
+    r.center(t.x, t.y);
+  } else if (e.code === 'Period') actions.idle();
+  else if (e.code === 'Space') {
+    e.preventDefault();
+    if (alerts.length) r.center(...alerts[alertAt++ % alerts.length]);
+  } else if (e.key === 'Escape') actions.select(game.attack ? game.sel : []);
+});
+addEventListener('keyup', (e) => { keys.delete(e.code); if (e.key === 'Shift') game.showOrders = false; });
+addEventListener('blur', () => { keys.clear(); mouse.in = false; game.showOrders = false; });
+addEventListener('resize', r.resize);
+document.addEventListener('visibilitychange', () => game.sound.setPaused(document.hidden || game.paused));
+addEventListener('pointerdown', () => game.sound.unlock());
+addEventListener('keydown', () => game.sound.unlock());
+
+// ---------- eventos da simulação ----------
+const TAUNTS = {
+  agressivo: (t) => `"${t} vai queimar hoje!"`,
+  expansionista: (t) => `"${t} ficará melhor sob nossa bandeira."`,
+  defensivo: (t) => `"Cansamos de esperar. ${t} é nossa."`,
+};
+function onEvent(e) {
+  const { sound, w } = game;
+  r.onEvent(e);
+  const [cx, cy] = [(r.view.x + r.view.w / 2) / TILE, (r.view.y + r.view.h / 2) / TILE];
+  const near = e.x !== undefined && r.seen(e.x, e.y, 0);
+  const local = (name, v = 1) => near && sound.play(name, v, Math.max(-1, Math.min(1, (e.x - cx) / 25)));
+  if (e.type === 'arrow') local('arrow', 0.5);
+  else if (e.type === 'splash') local('splash', 0.7);
+  else if (e.type === 'death') local('death', 0.7);
+  else if (e.type === 'hit') {
+    local('hit', 0.6);
+    if (e.target.owner !== 0 && e.from.owner !== 0) return;
+    battle = w.time;
+    if (e.target.owner !== 0) return;
+    const town = e.target.kind === 'town' ? e.target : null;
+    const slot = town?.id ?? 'troops';
+    const quietFor = w.time - (lastHurt[slot] ?? -99);
+    lastHurt[slot] = w.time;
+    if (quietFor < 15 || (near && !town)) return;
+    alertAtPlace(town ? `${town.name} está sob ataque` : e.target.type === 'ship' ? 'Drakkar sob ataque' : 'Tropas sob ataque', e.x, e.y, '#ff5b45');
+    sound.play('horn');
+  } else if (e.type === 'levelup' && e.town.owner === 0) {
+    hud.toast(`${e.town.name} cresceu: agora é ${LEVELS[e.town.level].name}`, { x: e.x, y: e.y, color: '#f0c463' });
+    sound.play('levelup');
+  } else if (e.type === 'trained' && e.unit.owner === 0) {
+    sound.play('build', 0.6);
+    if (e.unit.type === 'ship') hud.toast(`${UNITS.ship.name} pronto em ${e.town.name}`, { x: e.x, y: e.y });
+  } else if (e.type === 'capture') {
+    if (e.by === 0) { hud.toast(`${e.town.name} é sua`, { x: e.x, y: e.y, color: clanOf(0).color }); sound.play('capture'); }
+    else if (e.from === 0) { alertAtPlace(`${e.town.name} caiu para o ${clanOf(e.by).name}`, e.x, e.y, clanOf(e.by).color); sound.play('lost'); }
+    else if (e.from !== NEUTRAL) hud.toast(`${clanOf(e.by).name} tomou ${e.town.name} do ${clanOf(e.from).name}`, { x: e.x, y: e.y, color: clanOf(e.by).color });
+  } else if (e.type === 'warn' && e.town.owner === 0) {
+    hud.toast(`${clanOf(e.clan).name}: ${TAUNTS[w.clans[e.clan].style](e.town.name)}`, { x: e.town.x, y: e.town.y, color: clanOf(e.clan).color, life: 9000 });
+    sound.play('horn', 0.7);
+  } else if (e.type === 'fall' && e.clan !== 0) {
+    hud.toast(`${clanOf(e.clan).name} caiu`, { color: clanOf(e.clan).color, life: 9000 });
+    sound.play('capture');
+  } else if (e.type === 'ragnarok') {
+    hud.toast('Ragnarök: as muralhas de todas as cidades enfraquecem a cada minuto', { life: 12000 });
+    sound.play('horn');
+  }
+}
+
+// ---------- partida ----------
+function newWorld(seed) {
+  game.w = createWorld(seed);
+  Object.assign(game, { sel: [], groups: {}, over: false, paused: false, attack: false, drag: null });
+  for (const u of game.w.units) { u.px = u.x; u.py = u.y; }
+  alerts = [];
+  pings = [];
+  lastHurt = {};
+  battle = -99;
+  hud.reset();
+  r.setWorld(game.w);
+  const home = townsOf(game.w, 0)[0];
+  r.center(home.x, home.y);
+}
+const anySeed = () => (Math.random() * 1e9) | 0;
+function start() {
+  game.started = true;
+  hud.hide();
+  const home = townsOf(game.w, 0)[0];
+  r.center(home.x, home.y);
+  game.sel = [home];
+  hud.toast('Tome a aldeia livre da sua ilha para crescer mais rápido', { life: 10000 });
+}
+function finish(won) {
+  game.over = true;
+  game.sound.play(won ? 'victory' : 'defeat');
+  game.sound.setMood('calm');
+  hud.end(won, () => { newWorld(anySeed()); start(); });
+}
+
+let last = performance.now(), acc = 0, hudT = 0;
+function step() {
+  for (const u of game.w.units) { u.px = u.x; u.py = u.y; }
+  tick(game.w);
+  for (const u of game.w.units) if (u.px === undefined || Math.hypot(u.px - u.x, u.py - u.y) > 2) { u.px = u.x; u.py = u.y; }
+  for (const e of game.w.events) onEvent(e);
+  game.w.events.length = 0;
+}
+function frame(now) {
+  // aba em segundo plano: não corre atrás do tempo perdido
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  const playing = game.started && !game.paused && !game.over;
+  if (playing) {
+    acc += dt * game.speed;
+    while (acc >= DT && !game.over) {
+      acc -= DT;
+      step();
+      if (!game.w.clans[0].alive) finish(false); else if (game.w.winner === 0) finish(true);
+    }
+    game.sel = game.sel.filter((e) => e.kind === 'town' || (e.hp > 0 && !e.aboard));
+    game.sound.setMood(game.w.time - battle < 6 ? 'battle' : 'calm');
+
+    const pace = (dt * 900) / r.view.zoom;
+    const edge = mouse.in && !pan && !game.drag?.live;
+    const dx = keys.has('ArrowRight') || (edge && mouse.x > innerWidth - 4) ? 1 : keys.has('ArrowLeft') || (edge && mouse.x < 4) ? -1 : 0;
+    const dy = keys.has('ArrowDown') || (edge && mouse.y > innerHeight - 4) ? 1 : keys.has('ArrowUp') || (edge && mouse.y < 4) ? -1 : 0;
+    if (dx || dy) { r.view.x += dx * pace; r.view.y += dy * pace; r.clamp(); }
+    const [mx, my] = r.toTile(mouse.x, mouse.y);
+    if (game.drag) { game.drag.x1 = mx; game.drag.y1 = my; }
+    game.hover = mouse.in && mouse.over ? pick(mx, my, () => true) : null;
+  } else if (!game.started) {
+    // passeio de câmera atrás do título
+    r.center(W / 2 + Math.cos(now / 24000) * 42, H / 2 + Math.sin(now / 24000) * 30);
+  }
+  r.draw({ ...game, drag: game.drag?.live ? game.drag : null }, playing ? acc / DT : 1, dt, now / 1000);
+  hudT -= dt;
+  if (hudT <= 0 && game.started) {
+    hudT = 0.12;
+    hud.update();
+    pings = pings.filter((p) => p.until > now);
+    r.drawMini(mini.getContext('2d'), pings, now / 1000);
+  }
+  requestAnimationFrame(frame);
+}
+
+const asked = Number(new URLSearchParams(location.search).get('seed'));
+r.resize();
+newWorld(asked || anySeed());
+hud.title(start);
+requestAnimationFrame(frame);

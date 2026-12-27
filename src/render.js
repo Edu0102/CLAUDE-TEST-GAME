@@ -1,0 +1,368 @@
+import { TILE, W, H, FOREST, ROCK, DEEP, SHALLOW, SAND, LEVELS, UNITS, clanOf } from './config.js';
+import { hash2, idx } from './map.js';
+import { maxHp } from './sim.js';
+import * as art from './sprites.js';
+
+const WORLD_W = W * TILE, WORLD_H = H * TILE;
+const TOP = [36, 42, 50, 58]; // altura do nome acima de cada nível de cidade
+const DAY = 480; // segundos por ciclo de luz
+const PANEL = 70; // centraliza na área livre acima do painel
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+function make(w, h, paint) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  paint(c.getContext('2d'));
+  return c;
+}
+
+const whites = new WeakMap();
+function silhouette(canvas) {
+  if (!whites.has(canvas)) {
+    whites.set(canvas, make(canvas.width, canvas.height, (g) => {
+      g.drawImage(canvas, 0, 0);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = '#fff6dc';
+      g.fillRect(0, 0, canvas.width, canvas.height);
+    }));
+  }
+  return whites.get(canvas);
+}
+
+const rings = new Map();
+function ring(rx, color) {
+  const key = rx + color;
+  if (!rings.has(key)) {
+    const ry = Math.round(rx * 0.55);
+    rings.set(key, make(rx * 2 + 1, ry * 2 + 1, (g) => {
+      g.fillStyle = color;
+      for (let a = 0; a < 360; a += 2) g.fillRect(Math.round(rx + Math.cos(a / 57.3) * rx), Math.round(ry + Math.sin(a / 57.3) * ry), 1, 1);
+    }));
+  }
+  return rings.get(key);
+}
+
+// Luz do dia: [momento, vermelho, verde, azul] multiplicados sobre a cena
+const LIGHT = [[0, 255, 250, 238], [0.45, 255, 250, 238], [0.6, 255, 214, 170], [0.7, 150, 150, 205], [0.82, 128, 142, 205], [0.93, 235, 200, 200], [1, 255, 250, 238]];
+function light(time) {
+  const t = (time / DAY) % 1;
+  const i = LIGHT.findIndex((l) => l[0] > t), a = LIGHT[i - 1], b = LIGHT[i], k = (t - a[0]) / (b[0] - a[0]);
+  return [1, 2, 3].map((c) => Math.round(a[c] + (b[c] - a[c]) * k));
+}
+
+export function createRenderer(canvas, overlay) {
+  const g = canvas.getContext('2d', { alpha: false });
+  const o = overlay.getContext('2d');
+  const view = { x: 0, y: 0, zoom: innerWidth > 1700 ? 3 : 2, w: 0, h: 0 };
+  let world, terrain, scenery, mini, shake = 0;
+  let bits = [], ghosts = [], marks = [];
+
+  const clouds = make(512, 384, (c) => {
+    c.fillStyle = '#0b1a33';
+    for (let i = 0; i < 9; i++) {
+      const cx = hash2(i, 1) * 512, cy = hash2(i, 2) * 384;
+      for (let j = 0; j < 9; j++) {
+        const x = cx + (hash2(i, j, 3) - 0.5) * 110, y = cy + (hash2(i, j, 4) - 0.5) * 34, r = 9 + hash2(i, j, 5) * 17;
+        for (let py = -r; py <= r; py++) {
+          const half = Math.sqrt(r * r - py * py) * 1.5;
+          for (const ox of [-512, 0, 512]) for (const oy of [-384, 0, 384]) c.fillRect(Math.round(x - half + ox), Math.round(y + py + oy), Math.round(half * 2), 1);
+        }
+      }
+    }
+  });
+  const glow = make(64, 64, (c) => {
+    for (const [r, a] of [[30, 0.1], [21, 0.14], [12, 0.2]]) {
+      c.fillStyle = `rgba(255,170,80,${a})`;
+      for (let y = -r; y <= r; y++) { const h = Math.floor(Math.sqrt(r * r - y * y)); c.fillRect(32 - h, 32 + y, h * 2, 1); }
+    }
+  });
+
+  function resize() {
+    view.w = Math.ceil(innerWidth / view.zoom);
+    view.h = Math.ceil(innerHeight / view.zoom);
+    canvas.width = view.w;
+    canvas.height = view.h;
+    canvas.style.width = view.w * view.zoom + 'px';
+    canvas.style.height = view.h * view.zoom + 'px';
+    const dpr = devicePixelRatio || 1;
+    overlay.width = innerWidth * dpr;
+    overlay.height = innerHeight * dpr;
+    o.setTransform(dpr, 0, 0, dpr, 0, 0);
+    clamp();
+  }
+  function clamp() {
+    const m = 60; // folga para a interface não esconder as bordas do mapa
+    view.x = view.w > WORLD_W ? (WORLD_W - view.w) / 2 : Math.max(-m, Math.min(WORLD_W - view.w + m, view.x));
+    view.y = view.h > WORLD_H ? (WORLD_H - view.h) / 2 : Math.max(-m, Math.min(WORLD_H - view.h + m * 1.6, view.y));
+  }
+  const toTile = (sx, sy) => [(sx / view.zoom + view.x) / TILE, (sy / view.zoom + view.y) / TILE];
+  const toScreen = (x, y) => [(x * TILE - Math.round(view.x)) * view.zoom, (y * TILE - Math.round(view.y)) * view.zoom];
+  function center(x, y) { view.x = x * TILE - view.w / 2; view.y = y * TILE - view.h / 2 + PANEL / view.zoom; clamp(); }
+  function zoomTo(z, sx, sy) {
+    z = Math.max(1, Math.min(4, z));
+    if (z === view.zoom) return;
+    const [x, y] = toTile(sx, sy);
+    view.zoom = z;
+    resize();
+    view.x = x * TILE - sx / z;
+    view.y = y * TILE - sy / z;
+    clamp();
+  }
+  const seen = (x, y, m = 2) => x * TILE > view.x - m * TILE && y * TILE > view.y - m * TILE && x * TILE < view.x + view.w + m * TILE && y * TILE < view.y + view.h + m * TILE;
+
+  function setWorld(w) {
+    world = w;
+    bits = [];
+    ghosts = [];
+    marks = [];
+    terrain = art.buildTerrain(w.map);
+    scenery = Array.from({ length: H }, () => []);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const t = w.map.tiles[idx(x, y)];
+      if (t !== FOREST && t !== ROCK) continue;
+      const v = (hash2(x, y, 9) * 4) | 0;
+      const jx = t === FOREST ? Math.round((hash2(x, y, 11) - 0.5) * 7) : 0, jy = t === FOREST ? Math.round((hash2(x, y, 12) - 0.5) * 6) : 0;
+      scenery[y].push({ s: t === FOREST ? art.treeSprite(v) : art.rockSprite(v), x: x * TILE + 8 + jx, y: y * TILE + 14 + jy });
+    }
+    const colors = { [DEEP]: '#1b3354', [SHALLOW]: '#2f6b80', [SAND]: '#d9c08c', [FOREST]: '#2f5a45', [ROCK]: '#7f8794' };
+    mini = make(W, H, (c) => {
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { c.fillStyle = colors[w.map.tiles[idx(x, y)]] ?? '#5d8350'; c.fillRect(x, y, 1, 1); }
+    });
+  }
+
+  // ---------- partículas ----------
+  function burst(x, y, n, colors, speed = 30, life = 0.5, gravity = 90) {
+    if (!seen(x, y)) return;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.28, v = speed * (0.3 + Math.random() * 0.7);
+      bits.push({ x: x * TILE, y: y * TILE - 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.5, g: gravity, t: 0, life: life * (0.6 + Math.random() * 0.6), c: colors[(Math.random() * colors.length) | 0], s: Math.random() < 0.3 ? 2 : 1 });
+    }
+  }
+  function onEvent(e) {
+    if (e.type === 'hit') burst(e.x, e.y, e.target.kind === 'town' ? 4 : 3, e.target.kind === 'town' ? ['#b98a52', '#7d5a3a', '#d9c08c'] : e.target.type === 'ship' ? ['#a9733f', '#e8d4a0'] : ['#c9412f', '#f6e3b8'], 34, 0.35);
+    else if (e.type === 'death') {
+      const u = e.unit;
+      ghosts.push({ s: art.unitSprite(u.type, u.owner, 'idle', u.flip), x: u.x * TILE, y: u.y * TILE, t: 0, ship: u.type === 'ship' });
+      burst(e.x, e.y, u.type === 'ship' ? 26 : 7, u.type === 'ship' ? ['#a9733f', '#e8f4f4', '#7fb6bf'] : [clanOf(u.owner).color, '#e8e0cc', '#6b4a35'], u.type === 'ship' ? 55 : 32, 0.7);
+    } else if (e.type === 'capture') {
+      burst(e.x, e.y, 60, [clanOf(e.by).color, '#ffd98a', '#8b8f98', '#f1803a'], 85, 1);
+      if (seen(e.x, e.y) && !calm.matches) shake = 0.45;
+    } else if (e.type === 'levelup') burst(e.x, e.y, 46, ['#ffe08a', '#fff6dc', clanOf(e.town.owner).color], 70, 1.1, 40);
+    else if (e.type === 'splash') burst(e.x, e.y, 8, ['#d9f0ee', '#7fb6bf'], 36, 0.5);
+    else if (e.type === 'house') burst(e.x, e.y, 14, ['#d9c9a4', '#a58d68'], 34, 0.7, 20);
+  }
+  const mark = (x, y, color) => marks.push({ x, y, color, t: 0 });
+
+  const put = (s, x, y) => g.drawImage(s.canvas, Math.round(x) - s.ax, Math.round(y) - s.ay);
+  function bar(x, y, w, frac, color) {
+    x = Math.round(x - w / 2);
+    y = Math.round(y);
+    g.fillStyle = '#141a28';
+    g.fillRect(x - 1, y - 1, w + 2, 4);
+    g.fillStyle = color;
+    g.fillRect(x, y, Math.max(1, Math.round(w * frac)), 2);
+  }
+
+  function drawUnit(u, k, time) {
+    const x = (u.px + (u.x - u.px) * k) * TILE, y = (u.py + (u.y - u.py) * k) * TILE;
+    const ship = u.type === 'ship';
+    const frame = world.time - u.struck < 0.28 ? 'attack' : u.moving ? (Math.floor(time * (ship ? 3 : 6.5) + u.id * 0.37) % 2 ? 'walk1' : 'walk2') : 'idle';
+    const s = art.unitSprite(u.type, u.owner, frame, u.flip);
+    const bob = ship ? Math.round(Math.sin(time * 1.8 + u.id)) : 0;
+    put(s, x, y + bob);
+    if (world.time - u.hurt < 0.08) g.drawImage(silhouette(s.canvas), Math.round(x) - s.ax, Math.round(y + bob) - s.ay);
+    if (ship && u.moving && Math.random() < 0.3) bits.push({ x: x + (u.flip ? 18 : -18), y: y + 3 + Math.random() * 5, vx: 0, vy: 0, g: 0, t: 0, life: 0.9, c: '#a9d6d6', s: 1 });
+  }
+
+  const housesOf = (t) => Math.min(t.plots.length, Math.floor(((t.level + (t.level < 3 ? t.grow / LEVELS[t.level].grow : 0)) / 3) * t.plots.length + 0.35));
+
+  function draw(state, k, dt, time) {
+    const { sel, drag, hover } = state;
+    const selected = new Set(sel);
+    const hp = (e) => (e.owner === 0 ? '#7ddc6a' : e.owner < 0 ? '#d8cfae' : '#e8604a');
+    if (shake > 0) shake -= dt;
+    const vx = Math.round(view.x + (shake > 0 ? (Math.random() - 0.5) * 5 * shake * 2 : 0)), vy = Math.round(view.y + (shake > 0 ? (Math.random() - 0.5) * 5 * shake * 2 : 0));
+    const box = { x: vx, y: vy, w: view.w, h: view.h };
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#152542';
+    g.fillRect(0, 0, view.w, view.h);
+    g.translate(-vx, -vy);
+    g.drawImage(terrain, 0, 0);
+    art.drawWater(g, world.map, box, time);
+
+    for (const t of world.towns) if (seen(t.dock.lx, t.dock.ly, 4)) put(art.dockSprite(t.dock.wx - t.dock.lx, t.dock.wy - t.dock.ly), t.dock.lx * TILE + 8, t.dock.ly * TILE + 8);
+
+    // sombras de nuvem
+    g.globalAlpha = 0.11;
+    const cx = Math.round(time * 7) % 512, cy = Math.round(time * 2.4) % 384;
+    for (let y = Math.floor((vy - cy) / 384) * 384 + cy; y < vy + view.h; y += 384) for (let x = Math.floor((vx - cx) / 512) * 512 + cx; x < vx + view.w; x += 512) g.drawImage(clouds, x, y);
+    g.globalAlpha = 1;
+
+    // caminho das ordens das tropas selecionadas
+    for (const u of sel) {
+      if (u.kind !== 'unit') continue;
+      const ship = u.type === 'ship';
+      const r = ring(ship ? 22 : 7, '#fff0b8');
+      g.drawImage(r, Math.round((u.px + (u.x - u.px) * k) * TILE) - (ship ? 22 : 7), Math.round((u.py + (u.y - u.py) * k) * TILE) - (ship ? 12 : 4));
+    }
+    if (state.showOrders) {
+      for (const u of sel) {
+        if (u.kind !== 'unit') continue;
+        let [x, y] = [u.x, u.y];
+        for (const q of [u.order, ...u.queue]) {
+          if (!q) continue;
+          const tx = q.target?.x ?? (q.pair ? q.pair.wx + 0.5 : q.x), ty = q.target?.y ?? (q.pair ? q.pair.wy + 0.5 : q.y);
+          const n = Math.hypot(tx - x, ty - y) * 2;
+          g.fillStyle = q.target || q.attack ? '#ff8a6a' : '#fff0b8';
+          for (let i = 1; i < n; i++) g.fillRect(Math.round((x + ((tx - x) * i) / n) * TILE), Math.round((y + ((ty - y) * i) / n) * TILE), 1, 1);
+          [x, y] = [tx, ty];
+        }
+      }
+    }
+    if (hover?.kind === 'unit' && !selected.has(hover)) { const w = hover.type === 'ship' ? 22 : 7; g.drawImage(ring(w, hp(hover)), Math.round(hover.x * TILE) - w, Math.round(hover.y * TILE) - (w === 22 ? 12 : 4)); }
+    for (const t of world.towns) {
+      if (t !== hover && !selected.has(t)) continue;
+      const [x, y] = [t.tx * TILE - 20, t.ty * TILE - 20];
+      g.fillStyle = selected.has(t) ? '#fff0b8' : hp(t);
+      for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { g.fillRect(x + a * 47, y + b * 55, 9, 1); g.fillRect(x + a * 55, y + b * 47, 1, 9); }
+      if (t.rally && selected.has(t)) { g.fillStyle = '#fff0b8'; g.fillRect(Math.round(t.rally.x * TILE), Math.round(t.rally.y * TILE) - 12, 1, 12); g.fillStyle = clanOf(0).color; g.fillRect(Math.round(t.rally.x * TILE) + 1, Math.round(t.rally.y * TILE) - 12, 7, 5); }
+    }
+
+    // objetos em ordem de profundidade
+    const items = [];
+    for (let y = Math.max(0, Math.floor(vy / TILE) - 1); y < Math.min(H, (vy + view.h) / TILE + 3); y++) for (const s of scenery[y]) if (s.x > vx - 24 && s.x < vx + view.w + 24) items.push(s);
+    for (const t of world.towns) {
+      const n = housesOf(t);
+      if (t.houses !== undefined && n > t.houses) onEvent({ type: 'house', x: t.plots[n - 1][0] + 1, y: t.plots[n - 1][1] + 1 });
+      t.houses = n;
+      if (!seen(t.x, t.y, 9)) continue;
+      t.plots.forEach(([x, y], i) => items.push({ s: i < n ? art.houseSprite((i + t.id) % 4, t.level) : art.plotSprite((i + t.id) % 4), x: x * TILE, y: y * TILE, z: (y + 2) * TILE - 2, smoke: i < n && Math.random() < 0.012 }));
+      const s = art.townSprite(t.level, t.owner);
+      items.push({ s, x: t.x * TILE, y: t.y * TILE, z: (t.y + 1.5) * TILE, flash: world.time - t.hurt < 0.07 });
+      if (Math.random() < 0.05) bits.push({ x: t.x * TILE, y: t.y * TILE - 22, vx: 4, vy: -11, g: 0, t: 0, life: 2.2, c: '#c9ccd2', s: 2, smoke: true });
+      if (t.hp < maxHp(t) * 0.5 && Math.random() < 0.3) bits.push({ x: t.x * TILE + (Math.random() - 0.5) * 34, y: t.y * TILE - Math.random() * 14, vx: 3, vy: -20, g: 0, t: 0, life: 0.8, c: Math.random() < 0.5 ? '#ff9a3d' : '#ffd36b', s: 2 });
+    }
+    for (const u of world.units) if (seen(u.x, u.y, 3)) items.push({ u, z: u.y * TILE });
+    items.sort((a, b) => (a.z ?? a.y) - (b.z ?? b.y));
+    for (const i of items) {
+      if (i.u) { drawUnit(i.u, k, time); continue; }
+      put(i.s, i.x, i.y);
+      if (i.flash) g.drawImage(silhouette(i.s.canvas), Math.round(i.x) - i.s.ax, Math.round(i.y) - i.s.ay);
+      if (i.smoke) bits.push({ x: i.x + 9, y: i.y + 2, vx: 4, vy: -9, g: 0, t: 0, life: 2.4, c: '#c9ccd2', s: 2, smoke: true });
+    }
+
+    for (const d of ghosts) {
+      d.t += dt;
+      const p = d.t / (d.ship ? 2 : 0.6), c = d.s.canvas;
+      g.globalAlpha = Math.max(0, 1 - p);
+      const cut = Math.round(d.s.ay * Math.min(1, p) * (d.ship ? 1 : 0.8));
+      if (c.height > cut) g.drawImage(c, 0, 0, c.width, c.height - cut, Math.round(d.x) - d.s.ax, Math.round(d.y) - d.s.ay + cut, c.width, c.height - cut);
+    }
+    g.globalAlpha = 1;
+    ghosts = ghosts.filter((d) => d.t < (d.ship ? 2 : 0.6));
+
+    for (const a of world.arrows) {
+      const d = Math.hypot(a.target.x - a.x0, a.target.y - a.y0), lift = (q) => Math.sin(Math.min(1, q) * Math.PI) * d * 2.4;
+      const q = a.t / a.dur, dx = (a.target.x - a.x0) / d || 0, dy = (a.target.y - a.y0) / d || 0;
+      const slope = (lift(q + 0.05) - lift(q)) / Math.max(0.05 * d * TILE, 0.1);
+      for (let i = 0; i < 6; i++) { g.fillStyle = i > 4 ? '#e9eef2' : '#5a4030'; g.fillRect(Math.round(a.x * TILE + dx * i), Math.round(a.y * TILE - 8 - lift(q) + (dy - slope) * i), 1, 1); }
+    }
+
+    for (const b of bits) {
+      b.t += dt;
+      b.vy += b.g * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      g.globalAlpha = b.smoke ? 0.5 * (1 - b.t / b.life) : Math.min(1, 2 - (2 * b.t) / b.life);
+      g.fillStyle = b.c;
+      const s = b.smoke ? b.s + Math.floor(b.t * 1.4) : b.s;
+      if (b.t < b.life) g.fillRect(Math.round(b.x), Math.round(b.y), s, s);
+    }
+    g.globalAlpha = 1;
+    bits = bits.filter((b) => b.t < b.life);
+
+    // luz do dia e janelas acesas
+    const [lr, lg, lb] = light(world.time);
+    g.globalCompositeOperation = 'multiply';
+    g.fillStyle = `rgb(${lr},${lg},${lb})`;
+    g.fillRect(vx, vy, view.w, view.h);
+    if (lr < 225) {
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = Math.min(1, (225 - lr) / 70);
+      for (const t of world.towns) {
+        if (!seen(t.x, t.y, 9)) continue;
+        g.drawImage(glow, t.x * TILE - 32, t.y * TILE - 26);
+        t.plots.forEach(([x, y], i) => { if (i < t.houses) g.drawImage(glow, 14, 14, 36, 36, (x + 1) * TILE - 18, (y + 1) * TILE - 12, 36, 36); });
+      }
+      g.globalAlpha = 1;
+    }
+    g.globalCompositeOperation = 'source-over';
+
+    for (const u of world.units) {
+      if (!seen(u.x, u.y) || (u.hp >= u.maxHp && !selected.has(u) && u !== hover)) continue;
+      const ship = u.type === 'ship';
+      bar(u.x * TILE, u.y * TILE - (ship ? 42 : 23), ship ? 26 : 12, u.hp / u.maxHp, hp(u));
+    }
+    for (const t of world.towns) if (seen(t.x, t.y, 4) && (t.hp < maxHp(t) - 1 || t === hover || selected.has(t))) bar(t.x * TILE, t.y * TILE - TOP[t.level], 40, t.hp / maxHp(t), hp(t));
+
+    for (const m of marks) {
+      m.t += dt;
+      const r = Math.max(2, Math.round(11 - m.t * 22));
+      g.drawImage(ring(r, m.color), Math.round(m.x * TILE) - r, Math.round(m.y * TILE) - Math.round(r * 0.55));
+    }
+    marks = marks.filter((m) => m.t < 0.45);
+    if (drag) {
+      g.strokeStyle = '#fff0b8';
+      g.lineWidth = 1;
+      const [x0, y0, x1, y1] = [Math.min(drag.x0, drag.x1), Math.min(drag.y0, drag.y1), Math.max(drag.x0, drag.x1), Math.max(drag.y0, drag.y1)].map((v) => Math.round(v * TILE));
+      g.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0, y1 - y0);
+    }
+    labels(state);
+  }
+
+  function label(text, x, y, color, size) {
+    o.font = `700 ${size}px "Trebuchet MS", sans-serif`;
+    o.lineWidth = 4;
+    o.strokeStyle = 'rgba(16,22,36,.85)';
+    o.strokeText(text, x, y);
+    o.fillStyle = color;
+    o.fillText(text, x, y);
+  }
+  function labels(state) {
+    o.clearRect(0, 0, innerWidth, innerHeight);
+    if (!state.started) return;
+    o.textAlign = 'center';
+    o.lineJoin = 'round';
+    for (const t of world.towns) {
+      if (!seen(t.x, t.y, 5)) continue;
+      const [x, y] = toScreen(t.x, t.y);
+      label(t.name, x, y - (TOP[t.level] + 5) * view.zoom, t.owner < 0 ? '#e4dcc2' : `color-mix(in srgb, ${clanOf(t.owner).color}, white 45%)`, view.zoom > 1 ? 14 : 11);
+    }
+    for (const u of world.units) {
+      if (u.type !== 'ship' || u.owner !== 0 || !seen(u.x, u.y)) continue;
+      const waiting = u.order?.type === 'pickup';
+      if (!u.cargo.length && !waiting) continue;
+      const [x, y] = toScreen(u.x, u.y);
+      label(`${u.cargo.length}/${UNITS.ship.cap}`, x, y - 45 * view.zoom, waiting ? '#ffe08a' : '#ffffff', 13);
+    }
+    for (const [n, group] of Object.entries(state.groups)) for (const u of group) if (u.hp > 0 && !u.aboard && seen(u.x, u.y)) { const [x, y] = toScreen(u.x, u.y); label(n, x + 9 * view.zoom, y + 2, '#fff0b8', 11); }
+  }
+
+  function drawMini(m, pings, time) {
+    m.drawImage(mini, 0, 0);
+    for (const u of world.units) { m.fillStyle = clanOf(u.owner).color; const s = u.type === 'ship' ? 2 : 1; m.fillRect(u.x | 0, u.y | 0, s, s); }
+    for (const t of world.towns) {
+      m.fillStyle = '#10182a';
+      m.fillRect(t.tx - 3, t.ty - 3, 7, 7);
+      m.fillStyle = clanOf(t.owner).color;
+      m.fillRect(t.tx - 2, t.ty - 2, 5, 5);
+    }
+    m.strokeStyle = '#ff5b45';
+    for (const p of pings) { const r = 3 + ((time * 9) % 9); m.strokeRect(Math.round(p.x - r) + 0.5, Math.round(p.y - r) + 0.5, Math.round(r * 2), Math.round(r * 2)); }
+    m.strokeStyle = '#fff6dc';
+    m.strokeRect(Math.round(view.x / TILE) + 0.5, Math.round(view.y / TILE) + 0.5, Math.round(view.w / TILE) - 1, Math.round(view.h / TILE) - 1);
+  }
+
+  return { view, resize, clamp, center, zoomTo, toTile, toScreen, seen, setWorld, onEvent, mark, draw, drawMini };
+}

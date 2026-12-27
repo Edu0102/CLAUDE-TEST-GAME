@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skergard</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Campo de batalha"></canvas>
+<canvas id="labels" aria-hidden="true"></canvas>
+
+<header id="top" class="hud" hidden>
+  <div class="plate stats">
+    <span title="Prata e renda por segundo"><i data-icon="silver"></i><b id="silver"></b><small id="income"></small></span>
+    <span title="Tropas / limite. Cresce com suas cidades"><i data-icon="pop"></i><b id="pop"></b></span>
+    <span title="Tempo de partida"><i data-icon="time"></i><b id="clock"></b></span>
+  </div>
+  <div id="clans" class="plate"></div>
+  <div class="plate tools">
+    <button id="speed" title="Velocidade (V)">1x</button>
+    <button id="mute" title="Som (M)" aria-label="Som"></button>
+    <button id="pause" title="Pausar (P)" aria-label="Pausar"><i data-icon="pause"></i></button>
+  </div>
+</header>
+
+<div id="toasts" role="log" aria-live="polite"></div>
+
+<footer id="bottom" class="hud" hidden>
+  <div class="plate map"><canvas id="mini" width="144" height="112" aria-label="Minimapa"></canvas></div>
+  <section id="panel" class="plate"></section>
+  <button id="idle" class="plate" title="Próxima tropa parada longe de casa (ponto)" hidden></button>
+</footer>
+
+<main id="screen">
+  <div id="logo"></div>
+  <div id="card"></div>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
