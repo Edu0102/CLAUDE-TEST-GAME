@@ -10,7 +10,8 @@ import { initFolk, tickFolk, staff, worked } from './folk.js';
 import { initStealth, tickStealth, visible } from './stealth.js';
 import { WEATHER, setWeather, tickWeather } from './weather.js';
 import { createFog } from './fog.js';
-import { TOWERS, initTowers, towerHp, tickWorks, raze, inherit } from './towers.js';
+import { initRites, tickRites, addFaith, fury, FAITH } from './rituals.js';
+import { statsOf, initTowers, towerHp, tickWorks, raze, inherit } from './towers.js';
 
 const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
 const TOWN_RANGE = 6.5;
@@ -38,6 +39,7 @@ export function createWorld(seed) {
     army.forEach((type, i) => spawn(w, type, t.owner, at[i][0] + 0.5, at[i][1] + 0.5));
   }
   initTowers(w);
+  initRites(w);
   updateBonus(w);
   setWeather(w, 'clear');
   initDiplomacy(w);
@@ -361,6 +363,7 @@ function damage(w, target, amount, from) {
 function kill(w, u, by) {
   const lost = 1 + (u.cargo?.length ?? 0);
   u.hp = 0;
+  for (const o of [by, u.owner]) addFaith(w, o, lost * FAITH.battle);
   if (w.clans[by]) w.clans[by].stats.kills += lost;
   if (w.clans[u.owner]) w.clans[u.owner].stats.lost += lost;
   for (const c of u.cargo ?? []) c.hp = 0;
@@ -371,7 +374,7 @@ function capture(w, t, by) {
   const from = t.owner;
   Object.assign(t, { owner: by, level: Math.max(0, t.level - 1), grow: 0, queue: [], progress: 0, rally: null, focus: 'eco' });
   t.hp = maxHp(t) * 0.45;
-  inherit(w, t, by);
+  inherit(w, t, by, from);
   updateBonus(w);
   if (w.clans[by]) w.clans[by].stats.captured++;
   w.events.push({ type: 'capture', x: t.x, y: t.y, town: t, from, by });
@@ -402,7 +405,7 @@ function strike(w, u, t) {
   u.struck = w.time;
   u.hidden = false; // atacou, apareceu
   u.flip = t.x < u.x;
-  let dmg = s.dmg * (s.beats === t.type ? BONUS : 1) * (1 + (w.clans[u.owner]?.bonus.iron ?? 0) * RESOURCES.iron.dmg) * (1 + tech(w, u.owner, 'blades'));
+  let dmg = s.dmg * (s.beats === t.type ? BONUS : 1) * (1 + (w.clans[u.owner]?.bonus.iron ?? 0) * RESOURCES.iron.dmg) * (1 + tech(w, u.owner, 'blades')) * fury(w, u);
   if (built(t) && s.range > 2) dmg *= 0.6;
   // no vento a flecha do arqueiro pode cair ao lado: mira um ponto do chão, que não sofre dano
   const miss = u.type === 'bow' && w.rng() < (WEATHER[w.weather.type].miss ?? 0);
@@ -600,8 +603,8 @@ function tickTower(w, t) {
   if (!t.level) return;
   if (w.time - t.lastHit > REPAIR_DELAY) t.hp = Math.min(towerHp(t), t.hp + towerHp(t) * 0.01 * DT);
   t.cd -= DT;
-  if (t.cd > 0) return;
-  const { range, dmg } = TOWERS[t.level - 1], e = nearestEnemy(w, t, range, () => true);
+  if (t.altar || t.cd > 0) return;
+  const { range, dmg } = statsOf(t), e = nearestEnemy(w, t, range, () => true);
   t.cd = e ? 1.1 : 0.3;
   if (e) shoot(w, t, e, dmg);
 }
@@ -657,6 +660,7 @@ export function tick(w) {
   tickWeather(w);
   tickDiplomacy(w, DT);
   tickEconomy(w, DT);
+  tickRites(w);
   w.clans.forEach((c, o) => { if (c.alive) c.silver += income(w, o) * c.boost * DT; });
   for (const t of w.towns) tickTown(w, t);
   for (const t of w.towers) tickTower(w, t);

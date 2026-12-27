@@ -39,7 +39,7 @@ test('construir cobra prata e madeira, leva tempo e só uma por vez na cidade', 
   const silver = c.silver;
   assert.equal(build(w, a), null);
   assert.deepEqual([silver - c.silver, c.stock.timber], [160, 160]);
-  assert.match(build(w, b), /já tem uma torre em obra/);
+  assert.match(build(w, b), /já tem uma obra/);
   run(w, 19);
   assert.equal(a.level, 0);
   run(w, 1.1);

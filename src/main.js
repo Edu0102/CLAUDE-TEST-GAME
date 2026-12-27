@@ -9,6 +9,7 @@ import { createSound } from './sound.js';
 import { onTouch } from './touch.js';
 import { visible } from './stealth.js';
 import { foe, relation } from './diplomacy.js';
+import { RITES, barred, cast, altarOf } from './rituals.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -25,7 +26,7 @@ const troopsSel = () => game.sel.filter((e) => e.kind === 'unit');
 // ---------- ações ----------
 const actions = {
   look: (x, y) => r.center(x, y),
-  select(list) { game.sel = list; game.clan = null; game.attack = game.chain = false; canvas.classList.remove('attack'); },
+  select(list) { game.sel = list; game.clan = null; game.attack = game.chain = false; game.rite = null; canvas.classList.remove('attack'); },
   attack() { if (!troopsSel().length) return; game.attack = true; canvas.classList.add('attack'); },
   // com uma cidade selecionada, o próximo toque marca o ponto de encontro
   rally() { game.attack = true; canvas.classList.add('attack'); },
@@ -53,7 +54,20 @@ const actions = {
     actions.select(group);
   },
   stop() { orderStop(troopsSel()); game.sound.play('order'); },
-  view(v) { game.view = game.view === v ? null : v; hud.update(); game.sound.play('select'); },
+  view(v) { actions.dropRite(); game.view = game.view === v ? null : v; hud.update(); game.sound.play('select'); },
+  // Thor sai do altar na hora; os outros esperam o lugar no mapa
+  rite(id, sky) {
+    const no = barred(game.w, 0, id);
+    if (no) return hud.say(no);
+    game.view = null;
+    if (sky) { cast(game.w, 0, id, 0, 0, sky); const { x, y } = altarOf(game.w, 0); return r.center(x, y); }
+    game.attack = false;
+    game.rite = id;
+    canvas.classList.add('attack');
+    hud.toast(`${RITES[id].name}: ${game.touch ? 'toque' : 'clique'} no lugar${game.touch ? '' : '. Botão direito cancela'}`, { color: RITES[id].color, life: 4000 });
+  },
+  rites() { actions.view('rites'); },
+  dropRite() { game.rite = null; canvas.classList.toggle('attack', game.attack); },
   recall() {
     // as selecionadas ou, sem seleção de tropas, o exército inteiro
     const { n, stuck } = recall(game.w, troopsSel().length ? troopsSel() : own());
@@ -141,6 +155,12 @@ function command(x, y, queue, attack) {
   if (err) hud.say(err); else sound.play('order');
 }
 
+function castAt(x, y) {
+  const err = cast(game.w, 0, game.rite, x, y);
+  actions.dropRite();
+  if (err) hud.say(err);
+}
+
 // ---------- mouse ----------
 const tileAt = (e) => r.toTile(e.clientX, e.clientY);
 let pan = null, lastClick = { t: 0, id: 0 };
@@ -152,6 +172,7 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
   const [x, y] = tileAt(e);
   if (e.button === 1) { e.preventDefault(); pan = { x: e.clientX, y: e.clientY }; }
+  if (game.rite && e.button !== 1) { if (e.button) actions.dropRite(); else castAt(x, y); return; }
   if (e.button === 2) { if (game.attack) actions.select(game.sel); else command(x, y, e.shiftKey, false); }
   if (e.button === 0) {
     if (game.attack) { command(x, y, e.shiftKey, true); if (!e.shiftKey) actions.select(game.sel); } else game.drag = { x0: x, y0: y, x1: x, y1: y, sx: e.clientX, sy: e.clientY, live: false };
@@ -224,6 +245,7 @@ onTouch(canvas, {
   },
   tap(sx, sy, stamp) {
     const [x, y] = r.toTile(sx, sy), troops = troopsSel();
+    if (game.rite) return castAt(x, y);
     if (game.attack) { command(x, y, game.chain, true); if (!game.chain) actions.select(game.sel); return; }
     if (troops.length) {
       const t = pick(x, y, (u) => u.owner !== 0, true);
@@ -240,6 +262,7 @@ mini.addEventListener('contextmenu', (e) => e.preventDefault());
 mini.addEventListener('pointerdown', (e) => {
   const [x, y] = miniAt(e);
   mini.setPointerCapture(e.pointerId);
+  if (game.rite && !e.button) return castAt(x, y);
   if (e.button === 2) command(x, y, e.shiftKey, false);
   else if (game.attack) { command(x, y, e.shiftKey, true); actions.select(game.sel); } else r.center(x, y);
 });
@@ -267,6 +290,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyT') actions.view('train');
   else if (e.code === 'KeyC') actions.view('clans');
   else if (e.code === 'KeyX') actions.view('goods');
+  else if (e.code === 'KeyB') actions.view('rites');
   else if (e.code === 'KeyV') actions.speed();
   else if (e.code === 'KeyF') actions.army();
   else if (e.code === 'KeyH') actions.capital();
@@ -274,7 +298,8 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'Space') {
     e.preventDefault();
     if (alerts.length) r.center(...alerts[alertAt++ % alerts.length]);
-  } else if (e.key === 'Escape' && game.view && !game.attack) actions.view(null);
+  } else if (e.key === 'Escape' && game.rite) actions.dropRite();
+  else if (e.key === 'Escape' && game.view && !game.attack) actions.view(null);
   else if (e.key === 'Escape') actions.select(game.attack ? game.sel : []);
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.key === 'Shift') game.showOrders = false; });
@@ -329,17 +354,22 @@ function onEvent(e) {
     const quietFor = w.time - (lastHurt[slot] ?? -99);
     lastHurt[slot] = w.time;
     if (quietFor < 15 || (near && !town)) return;
-    alertAtPlace(town ? (town.kind === 'tower' ? `Torre de ${town.town.name} sob ataque` : `${town.name} está sob ataque`) : e.target.kind === 'folk' ? `Cidadãos de ${e.target.town.name} sob ataque` : e.target.type === 'ship' ? 'Drakkar sob ataque' : 'Tropas sob ataque', e.x, e.y, '#ff5b45');
+    alertAtPlace(town ? (town.kind === 'tower' ? `${town.altar ? 'Altar' : 'Torre'} de ${town.town.name} sob ataque` : `${town.name} está sob ataque`) : e.target.kind === 'folk' ? `Cidadãos de ${e.target.town.name} sob ataque` : e.target.type === 'ship' ? 'Drakkar sob ataque' : 'Tropas sob ataque', e.x, e.y, '#ff5b45');
     sound.play('horn');
   } else if (e.type === 'levelup' && e.town.owner === 0) {
     hud.toast(`${e.town.name} cresceu: agora é ${LEVELS[e.town.level].name}`, { x: e.x, y: e.y, color: '#f0c463' });
     sound.play('levelup');
   } else if (e.type === 'tower' && e.tower.owner === 0) {
-    hud.toast(`Torre de ${e.tower.town.name} pronta: nível ${e.tower.level}`, { x: e.x, y: e.y, color: '#f0c463' });
+    hud.toast(e.tower.altar ? `Altar de ${e.tower.town.name} pronto: a Fé começa a crescer` : `Torre de ${e.tower.town.name} pronta: nível ${e.tower.level}`, { x: e.x, y: e.y, color: '#f0c463' });
     sound.play('levelup');
   } else if (e.type === 'razed') {
-    if (e.tower.owner === 0 && e.by !== 0) alertAtPlace(`Torre de ${e.tower.town.name} destruída`, e.x, e.y, '#ff5b45');
+    if (e.tower.owner === 0 && e.by !== 0) alertAtPlace(e.altar ? `Altar de ${e.tower.town.name} destruído: metade da Fé se foi` : `Torre de ${e.tower.town.name} destruída`, e.x, e.y, '#ff5b45');
     local('death', 1);
+  } else if (e.type === 'rite') {
+    const { o, id } = e.rite;
+    if (o === 0) sound.play('levelup');
+    else if (!hidden && townsOf(w, 0).some((t) => Math.hypot(t.x - e.x, t.y - e.y) < 14)) alertAtPlace(`${clanOf(o).name} invoca ${RITES[id].name}`, e.x, e.y, clanOf(o).color);
+    else local('horn', 0.5);
   } else if (e.type === 'trained' && e.unit.owner === 0) {
     sound.play('build', 0.6);
     if (e.unit.type === 'ship') hud.toast(`${UNITS.ship.name} pronto em ${e.town.name}`, { x: e.x, y: e.y });
@@ -375,7 +405,7 @@ function onEvent(e) {
 // ---------- partida ----------
 function newWorld(seed) {
   game.w = createWorld(seed);
-  Object.assign(game, { sel: [], clan: null, view: null, groups: {}, over: false, paused: false, attack: false, drag: null });
+  Object.assign(game, { sel: [], clan: null, view: null, groups: {}, over: false, paused: false, attack: false, rite: null, drag: null });
   for (const u of [...game.w.units, ...game.w.folk]) { u.px = u.x; u.py = u.y; }
   alerts = [];
   pings = [];
@@ -445,7 +475,8 @@ function frame(now) {
     // passeio de câmera atrás do título
     r.center(W / 2 + Math.cos(now / 24000) * 42, H / 2 + Math.sin(now / 24000) * 30);
   }
-  r.draw({ ...game, showOrders: game.showOrders || game.chain, drag: game.drag?.live ? game.drag : null }, playing ? acc / DT : 1, dt, now / 1000);
+  const aim = game.rite && mouse.in && mouse.over ? r.toTile(mouse.x, mouse.y) : null;
+  r.draw({ ...game, aim: aim && { x: aim[0], y: aim[1] }, showOrders: game.showOrders || game.chain, drag: game.drag?.live ? game.drag : null }, playing ? acc / DT : 1, dt, now / 1000);
   hudT -= dt;
   if (hudT <= 0 && game.started) {
     hudT = 0.12;

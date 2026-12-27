@@ -3,7 +3,8 @@ import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAtt
 import { foe, others, wars, pacts, relation, declareWar, propose, willing, DISHONOR } from './diplomacy.js';
 import { visible } from './stealth.js';
 import { manage, missing, refuses, priceToBuy, buy, have } from './economy.js';
-import { build, nextTower, towersOf } from './towers.js';
+import { build, nextTower, towersOf, ALTAR } from './towers.js';
+import { RITES, FAITH, altarOf, barred, cast, offerFood } from './rituals.js';
 
 // ecoUntil: nível até o qual a cidade fica em economia
 // warAt: quando começa a pensar em guerra; wars: quantas aguenta ao mesmo tempo
@@ -53,6 +54,8 @@ export function think(w, me) {
   const buying = w.time < (w.clans[me].saving ?? 0);
   if ((!saving && !eyeing && !buying) || w.clans[me].silver > UNITS.ship.cost * 2 || raids.length) enlist(w, me, towns, foes);
 
+  worship(w, me, towns, troops, foes, raids, plan);
+
   if (!plan || plan.wait) return;
   if (plan.sea) {
     const free = ships.filter((s) => !s.order && !s.cargo.length).length;
@@ -73,7 +76,7 @@ const FORTS = { agressivo: { at: 420, n: 1 }, expansionista: { at: 300, n: 2 }, 
 // Devolve true quando está guardando recursos para a próxima torre.
 function fortify(w, me, towns) {
   const clan = w.clans[me], { at, n: want } = FORTS[clan.style];
-  const keen = w.time > at && w.towers.filter((t) => t.owner === me && t.hp > 0).length < want;
+  const keen = w.time > at && w.towers.filter((t) => t.owner === me && t.hp > 0 && !t.altar).length < want;
   const next = towns.flatMap((t) => { const own = towersOf(w, t); return own.some((o) => o.work) ? [] : own; }).filter(nextTower)
     .sort((a, b) => a.level - b.level || b.town.level - a.town.level)[0];
   if (!next) return false;
@@ -89,6 +92,41 @@ function fortify(w, me, towns) {
   if (seller !== undefined && clan.silver > price(seller) + 40) buy(w, me, seller, 'timber', n, 'silver');
   // sem madeira própria nem à venda, as pesquisas não esperam
   return seller !== undefined;
+}
+
+// Ergue o altar, troca comida que sobra por Fé e lança rituais onde o clã está lutando
+const ALTAR_AT = 180;
+function worship(w, me, towns, troops, foes, raids, plan) {
+  const clan = w.clans[me], altar = altarOf(w, me);
+  if (!altar) {
+    if (w.time < ALTAR_AT || raids.length) return;
+    const free = towns.filter((t) => !towersOf(w, t).some((o) => o.work)).flatMap((t) => towersOf(w, t)).find((o) => o.hp <= 0);
+    if (free && !missing(w, me, ALTAR.cost).length) build(w, free, true);
+    else if (free && popUsed(w, me) >= popCap(w, me) * 0.75) clan.saving = w.time + 3;
+    return;
+  }
+  // a pesquisa vem antes: só oferece a comida que passa do que ela usa
+  if (have(w, me, 'fertile') >= 60 && clan.faith < FAITH.max - FAITH.offer) offerFood(w, me);
+  if (w.time < clan.riteAt) return;
+  const near = (list, c, r) => list.filter((u) => dist(u, c) <= r);
+  const { radius } = RITES.tyr;
+  // o centro da briga: a tropa com mais companheiros em volta e inimigos à vista
+  let best = null;
+  for (const u of troops) {
+    if (near(foes, u, UNITS.bow.range + 1).length < 3) continue;
+    const pals = near(troops, u, radius);
+    if (pals.length >= 5 && !(best?.pals.length >= pals.length)) best = { u, pals };
+  }
+  if (best) {
+    const hurt = best.pals.reduce((s, u) => s + Math.min(RITES.freyr.heal, u.maxHp - u.hp), 0);
+    if (hurt > best.pals.length * 12 && !barred(w, me, 'freyr')) { cast(w, me, 'freyr', best.u.x, best.u.y); return; }
+    if (!barred(w, me, 'tyr')) { cast(w, me, 'tyr', best.u.x, best.u.y); return; }
+  }
+  // cercado por arqueiros, chama o vento
+  const raid = raids.find(([, f]) => f.length >= 6 && f.filter((u) => u.type === 'bow').length * 2 >= f.length);
+  if (raid && w.weather.type === 'clear' && !barred(w, me, 'thor')) { cast(w, me, 'thor', 0, 0, 'wind'); return; }
+  // com névoa e Fé sobrando, espia o alvo antes de atacar
+  if (w.fog && plan && !plan.wait && clan.faith >= 90 && !w.fog[me].sees(plan.target.x, plan.target.y)) cast(w, me, 'odin', plan.target.x, plan.target.y);
 }
 
 // Decide guerra, paz e pactos a cada ~10 s, com as mesmas regras do jogador
@@ -208,7 +246,7 @@ function chooseTarget(w, me, st, towns, troops, foes, raids) {
       // guarnição lembrada perde peso com o tempo, senão um susto antigo paralisa o clã
       const guards = t.real ? t.guards * Math.max(0, 1 - (w.time - t.seenAt) / 180) : foes.filter((f) => f.owner === t.owner && f.region === t.region && dist(f, t) < 12).length;
       const need = 3 + (LEVELS[t.level].hp * FOCUS[t.focus].hp) / (160 * siege(w)) + guards * 1.1
-        + w.towers.reduce((s, o) => s + (o.town === (t.real ?? t) ? 1.5 * ((fog ? fog.look(o) : o)?.level ?? 0) : 0), 0);
+        + w.towers.reduce((s, o) => s + (o.town === (t.real ?? t) ? 1.5 * ((fog ? fog.look(o) : o)?.level ?? 0) * (o.altar ? 0 : 1) : 0), 0);
       const sea = t.region !== region;
       // acabar com um clã quase caído vale a viagem
       const finish = rival ? Math.max(0, 4 - map.filter((v) => v.owner === t.owner).length) * 12 : 0;

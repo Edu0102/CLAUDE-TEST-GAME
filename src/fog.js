@@ -1,6 +1,6 @@
 import { W, H } from './config.js';
 import { visible } from './stealth.js';
-import { TOWERS } from './towers.js';
+import { statsOf } from './towers.js';
 
 // Alcance de visão em tiles
 export const SIGHT = { town: 13, ship: 11, unit: 9 };
@@ -33,7 +33,8 @@ export function createFog(w, o = 0) {
     remember();
     for (let i = 0; i < state.length; i++) if (state[i] === 2) state[i] = 1;
     for (const t of w.towns) if (t.owner === o) stamp(t.x, t.y, SIGHT.town);
-    for (const t of w.towers) if (t.owner === o && t.level) stamp(t.x, t.y, TOWERS[t.level - 1].sight);
+    for (const t of w.towers) if (t.owner === o && t.level) stamp(t.x, t.y, statsOf(t).sight);
+    for (const e of w.eyes) if (e.o === o) stamp(e.x, e.y, e.radius);
     for (const u of w.units) if (u.owner === o && u.hp > 0) stamp(u.x, u.y, u.type === 'ship' ? SIGHT.ship : SIGHT.unit);
     remember();
   }

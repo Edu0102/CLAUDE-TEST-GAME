@@ -3,7 +3,8 @@ import { maxHp, popCap, popUsed, fleetSize, income, costOf, townIncome, growth, 
 import { relation, declareWar, propose, sendTribute, answer, foe, unsettled, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
 import { have, yieldOf, research, researchCost, missing, refuses, priceToBuy, priceToSell, buy, sell, answerTrade } from './economy.js';
 import { jobs } from './folk.js';
-import { TOWERS, build, towersOf, nextTower } from './towers.js';
+import { ALTAR, statsOf, build, towersOf, nextTower } from './towers.js';
+import { RITES, FAITH, altarOf, faithRate, barred, offerFood } from './rituals.js';
 import { WEATHER } from './weather.js';
 import { iconSprite, logoSprite } from './sprites.js';
 
@@ -54,7 +55,7 @@ export function createHud(game, actions) {
     if (d.only) actions.select(game.sel.filter((u) => u.type === d.only));
     if (d.act) actions[d.act]();
     if (d.save) actions.save(d.save);
-    if (d.build) { const err = build(game.w, t); if (err) say(err); else game.sound.play('build'); update(); }
+    if (d.build) { const err = build(game.w, t, d.build === 'altar' || t.altar); if (err) say(err); else game.sound.play('build'); update(); }
     if (d.tower) { const to = game.w.towers.find((o) => o.id === +d.tower); actions.select([to]); actions.look(to.x, to.y); game.sound.play('select'); }
     if (d.home) { actions.select([t.town]); actions.look(t.town.x, t.town.y); game.sound.play('select'); }
     if (d.tip) { localStorage.setItem('semDica', '1'); update(); }
@@ -85,6 +86,9 @@ export function createHud(game, actions) {
     if (d.n) order.n = +d.n;
     if (d.step) order.n = Math.max(1, Math.min(99, order.n + +d.step));
     if (d.study) say(research(game.w, 0, d.study));
+    if (d.offer) { const err = offerFood(game.w, 0); if (err) say(err); else game.sound.play('build'); }
+    if (d.rite) actions.rite(d.rite, d.sky);
+    if (d.pad) { const to = game.w.towers.find((o) => o.id === +d.pad); actions.view(null); actions.select([to]); actions.look(to.x, to.y); }
     for (const f of ['mode', 'good', 'pay']) if (d[f]) shop[f] = d[f];
     if (d.lot) shop.lot = +d.lot;
     if (d.who) shop.clan = +d.who;
@@ -169,6 +173,25 @@ export function createHud(game, actions) {
       <div class="row pick">${[10, 20, 40].map((n) => pick('lot', n, n)).join('')}${buying ? `<small>pagando com</small>${['silver', ...STOCKS].map((k) => pick('pay', k, good(k), `title="${GOODS[k]}" ${k === shop.good ? 'disabled' : ''}`)).join('')}` : '<small>recebendo prata</small>'}</div>
       <div class="row pick"><button class="on go" data-swap="1"></button></div><p data-why></p>`;
   }
+  function ritesSheet() {
+    const { w } = game, altar = altarOf(w, 0), c = w.clans[0];
+    const pad = altar ?? townsOf(w, 0).flatMap((t) => towersOf(w, t)).find((o) => o.hp <= 0);
+    return `${sheetHead('Rituais')}
+      ${altar?.level ? `<div class="row pick">${img("altar")}<span>Fé</span><div class="meter faith" style="--fill:#f0c463"><div data-faith></div></div><b data-faitht></b></div>
+        <div class="study"><b>Oferenda</b><button class="cmd ${c.stock.fertile >= FAITH.food && c.faith < FAITH.max ? 'on' : 'off'}" data-offer="1">${good('fertile')}${FAITH.food}</button><small>Troca ${FAITH.food} de comida por ${FAITH.offer} de Fé</small></div>`
+      : `<p>${altar ? 'Altar em obra.' : 'Rituais pedem um altar, erguido em um dos lugares de torre das suas cidades.'}</p>${pad ? `<div class="row pick"><button class="cmd on" data-pad="${pad.id}">${img('altar')}${altar ? 'Ver o altar' : 'Escolher o lugar'}</button></div>` : '<p>Todos os lugares estão ocupados por torres.</p>'}`}
+      ${Object.entries(RITES).map(([id, r]) => {
+        const button = (sky, html) => `<button class="cmd ${barred(w, 0, id) ? 'off' : 'on'}" data-rite="${id}" ${sky ? `data-sky="${sky}" title="${WEATHER[sky].name}: ${WEATHER[sky].hint}"` : ''}>${html}</button>`;
+        return `<div class="study rite"><b>${img(id)}${r.name}</b><span class="row">${id === 'thor' ? button('rain', img('rain') + r.cost) + button('wind', img('wind') + r.cost) : button('', r.cost)}</span><small>${r.hint}</small></div>`;
+      }).join('')}
+      <p data-rest></p><p>O efeito vem 3 s depois do círculo no chão. Matar ou perder uma tropa rende ${FAITH.battle} de Fé.</p>`;
+  }
+  function updateRites(el, text) {
+    const { w } = game, c = w.clans[0], bar = el.querySelector('[data-faith]');
+    if (bar) { bar.style.width = `${c.faith}%`; text(el.querySelector('[data-faitht]'), `${Math.floor(c.faith)}/${FAITH.max} · +${Math.round(faithRate(w, 0) * 60)}/min`); }
+    text(el.querySelector('[data-rest]'), bar && w.time < c.riteAt ? `Os deuses descansam por mais ${Math.ceil(c.riteAt - w.time)} s.` : '');
+  }
+
   function updateGoods(el, text) {
     const { w } = game, { clan, mode, good: k, lot, pay } = shop;
     for (const s of STOCKS) text(el.querySelector(`[data-stock="${s}"]`), String(Math.floor(have(w, 0, s))));
@@ -189,22 +212,26 @@ export function createHud(game, actions) {
     el.hidden = !view;
     for (const b of document.querySelectorAll('[data-view]')) { b.classList.toggle('on', b.dataset.view === view); b.setAttribute('aria-pressed', b.dataset.view === view); }
     document.querySelector('[data-view=goods]').classList.toggle('ready', Object.keys(RESEARCH).some((id) => { const c = researchCost(w, 0, id); return c && !missing(w, 0, c).length; }));
+    document.querySelector('[data-view=rites]').classList.toggle('ready', Object.keys(RITES).some((id) => !barred(w, 0, id)));
     if (!view) { sheetKey = ''; return; }
     if (shop.pay === shop.good) shop.pay = 'silver';
     // o painel só é refeito quando a estrutura muda; números mudam no lugar
     const k = view === 'train'
       ? ['t', order.type, ...townsOf(w, 0).map((t) => t.id + t.focus + t.queue.map((q) => q.type))].join()
+      : view === 'rites'
+        ? ['r', altarOf(w, 0)?.level, towersOf(w, townsOf(w, 0)[0]).map((o) => o.hp > 0), w.clans[0].stock.fertile >= FAITH.food, w.clans[0].faith >= FAITH.max, ...Object.keys(RITES).map((id) => !barred(w, 0, id))].join()
       : view === 'goods'
         ? ['g', ...Object.values(shop), ...w.clans.map((c) => c.alive), ...STOCKS.map((s) => yieldOf(w, 0, s)), ...Object.keys(RESEARCH).map((id) => { const c = researchCost(w, 0, id); return c && w.clans[0].tech[id] + ':' + missing(w, 0, c).map(([r, n]) => r + Math.ceil(n)); })].join()
       : ['c', w.doom, w.final, ...w.clans.map((c, i) => [c.alive, Math.round(c.honor), moodName(w.opinion[i][0]), ...w.rel[i].map((r) => r && stateOf(r))])].join();
     if (k !== sheetKey) {
       const top = el.scrollTop;
       sheetKey = k;
-      el.innerHTML = { train: trainSheet, goods: goodsSheet, clans: clansSheet }[view]();
+      el.innerHTML = { train: trainSheet, goods: goodsSheet, rites: ritesSheet, clans: clansSheet }[view]();
       el.scrollTop = top;
     }
     const text = (n, s) => { if (n.textContent !== s) n.textContent = s; };
     if (view === 'goods') return updateGoods(el, text);
+    if (view === 'rites') return updateRites(el, text);
     if (view === 'clans') {
       for (const n of el.querySelectorAll('[data-pair]')) {
         const { warAt } = relation(w, +n.dataset.pair[0], +n.dataset.pair[1]);
@@ -244,17 +271,17 @@ export function createHud(game, actions) {
   // leva ao lugar livre ou, sem nenhum, à torre mais baixa
   function towerButton(t) {
     const own = towersOf(game.w, t), to = own.toSorted((a, b) => a.level - b.level || a.work - b.work)[0];
-    return `<button class="cmd" data-tower="${to.id}" title="Ver os lugares de torre desta cidade">${img('tower')}Torres ${own.filter((o) => o.level).length}/${own.length}</button>`;
+    return `<button class="cmd" data-tower="${to.id}" title="Ver os lugares de torre e altar desta cidade">${img('tower')}Torres ${own.filter((o) => o.level).length}/${own.length}</button>`;
   }
   function towerPanel(t) {
-    const mine = t.owner === 0, now = TOWERS[t.level - 1], next = nextTower(t), other = towersOf(game.w, t.town).find((o) => o !== (t.real ?? t));
+    const mine = t.owner === 0, now = statsOf(t), next = nextTower(t), other = towersOf(game.w, t.town).find((o) => o !== (t.real ?? t));
     const stat = (k, name) => `${name} <b>${now ? now[k] : next[k]}</b>${now && next ? ` → ${next[k]}` : ''}`;
-    const lack = mine && next && missing(game.w, 0, next.cost);
-    return `<div class="town"><div><h2>${t.level ? `Torre arqueira ${t.level}` : 'Lugar para torre'}</h2><small>${t.town.name} · ${clanOf(t.owner).name}</small></div>
+    const lack = mine && next && missing(game.w, 0, next.cost), poor = missing(game.w, 0, ALTAR.cost).length, name = (o) => (o.altar ? 'Altar' : o.level ? `Outra torre (${o.level})` : 'Outro lugar');
+    return `<div class="town"><div><h2>${t.level ? t.altar ? 'Altar' : `Torre arqueira ${t.level}` : t.altar ? 'Altar em obra' : 'Lugar para torre'}</h2><small>${t.town.name} · ${clanOf(t.owner).name}</small></div>
       <div class="meters">${t.hp ? '<span>Vida</span><div class="meter" style="--fill:#7ddc6a"><div data-hp></div></div><span data-hpt></span>' : ''}${t.work ? '<span>Em obra</span><div class="meter" style="--fill:#f0c463"><div data-work></div></div><span data-workt></span>' : ''}</div></div>
-      <p>${[['dmg', 'Dano'], ['range', 'Alcance'], ['sight', 'Visão'], ['hp', 'Vida']].map(([k, n]) => stat(k, n).replaceAll('.', ',')).join(' · ')}</p>
-      ${mine ? `<div class="row">${next && !t.work ? `<button class="cmd ${lack.length ? 'off' : 'on'}" data-build="1" title="${lack.length ? 'Falta: ' + lack.map(([k, n]) => `${Math.ceil(n)} de ${GOODS[k].toLowerCase()}`).join(' e ') : 'Atira sozinha nos inimigos e enxerga longe na névoa'}">${img('tower')}${t.level ? 'Melhorar' : 'Construir'} ${price(next.cost)}<small>${next.time} s</small></button>` : t.work ? '' : '<small>Nível máximo</small>'}
-        <button class="cmd" data-tower="${other.id}">${other.level ? `Outra torre (${other.level})` : 'Outro lugar'}</button><button class="cmd" data-home="1">${img('town')}${t.town.name}</button></div>
+      <p>${t.altar ? `Rende Fé para os rituais. Se cair, metade da Fé se perde.${mine ? ` Hoje: +${Math.round(faithRate(game.w, 0) * 60)} por minuto.` : ''}` : [['dmg', 'Dano'], ['range', 'Alcance'], ['sight', 'Visão'], ['hp', 'Vida']].map(([k, n]) => stat(k, n).replaceAll('.', ',')).join(' · ')}</p>
+      ${mine ? `<div class="row">${next && !t.work ? `<button class="cmd ${lack.length ? 'off' : 'on'}" data-build="1" title="${lack.length ? 'Falta: ' + lack.map(([k, n]) => `${Math.ceil(n)} de ${GOODS[k].toLowerCase()}`).join(' e ') : 'Atira sozinha nos inimigos e enxerga longe na névoa'}">${img('tower')}${t.level ? 'Melhorar' : 'Construir'} ${price(next.cost)}<small>${next.time} s</small></button>` : t.work || t.altar ? '' : '<small>Nível máximo</small>'}${!t.hp && !altarOf(game.w, 0) ? `<button class="cmd ${poor ? 'off' : 'on'}" data-build="altar" title="Rende Fé para os rituais. Um por clã">${img('altar')}Altar ${price(ALTAR.cost)}<small>${ALTAR.time} s</small></button>` : ''}${t.altar && t.level ? `<button class="cmd on" data-act="rites">${img('altar')}Rituais<kbd>B</kbd></button>` : ''}
+        <button class="cmd" data-tower="${other.id}">${name(other)}</button><button class="cmd" data-home="1">${img('town')}${t.town.name}</button></div>
         ${lack?.length && !t.work ? `<p>Falta ${lack.map(([k, n]) => `${Math.ceil(n)} de ${GOODS[k].toLowerCase()}`).join(' e ')}.${lack.some(([k]) => k === 'timber') ? ' Madeira também se compra em Recursos.' : ''}</p>` : ''}`
       : `<p>${t.real ? 'Fora de vista: é assim que ela estava quando você a viu. ' : ''}Tomar ${t.town.name} dá as torres a você, um nível abaixo.</p>`}`;
   }
@@ -314,7 +341,7 @@ export function createHud(game, actions) {
     const t = sel[0]?.kind === 'town' ? look(sel[0]) : null;
     // só recria o painel quando algo estrutural muda, para não engolir cliques
     const cl = !t && !sel.length && game.clan;
-    const k = game.touch + '' + game.chain + (tw ? ['w', tw.id, !!tw.real, tw.owner, tw.level, !!tw.work, !!tw.hp, towersOf(w, tw.town).map((o) => o.level), tw.owner === 0 && nextTower(tw) && missing(w, 0, nextTower(tw).cost).map(([r, n]) => r + Math.ceil(n))].join() : cl ? ['c', cl, Math.round(w.clans[cl].honor), moodName(w.opinion[cl][0]), w.final, ...w.rel[cl].map((r) => r && stateOf(r))].join() : t ? ['t', t.id, !!t.real, t.owner, t.level, t.focus, townsOf(w, 0).length, t.owner > 0 && relation(w, 0, t.owner).state, t.queue.map((q) => q.type), towersOf(w, t).map((o) => o.level + ':' + !!o.work)].join() : 'u' + sel.map((u) => u.id + ':' + (u.cargo?.length ?? 0)).join());
+    const k = game.touch + '' + game.chain + (tw ? ['w', tw.id, !!tw.real, tw.owner, tw.level, tw.altar, !!altarOf(w, 0), tw.altar && faithRate(w, 0), w.clans[0].silver >= ALTAR.cost.silver, !!tw.work, !!tw.hp, towersOf(w, tw.town).map((o) => o.level), tw.owner === 0 && nextTower(tw) && missing(w, 0, nextTower(tw).cost).map(([r, n]) => r + Math.ceil(n))].join() : cl ? ['c', cl, Math.round(w.clans[cl].honor), moodName(w.opinion[cl][0]), w.final, ...w.rel[cl].map((r) => r && stateOf(r))].join() : t ? ['t', t.id, !!t.real, t.owner, t.level, t.focus, townsOf(w, 0).length, t.owner > 0 && relation(w, 0, t.owner).state, t.queue.map((q) => q.type), towersOf(w, t).map((o) => o.level + ':' + !!o.work)].join() : 'u' + sel.map((u) => u.id + ':' + (u.cargo?.length ?? 0)).join());
     $('panel').hidden = !cl && !sel.length && localStorage.getItem('semDica') === '1';
     if (k !== key) {
       key = k;
@@ -352,7 +379,7 @@ export function createHud(game, actions) {
     <dt>+1 +2 +3</dt><dd>Guardar as tropas em um grupo</dd></dl>`);
   const HELP_MOUSE = `<dl><dt>Arrastar</dt><dd>Selecionar tropas</dd><dt>Botão direito</dt><dd>Mover, atacar, embarcar</dd>
     <dt>A + clique</dt><dd>Avançar atacando</dd><dt>Shift</dt><dd>Encadear ordens</dd>
-    <dt>Q W E R</dt><dd>Recrutar na cidade</dd><dt>T · C · X</dt><dd>Treinar · relações · recursos</dd><dt>Shift + 1-9</dt><dd>Criar grupo (1-9 chama)</dd>
+    <dt>Q W E R</dt><dd>Recrutar na cidade</dd><dt>T · C · X · B</dt><dd>Treinar · relações · recursos · rituais</dd><dt>Shift + 1-9</dt><dd>Criar grupo (1-9 chama)</dd>
     <dt>F · H · .</dt><dd>Exército · capital · paradas</dd><dt>G</dt><dd>Recolher às cidades</dd><dt>Espaço</dt><dd>Ir ao último alerta</dd>
     <dt>Setas ou borda</dt><dd>Mover a câmera</dd><dt>Roda</dt><dd>Zoom</dd></dl>`;
 
