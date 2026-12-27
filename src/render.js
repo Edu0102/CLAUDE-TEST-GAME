@@ -60,7 +60,7 @@ function light(time) {
 export function createRenderer(canvas, overlay) {
   const g = canvas.getContext('2d', { alpha: false });
   const o = overlay.getContext('2d');
-  const view = { x: 0, y: 0, zoom: innerWidth > 1700 ? 3 : 2, w: 0, h: 0 };
+  const view = { x: 0, y: 0, zoom: innerWidth > 1700 ? 3 : innerHeight < 520 ? 1.5 : 2, w: 0, h: 0 };
   let world, terrain, scenery, mini, shake = 0, fog = null, veil, haze, mist;
   let wet = 0, gust = 0, soak = 0, damp; // 0 a 1: quanto aparece agora de chuva, vento e chão molhado
   let bits = [], ghosts = [], marks = [], stains = [];
@@ -528,7 +528,7 @@ export function createRenderer(canvas, overlay) {
       label(t.name, x, y - (TOP[t.level] + 5) * view.zoom, t.owner < 0 ? '#e4dcc2' : `color-mix(in srgb, ${clanOf(t.owner).color}, white 45%)`, view.zoom > 1 ? 14 : 11);
     }
     for (const { site, kind, rich } of isles()) {
-      if (view.zoom < 2 || !seen(site.x, site.y)) continue;
+      if (view.zoom < 1.5 || !seen(site.x, site.y)) continue;
       const [x, y] = toScreen(site.x + 1.5, site.y + 2);
       label(`${RESOURCES[kind].name} ${'★'.repeat(rich)}`, x, y + 14, '#ffe08a', 12);
     }

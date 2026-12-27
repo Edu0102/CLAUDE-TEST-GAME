@@ -49,13 +49,30 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Recolher às cidades as tropas selecionadas, ou todas (3 para Defesa, 2 para Economia, 1 para Militar) | `G` |
 | Recrutar na cidade selecionada | `Q` `W` `E` `R` |
 | Treinar o clã inteiro / relações entre os clãs / recursos | `T` / `C` / `X` |
-| Criar grupo / chamar grupo | `Shift`+`1`-`9` / `1`-`9` |
+| Criar grupo (cada tropa fica em um só) / chamar grupo | `Shift`+`1`-`9` / `1`-`9` |
 | Câmera | Setas, borda da tela, botão do meio, minimapa |
 | Zoom / velocidade / pausa / som | Roda do mouse / `V` / `P` / `M` |
 | Ir ao último alerta | `Espaço` |
 | Próxima tropa parada longe de casa | `.` |
 
 Machado vence Lança, Lança vence Arco, Arco vence Machado.
+
+## No celular
+
+`npm run celular` abre o jogo para os aparelhos da mesma rede Wi-Fi e mostra o endereço para digitar no navegador do celular. Jogue com ele deitado. O PC continua com mouse e teclado; a interface segue o último usado.
+
+| Gesto | Efeito |
+|---|---|
+| Tocar em tropa ou cidade | Selecionar (duas vezes: todas do mesmo tipo na tela) |
+| Tocar no mapa ou no inimigo | Mover ou atacar com as tropas selecionadas |
+| Arrastar / pinça | Câmera / zoom |
+| Segurar e arrastar | Caixa de seleção |
+
+Botões substituem o teclado: exército inteiro, capital, grupos (`+1` a `+3` guardam), avançar, encadear ordens, ponto de encontro da cidade e `✕` para limpar a seleção.
+
+### Aplicativo Android
+
+A pasta `android/` é um projeto do Android Studio: abra essa pasta, espere a sincronização, escolha o emulador ou o celular ligado por USB e aperte Run. O jogo vai dentro do aplicativo e funciona sem internet nem servidor. Os arquivos são copiados daqui a cada compilação, então não há segunda versão do código. Precisa do Android 8 ou mais novo, com o Android System WebView atualizado.
 
 ## Treinar o clã
 
@@ -98,6 +115,6 @@ Para repetir um mapa, use `?seed=6` no endereço.
 | `sim.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `ai.js` | Regras, relações, estoque e pesquisas, cidadãos, emboscadas, clima e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `fog.js` | O que o jogador enxerga com a névoa |
-| `render.js`, `hud.js`, `main.js` | Tela, interface e controles |
+| `render.js`, `hud.js`, `main.js`, `touch.js` | Tela, interface, controles e gestos |
 
  As regras de branches estão em [CONTRIBUTING.md](CONTRIBUTING.md).

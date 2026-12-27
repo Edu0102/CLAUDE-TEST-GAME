@@ -150,3 +150,57 @@ button:disabled { opacity: .45; cursor: default; }
 @media (max-width: 900px) { #top { gap: 4px; } .stats, .tools { padding-inline: 6px; } .stats { gap: 8px; } .stats span { font-size: 14px; gap: 4px; } #bonus, #clans button:first-child span { display: none !important; } #clans, #clans button { gap: 3px; } #clans button { padding: 2px; } .tools button { min-width: 34px; padding: 4px; }
   #card dl { grid-template-columns: auto 1fr; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+
+/* toque: sem atalhos de teclado, com os botões que os substituem */
+body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+#mini { touch-action: none; }
+body:not(.touch) .only-touch, .touch kbd, .views i[data-icon] { display: none; }
+#groups { gap: 6px; }
+.touch #groups:not(:empty) { display: flex; }
+#groups small { margin-left: 3px; color: var(--dim); font-size: 11px; }
+.touch .views button, .touch #panel button, .touch #sheet button, .touch .offer button { min-height: 40px; }
+
+/* celular deitado */
+@media (max-height: 520px) {
+  :root { font-size: 13px; }
+  .hud { padding: 4px max(4px, env(safe-area-inset-right)) 4px max(4px, env(safe-area-inset-left)); gap: 4px; }
+  .stats, .tools, #clans { padding: 2px 6px 5px; }
+  .tools button { min-height: 36px; min-width: 38px; }
+  #clans button { min-height: 36px; }
+  .map { padding: 4px 4px 6px; }
+  #mini { width: 126px; height: 98px; }
+  .views { position: fixed; top: 54px; left: max(4px, env(safe-area-inset-left)); width: 84px; gap: 4px; margin: 0; pointer-events: auto; }
+  .views button { flex: 0 0 40px; min-height: 38px; padding: 2px; }
+  .views button > span, .views kbd { display: none; }
+  .views i[data-icon] { display: block; }
+  #groups { flex-wrap: wrap; gap: 4px; }
+  #panel { padding: 5px 9px 8px; min-height: 0; flex: 0 1 620px; width: auto; }
+  #panel h2 { font-size: 15px; }
+  #panel p { font-size: 12px; margin-top: 3px; }
+  #panel .cmd { padding: 2px 7px; gap: 4px; }
+  #panel i[data-icon] { width: 20px; height: 20px; }
+  .head { margin-bottom: 3px; }
+  .hire { margin-top: 4px; flex-wrap: nowrap; }
+  .meters { margin-bottom: 4px; gap: 2px 6px; }
+  .queue { min-width: 0; }
+  .isle { display: none; }
+  #idle { position: fixed; right: max(4px, env(safe-area-inset-right)); top: 54px; }
+  #side { z-index: 1; top: 52px; bottom: 6px; right: max(4px, env(safe-area-inset-right)); }
+  #sheet { padding: 6px 10px 10px; max-width: calc(100vw - 100px); }
+  #toasts { top: 54px; left: calc(max(4px, env(safe-area-inset-left)) + 92px); width: 270px; font-size: 12px; }
+  .toast { padding: 3px 9px; }
+  .toast:nth-last-child(n+4) { display: none; }
+  #screen { gap: 6px; padding: 8px; place-content: start center; }
+  #logo img { width: min(280px, 60vw); }
+  #card { padding: 10px 16px 14px; }
+  #logo:not([hidden]) + #card > p:first-child { display: none; }
+  #card h1 { font-size: 20px; }
+  #card p, #card .check, .modes { margin-bottom: 8px; }
+  #card dl { margin-bottom: 10px; gap: 3px 12px; font-size: 12px; }
+  .modes span { padding: 5px 9px; }
+  .modes small { font-size: 11px; }
+  #card th, #card td { padding: 3px 8px; }
+}
+@media (max-width: 520px) and (orientation: portrait) {
+  .touch::after { content: "Gire o celular para jogar deitado"; position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; background: var(--ink); font-size: 18px; }
+}

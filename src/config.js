@@ -39,7 +39,7 @@ export const RAGNAROK = 15 * 60;
 export const MODES = {
   normal: { name: 'Normal', icon: 'eco', hint: 'Rivais nas mesmas condições que você. Ragnarök aos 15 minutos.', boost: 1, rush: 1 },
   hard: { name: 'Difícil', icon: 'mil', hint: 'Rivais ganham mais prata, crescem mais rápido e atacam mais cedo.', boost: 1.35, rush: 0.6 },
-  viking: { name: 'Viking', icon: 'war', hint: 'Difícil, e o Ragnarök vale desde o começo. Só a paz com todos os rivais o encerra.', boost: 1.35, rush: 0.6 },
+  viking: { name: 'Viking', icon: 'war', hint: 'Difícil, e o Ragnarök vale desde o começo.', boost: 1.35, rush: 0.6 },
 };
 export const QUEUE_MAX = 10;
 export const SHARE = { mil: 3, def: 2, eco: 1 }; // peso de cada foco no treinamento dividido

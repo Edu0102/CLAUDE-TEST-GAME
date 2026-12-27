@@ -1,9 +1,11 @@
 import { createServer } from 'node:http';
+import { networkInterfaces } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 
 const root = import.meta.dirname;
 const port = process.env.PORT || 5173;
+const lan = process.argv.includes('--rede'); // só com --rede outros aparelhos da casa alcançam o jogo
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 
 createServer(async (req, res) => {
@@ -16,4 +18,7 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end('404');
   }
-}).listen(port, '127.0.0.1', () => console.log(`Skergard em http://localhost:${port}`));
+}).listen(port, lan ? '0.0.0.0' : '127.0.0.1', () => {
+  console.log(`Skergard em http://localhost:${port}`);
+  if (lan) for (const a of Object.values(networkInterfaces()).flat()) if (a.family === 'IPv4' && !a.internal) console.log(`No celular, na mesma rede Wi-Fi: http://${a.address}:${port}`);
+});
