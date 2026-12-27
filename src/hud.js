@@ -1,5 +1,5 @@
-import { CLANS, UNITS, LEVELS, FOCUS, clanOf } from './config.js';
-import { maxHp, popCap, popUsed, income, costOf, townsOf, recruit, cancelRecruit, setFocus } from './sim.js';
+import { CLANS, UNITS, LEVELS, FOCUS, SHIP_MAX, clanOf } from './config.js';
+import { maxHp, popCap, popUsed, fleetSize, income, costOf, townsOf, recruit, cancelRecruit, setFocus } from './sim.js';
 import { iconSprite, logoSprite } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
@@ -104,7 +104,7 @@ export function createHud(game, actions) {
         set('[data-grow]', t.level < 3 ? t.grow / L.grow : 1);
         $('panel').querySelector('[data-growt]').textContent = t.level < 3 ? (w.time - t.lastHit < 8 && t.lastHit > 0 ? 'sob ataque' : clock(left)) : '';
         set('[data-train]', t.progress);
-        for (const b of $('panel').querySelectorAll('[data-hire]')) b.classList.toggle('off', w.clans[0].silver < costOf(t, b.dataset.hire) || used >= cap);
+        for (const b of $('panel').querySelectorAll('[data-hire]')) b.classList.toggle('off', w.clans[0].silver < costOf(t, b.dataset.hire) || (b.dataset.hire === 'ship' ? fleetSize(w, 0) >= SHIP_MAX : used >= cap));
       }
     } else if (sel.length) {
       const hp = sel.reduce((s, u) => s + u.hp, 0) / sel.reduce((s, u) => s + u.maxHp, 0);

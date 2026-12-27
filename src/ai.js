@@ -1,11 +1,12 @@
 import { UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS } from './config.js';
 import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf } from './sim.js';
 
+// ecoUntil: nível até o qual a cidade fica em economia
 // ready: tropas mínimas para sair; rival/neutral: quanto cada tipo de alvo atrai (menor = mais)
 const STYLES = {
-  agressivo: { focus: 'mil', ready: 7, home: 1, rival: 0, neutral: 14 },
-  expansionista: { focus: 'eco', ready: 7, home: 2, rival: 30, neutral: 0 },
-  defensivo: { focus: 'def', ready: 11, home: 4, rival: 22, neutral: 6 },
+  agressivo: { focus: 'mil', ecoUntil: 2, ready: 9, home: 1, rival: 0, neutral: 14 },
+  expansionista: { focus: 'eco', ecoUntil: 1, ready: 9, home: 2, rival: 30, neutral: 0 },
+  defensivo: { focus: 'def', ecoUntil: 1, ready: 11, home: 4, rival: 22, neutral: 6 },
 };
 const GRACE = 360; // segundos sem atacar outros clãs
 const COUNTER = { spear: 'axe', bow: 'spear', axe: 'bow' };
@@ -20,7 +21,7 @@ export function think(w, me) {
 
   const raids = towns.map((t) => [t, foes.filter((f) => f.owner !== NEUTRAL && dist(f, t) < 11)]).filter(([, f]) => f.length);
   for (const t of towns) {
-    const want = raids.some(([r]) => r === t) ? 'def' : t.level < 1 ? 'eco' : st.focus;
+    const want = raids.some(([r]) => r === t) ? 'def' : t.level < st.ecoUntil ? 'eco' : st.focus;
     if (t.focus !== want) setFocus(t, want);
   }
   for (const [t, f] of raids) {
@@ -32,7 +33,7 @@ export function think(w, me) {
 
   const plan = chooseTarget(w, me, st, towns, troops, foes, raids);
   const ships = mine.filter((u) => u.type === 'ship');
-  const wantShips = plan?.sea ? Math.ceil(Math.min(plan.group.length, 30) / UNITS.ship.cap) : 0;
+  const wantShips = plan?.sea ? Math.ceil(Math.min(plan.group.length, 40) / UNITS.ship.cap) : 0;
   const building = towns.flatMap((t) => t.queue).filter((q) => q.type === 'ship').length;
   const saving = ships.length + building < wantShips;
   if (saving) {

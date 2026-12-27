@@ -293,7 +293,7 @@ export function createRenderer(canvas, overlay) {
       for (const t of world.towns) {
         if (!seen(t.x, t.y, 9)) continue;
         g.drawImage(glow, t.x * TILE - 32, t.y * TILE - 26);
-        t.plots.forEach(([x, y], i) => { if (i < t.houses) g.drawImage(glow, 14, 14, 36, 36, (x + 1) * TILE - 18, (y + 1) * TILE - 12, 36, 36); });
+        t.plots.forEach(([x, y], i) => { if (i < t.houses) g.drawImage(glow, 0, 0, 64, 64, (x + 1) * TILE - 18, (y + 1) * TILE - 12, 36, 36); });
       }
       g.globalAlpha = 1;
     }

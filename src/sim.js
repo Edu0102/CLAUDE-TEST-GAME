@@ -1,5 +1,5 @@
 import {
-  DT, W, H, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, FOCUS, RAGNAROK,
+  DT, W, H, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, FOCUS, RAGNAROK,
 } from './config.js';
 import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
@@ -48,8 +48,10 @@ export function spawn(w, type, owner, x, y) {
 export const maxHp = (t) => (t.kind === 'town' ? LEVELS[t.level].hp * FOCUS[t.focus].hp : t.maxHp);
 export const townsOf = (w, o) => w.towns.filter((t) => t.owner === o);
 export const popCap = (w, o) => Math.min(POP_MAX, 4 + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].pop, 0));
-export const popUsed = (w, o) => w.units.reduce((s, u) => s + (u.owner === o ? 1 + (u.cargo?.length ?? 0) : 0), 0)
-  + townsOf(w, o).reduce((s, t) => s + t.queue.length, 0);
+export const popUsed = (w, o) => w.units.reduce((s, u) => s + (u.owner === o ? u.cargo?.length ?? 1 : 0), 0)
+  + townsOf(w, o).reduce((s, t) => s + t.queue.filter((q) => q.type !== 'ship').length, 0);
+export const fleetSize = (w, o) => w.units.filter((u) => u.owner === o && u.type === 'ship').length
+  + townsOf(w, o).reduce((s, t) => s + t.queue.filter((q) => q.type === 'ship').length, 0);
 export const income = (w, o) => 1 + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].silver * FOCUS[t.focus].silver, 0);
 export const costOf = (town, type) => Math.round(UNITS[type].cost * FOCUS[town.focus].cost);
 export const alive = (e) => e.hp > 0 && !e.aboard;
@@ -194,7 +196,7 @@ export function ferry(w, troops, region, x, y, target) {
 export function recruit(w, town, type) {
   const clan = w.clans[town.owner], cost = costOf(town, type);
   if (town.queue.length >= QUEUE_MAX) return 'Fila de recrutamento cheia';
-  if (popUsed(w, town.owner) >= popCap(w, town.owner)) return 'Sem espaço: suas cidades precisam crescer';
+  if (type === 'ship') { if (fleetSize(w, town.owner) >= SHIP_MAX) return `Limite de ${SHIP_MAX} drakkars`; } else if (popUsed(w, town.owner) >= popCap(w, town.owner)) return 'Sem espaço: suas cidades precisam crescer';
   if (clan.silver < cost) return 'Prata insuficiente';
   clan.silver -= cost;
   town.queue.push({ type, cost });

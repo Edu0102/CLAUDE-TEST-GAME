@@ -20,15 +20,32 @@ Abra http://localhost:5173.
 | Selecionar todas do mesmo tipo na tela | Clique duplo |
 | Mover, atacar, embarcar, desembarcar | Botão direito no alvo |
 | Avançar atacando | `A` e clique |
+| Encadear ordens | `Shift` + botão direito |
 | Parar | `S` |
 | Exército inteiro / capital | `F` / `H` |
 | Recrutar na cidade selecionada | `Q` `W` `E` `R` |
 | Criar grupo / chamar grupo | `Shift`+`1`-`9` / `1`-`9` |
 | Câmera | Setas, borda da tela, botão do meio, minimapa |
-| Zoom / pausa / som | Roda do mouse / `Espaço` / `M` |
+| Zoom / velocidade / pausa / som | Roda do mouse / `V` / `P` / `M` |
+| Ir ao último alerta | `Espaço` |
+| Próxima tropa parada longe de casa | `.` |
 
 Machado vence Lança, Lança vence Arco, Arco vence Machado.
 
+Mandar tropas para outra ilha chama sozinho um drakkar livre: elas embarcam, atravessam e desembarcam. A partir dos 15 minutos começa o Ragnarök, e as muralhas enfraquecem até sobrar um clã.
+
+Para repetir um mapa, use `?seed=6` no endereço.
+
 ## Desenvolver
 
-`npm test` roda os testes. As regras de branches estão em [CONTRIBUTING.md](CONTRIBUTING.md).
+`npm test` roda os testes. `node tools/simular.mjs 1 2 3` joga partidas só de IAs e mostra quem vence, para ajustar o equilíbrio. `/tools/arte.html` mostra todos os desenhos.
+
+| Arquivo em `src/` | Papel |
+|---|---|
+| `config.js` | Números do jogo: tropas, cidades, focos |
+| `map.js`, `path.js` | Ilhas e rotas |
+| `sim.js`, `ai.js` | Regras e clãs de IA, sem depender do navegador |
+| `sprites.js`, `sound.js` | Arte e som gerados por código |
+| `render.js`, `hud.js`, `main.js` | Tela, interface e controles |
+
+ As regras de branches estão em [CONTRIBUTING.md](CONTRIBUTING.md).
