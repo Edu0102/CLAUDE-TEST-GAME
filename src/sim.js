@@ -8,6 +8,7 @@ import { think } from './ai.js';
 const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
 const TOWN_RANGE = 6.5;
 const REPAIR_DELAY = 8;
+const GUARD_RANGE = 4;
 const BOARD_WAIT = 40;
 
 export function createWorld(seed) {
@@ -381,7 +382,17 @@ function act(w, u) {
     if (t && fight(w, u, (u.chase ??= {}), t)) { o.field = null; o.best = undefined; return; }
     if (goTo(w, u, o, o.x, o.y, o.fx, o.fy)) finish(u);
   } else if (o.type === 'attack') {
-    if (!hostile(u, o.target) || !fight(w, u, o, o.target)) finish(u);
+    if (!hostile(u, o.target)) return finish(u);
+    // cercando uma cidade, primeiro os guardas que estão em cima
+    if (o.target.kind === 'town' && u.region > 0) {
+      if (!hostile(u, u.target) || gap(u, u.target) > GUARD_RANGE + 1) u.target = null;
+      if (!u.target && w.time >= u.scan) {
+        u.scan = w.time + 0.35;
+        u.target = nearestEnemy(w, u, GUARD_RANGE, (e, d) => e.kind !== 'town' && (e.region === u.region || d <= s.range));
+      }
+      if (u.target && fight(w, u, (u.chase ??= {}), u.target)) { o.field = null; return; }
+    }
+    if (!fight(w, u, o, o.target)) finish(u);
   } else if (o.type === 'board') {
     const ship = o.ship;
     if (ship.hp <= 0 || ship.cargo.length >= UNITS.ship.cap || (ship.order?.pair !== o.pair && gap(u, ship) > 3)) return finish(u);

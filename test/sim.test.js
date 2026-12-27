@@ -116,3 +116,13 @@ test('ordens em fila são cumpridas e parar esvazia a fila', () => {
   orderStop([u]);
   assert.deepEqual([u.order, u.queue.length], [null, 0]);
 });
+
+test('tropas mandadas a uma cidade enfrentam os guardas antes', () => {
+  const w = quiet(), t = w.towns.find((v) => v.owner === -1);
+  t.cd = 1e9;
+  const guard = at(w, 'spear', -1, t);
+  orderAttack(w, [at(w, 'axe', 0, t, 2), at(w, 'axe', 0, t, 3)], t);
+  assert.ok(run(w, 20, () => guard.hp <= 0));
+  assert.equal(t.owner, -1);
+  assert.ok(run(w, 60, () => t.owner === 0), 'depois tomam a cidade');
+});

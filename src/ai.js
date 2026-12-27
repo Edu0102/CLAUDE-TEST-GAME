@@ -7,7 +7,7 @@ const STYLES = {
   expansionista: { focus: 'eco', ready: 7, home: 2, rival: 30, neutral: 0 },
   defensivo: { focus: 'def', ready: 11, home: 4, rival: 22, neutral: 6 },
 };
-const GRACE = 270; // segundos sem atacar outros clãs
+const GRACE = 360; // segundos sem atacar outros clãs
 const COUNTER = { spear: 'axe', bow: 'spear', axe: 'bow' };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
