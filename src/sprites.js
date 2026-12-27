@@ -1329,6 +1329,24 @@ export function buildTerrain(map) {
   return canvas;
 }
 
+// Chão molhado: escurece a terra e abre poças. ground diz onde o pingo cai: 0 água, 1 terra, 2 poça
+export function buildWet(map) {
+  const { land, dist } = shoreOf(map), { crag } = rangesOf(map);
+  const ground = Uint8Array.from(land), rgb = new Uint8ClampedArray(PW * PH * 4);
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+    const p = y * PW + x;
+    if (!land[p]) continue;
+    const n = crag[p] || dist[p] < 18 ? 0 : noise(x / 24, y / 13, 130) * 0.65 + noise(x / 9, y / 6, 131) * 0.35;
+    if (n > 0.76) ground[p] = 2;
+    // beirada de lama, depois o espelho d'água, com brilho na borda de cima
+    const c = n > 0.76 ? (y && ground[p - PW] !== 2 ? [168, 196, 206, 200] : [84, 118, 138, 190]) : n > 0.735 ? [30, 26, 30, 115] : [16, 24, 44, 64];
+    rgb.set(c, p * 4);
+  }
+  const canvas = newCanvas(PW, PH);
+  canvas.getContext('2d').putImageData(new ImageData(rgb, PW, PH), 0, 0);
+  return { canvas, ground };
+}
+
 // ---------------------------------------------------------------- água animada
 const FRAMES = 8, COLS = 128;
 

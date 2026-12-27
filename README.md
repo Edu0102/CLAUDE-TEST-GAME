@@ -32,7 +32,7 @@ Dentro da floresta e logo atrás dos picos, uma tropa fica escondida: os outros 
 
 O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que duram de 45 a 75. Vale para todos os clãs; o ícone ao lado do relógio mostra o tempo atual.
 
-- **Chuva:** tropas em terra andam 20% mais devagar e a produção de comida sobe 50%. Drakkars não mudam.
+- **Chuva:** tropas em terra andam 20% mais devagar e a produção de comida sobe 50%. Drakkars não mudam. Os pingos abrem ondas na água, e o chão escurece e forma poças que secam em cerca de 35 segundos (só visual).
 - **Ventania:** a floresta não esconde mais ninguém (os picos, sim) e os arqueiros erram 1 em cada 4 flechas. Cidades e drakkars atiram normalmente.
 
 ## Controles

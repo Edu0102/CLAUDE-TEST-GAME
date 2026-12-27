@@ -60,7 +60,7 @@ export function createRenderer(canvas, overlay) {
   const o = overlay.getContext('2d');
   const view = { x: 0, y: 0, zoom: innerWidth > 1700 ? 3 : 2, w: 0, h: 0 };
   let world, terrain, scenery, mini, shake = 0, fog = null, veil, haze, mist;
-  let wet = 0, gust = 0; // 0 a 1: quanto de chuva e de vento aparece agora
+  let wet = 0, gust = 0, soak = 0, damp; // 0 a 1: quanto aparece agora de chuva, vento e chão molhado
   let bits = [], ghosts = [], marks = [], stains = [];
   const RED = ['#8f1f28', '#b52a2c', '#d8413a'];
   const STAIN_LIFE = 40; // segundos até a mancha sumir
@@ -148,6 +148,8 @@ export function createRenderer(canvas, overlay) {
     marks = [];
     stains = [];
     terrain = art.buildTerrain(w.map);
+    damp = art.buildWet(w.map);
+    wet = gust = soak = 0;
     scenery = Array.from({ length: H }, () => []);
     for (const m of art.buildMountains(w.map)) scenery[Math.floor(m.y / TILE)].push(m);
     for (const { site, kind, rich } of w.map.isles.filter(Boolean)) scenery[site.y + 1].push({ s: art.resourceSprite(kind, rich), x: site.x * TILE, y: site.y * TILE, z: (site.y + 2) * TILE - 2 });
@@ -233,23 +235,57 @@ export function createRenderer(canvas, overlay) {
     g.globalAlpha = 1;
   }
 
-  // gotas e rajadas presas à tela, espalhadas por sorteio fixo
-  function drawSky(vx, vy, time) {
-    const area = view.w * view.h, fall = (i, speed, size, n) => (hash2(i, n) * size + time * speed * (0.8 + hash2(i, n, 7) * 0.4)) % size;
-    if (wet) {
-      g.globalAlpha = 0.45 * wet;
-      g.fillStyle = '#b9d6ea';
-      for (let i = 0; i < area / 900; i++) {
-        const y = fall(i, 330, view.h + 12, 1) - 6, x = (((hash2(i, 2) * view.w - y * 0.25) % view.w) + view.w) % view.w;
-        g.fillRect(vx + Math.round(x), vy + Math.round(y), 1, 3);
-        g.fillRect(vx + Math.round(x) - 1, vy + Math.round(y) + 3, 1, 3);
+  // Cada célula do mapa repete um pingo: cai em um ponto sorteado e depois bate nele
+  const CELL = 18, LOOP = 1.1, FALL = 0.27, HIT = 0.4; // FALL e HIT são frações da volta
+  function eachDrop(vx, vy, time, draw) {
+    for (let cy = Math.floor(vy / CELL); cy * CELL < vy + view.h + 90; cy++) for (let cx = Math.floor(vx / CELL) - 1; cx * CELL < vx + view.w + CELL; cx++) {
+      const t = time / LOOP + hash2(cx, cy, 20), turn = Math.floor(t);
+      if (hash2(cx, cy + turn * 211, 23) > wet) continue; // a chuva engrossa e afina aos poucos
+      draw(Math.floor((cx + hash2(cx + turn * 131, cy, 21)) * CELL), Math.floor((cy + hash2(cx, cy + turn * 131, 22)) * CELL), t - turn);
+    }
+  }
+  // na água e nas poças abre uma onda; na terra respinga
+  function drawHits(vx, vy, time) {
+    eachDrop(vx, vy, time, (x, y, t) => {
+      const q = (t - FALL) / HIT;
+      if (q < 0 || q >= 1 || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
+      const ground = damp.ground[y * WORLD_W + x];
+      g.globalAlpha = 0.75 * (1 - q);
+      if (ground !== 1 && q < 0.15) {
+        g.fillStyle = '#e6f3f7';
+        g.fillRect(x - 1, y, 3, 1);
+      } else if (ground !== 1) {
+        const r = 2 + Math.floor(q * (ground ? 2 : 5));
+        g.drawImage(ring(r, '#cfe6ee'), x - r, y - Math.round(r * 0.55));
+      } else if (q < 0.6) {
+        const far = 1 + Math.floor(q * 5), up = Math.round(Math.sin((q / 0.6) * Math.PI) * 3);
+        g.fillStyle = '#d5e6ee';
+        g.fillRect(x - far, y - up, 1, 1);
+        g.fillRect(x + far, y - up, 1, 1);
+        if (q < 0.25) g.fillRect(x, y - 1, 1, 1);
       }
+    });
+    g.globalAlpha = 1;
+  }
+
+  // pingos caindo e rajadas de vento, por cima de tudo
+  function drawSky(vx, vy, time) {
+    if (wet) {
+      g.globalAlpha = 0.5;
+      g.fillStyle = '#b9d6ea';
+      eachDrop(vx, vy, time, (x, y, t) => {
+        if (t >= FALL) return;
+        const up = Math.round((1 - t / FALL) * 90), side = Math.round(up * 0.25);
+        g.fillRect(x + side + 1, y - up - 6, 1, 3);
+        g.fillRect(x + side, y - up - 3, 1, 3);
+      });
     }
     if (gust) {
       g.globalAlpha = 0.3 * gust;
       g.fillStyle = '#eef4f4';
-      for (let i = 0; i < area / 12000; i++) {
-        const x = fall(i, 260, view.w + 60, 3) - 30, y = hash2(i, 4) * view.h + Math.sin(x * 0.02 + i) * 5;
+      const span = view.w + 60;
+      for (let i = 0; i < (view.w * view.h) / 12000; i++) {
+        const x = (hash2(i, 3) * span + time * 260 * (0.8 + hash2(i, 3, 7) * 0.4)) % span - 30, y = hash2(i, 4) * view.h + Math.sin(x * 0.02 + i) * 5;
         for (let d = 0; d < 26; d++) g.fillRect(vx + Math.round(x) + d, vy + Math.round(y + Math.sin(d * 0.16 + i) * 1.6), 1, 1);
       }
     }
@@ -272,6 +308,16 @@ export function createRenderer(canvas, overlay) {
     g.translate(-vx, -vy);
     g.drawImage(terrain, 0, 0);
     art.drawWater(g, world.map, box, time);
+    // a chuva e o vento chegam e vão embora aos poucos
+    const ease = (v, on) => Math.max(0, Math.min(1, v + (on ? dt : -dt) / 2));
+    wet = ease(wet, world.weather.type === 'rain');
+    gust = ease(gust, world.weather.type === 'wind');
+    soak = Math.max(0, Math.min(1, soak + (world.weather.type === 'rain' ? dt / 10 : -dt / 35))); // molha em 10 s, seca em 35
+    if (soak) {
+      g.globalAlpha = soak;
+      g.drawImage(damp.canvas, 0, 0);
+      g.globalAlpha = 1;
+    }
 
     for (const t of allTowns) if (seen(t.dock.lx, t.dock.ly, 4)) put(art.dockSprite(t.dock.wx - t.dock.lx, t.dock.wy - t.dock.ly), t.dock.lx * TILE + 8, t.dock.ly * TILE + 8);
 
@@ -282,6 +328,8 @@ export function createRenderer(canvas, overlay) {
       put(m.s, m.x, m.y);
     }
     g.globalAlpha = 1;
+
+    if (wet && !calm.matches) drawHits(vx, vy, time);
 
     // sombras de nuvem
     g.globalAlpha = 0.11;
@@ -336,10 +384,6 @@ export function createRenderer(canvas, overlay) {
     for (const u of allUnits) if (seen(u.x, u.y, 3)) items.push({ u, z: u.y * TILE });
     for (const f of world.folk) if (!f.aboard && seen(f.x, f.y, 3) && (!fog || fog.shows(f))) items.push({ f, z: f.y * TILE });
     items.sort((a, b) => (a.z ?? a.y) - (b.z ?? b.y));
-    // a chuva e o vento chegam e vão embora aos poucos
-    const ease = (v, on) => Math.max(0, Math.min(1, v + (on ? dt : -dt) / 2));
-    wet = ease(wet, world.weather.type === 'rain');
-    gust = ease(gust, world.weather.type === 'wind');
     const sway = (i) => Math.round(gust * (calm.matches ? 2 : 2 + 1.6 * Math.sin(time * 3.2 - i.x * 0.03 + i.y * 0.02)));
     for (const i of items) {
       if (gust && i.tree !== undefined) {
