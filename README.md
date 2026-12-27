@@ -18,6 +18,10 @@ Abra http://localhost:5173.
 - **Difícil:** rivais ganham 35% mais prata, crescem 35% mais rápido e atacam mais cedo.
 - **Viking:** Difícil com o Ragnarök desde o começo. A honra de todos cai enquanto ele dura. Fazer as pazes com todos os rivais que restam o encerra por 15 minutos; o próximo é definitivo.
 
+## Névoa de guerra
+
+Opcional no menu e sempre ligada no Viking. Você só vê o que está perto das suas tropas, navios e cidades. Lugares já visitados ficam escurecidos, com as cidades como você as viu pela última vez. Os rivais não são afetados.
+
 ## Controles
 
 | Ação | Comando |
@@ -71,6 +75,7 @@ Para repetir um mapa, use `?seed=6` no endereço.
 | `map.js`, `path.js` | Ilhas e rotas |
 | `sim.js`, `diplomacy.js`, `ai.js` | Regras, relações e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
+| `fog.js` | O que o jogador enxerga com a névoa |
 | `render.js`, `hud.js`, `main.js` | Tela, interface e controles |
 
  As regras de branches estão em [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -9,6 +9,7 @@ const TOP = [36, 42, 50, 58]; // altura do nome acima de cada nível de cidade
 const DAY = 480; // segundos por ciclo de luz
 const PANEL = 70; // centraliza na área livre acima do painel
 const MINE = { iron: '#e0704a', timber: '#c98f4e', fertile: '#ffd84a', silver: '#dff4ff' };
+const VEIL = [255, 125, 0]; // opacidade da névoa: nunca visto, já visto, à vista
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 function make(w, h, paint) {
@@ -57,7 +58,7 @@ export function createRenderer(canvas, overlay) {
   const g = canvas.getContext('2d', { alpha: false });
   const o = overlay.getContext('2d');
   const view = { x: 0, y: 0, zoom: innerWidth > 1700 ? 3 : 2, w: 0, h: 0 };
-  let world, terrain, scenery, mini, shake = 0;
+  let world, terrain, scenery, mini, shake = 0, fog = null, veil, haze, mist;
   let bits = [], ghosts = [], marks = [];
 
   const clouds = make(512, 384, (c) => {
@@ -113,7 +114,28 @@ export function createRenderer(canvas, overlay) {
   }
   const seen = (x, y, m = 2) => x * TILE > view.x - m * TILE && y * TILE > view.y - m * TILE && x * TILE < view.x + view.w + m * TILE && y * TILE < view.y + view.h + m * TILE;
 
-  const isles = () => world.map.isles.filter(Boolean);
+  // com névoa, só entra na tela o que o jogador enxerga ou lembra
+  const isles = () => world.map.isles.filter((i) => i && (!fog || fog.known(i.site.x + 1, i.site.y + 1)));
+  const towns = () => (fog ? world.towns.map(fog.look).filter(Boolean) : world.towns);
+  const units = () => (fog ? world.units.filter(fog.shows) : world.units);
+  const real = (t) => t.real ?? t;
+
+  function setFog(f) {
+    fog = f;
+    if (!f) return;
+    haze = Float32Array.from(f.state, (s) => VEIL[s]);
+    veil = make(W, H, (c) => { mist = c.createImageData(W, H); });
+    for (let i = 0; i < haze.length; i++) mist.data.set([13, 20, 36], i * 4);
+  }
+  // a borda da névoa desliza em vez de pular de tile em tile
+  function drift(dt) {
+    const k = Math.min(1, dt * 5);
+    for (let i = 0; i < haze.length; i++) {
+      haze[i] += (VEIL[fog.state[i]] - haze[i]) * k;
+      mist.data[i * 4 + 3] = haze[i];
+    }
+    veil.getContext('2d').putImageData(mist, 0, 0);
+  }
 
   function setWorld(w) {
     world = w;
@@ -123,7 +145,7 @@ export function createRenderer(canvas, overlay) {
     terrain = art.buildTerrain(w.map);
     scenery = Array.from({ length: H }, () => []);
     for (const m of art.buildMountains(w.map)) scenery[Math.floor(m.y / TILE)].push(m);
-    for (const { site, kind, rich } of isles()) scenery[site.y + 1].push({ s: art.resourceSprite(kind, rich), x: site.x * TILE, y: site.y * TILE, z: (site.y + 2) * TILE - 2 });
+    for (const { site, kind, rich } of w.map.isles.filter(Boolean)) scenery[site.y + 1].push({ s: art.resourceSprite(kind, rich), x: site.x * TILE, y: site.y * TILE, z: (site.y + 2) * TILE - 2 });
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (w.map.tiles[idx(x, y)] !== FOREST) continue;
       const jx = Math.round((hash2(x, y, 11) - 0.5) * 7), jy = Math.round((hash2(x, y, 12) - 0.5) * 6);
@@ -144,6 +166,7 @@ export function createRenderer(canvas, overlay) {
     }
   }
   function onEvent(e) {
+    if (fog && e.x !== undefined && !fog.sees(e.x, e.y)) return;
     if (e.type === 'hit') burst(e.x, e.y, e.target.kind === 'town' ? 4 : 3, e.target.kind === 'town' ? ['#b98a52', '#7d5a3a', '#d9c08c'] : e.target.type === 'ship' ? ['#a9733f', '#e8d4a0'] : ['#c9412f', '#f6e3b8'], 34, 0.35);
     else if (e.type === 'death') {
       const u = e.unit;
@@ -183,20 +206,20 @@ export function createRenderer(canvas, overlay) {
 
   function draw(state, k, dt, time) {
     const { sel, drag, hover } = state;
-    const selected = new Set(sel);
+    const selected = new Set(sel), allTowns = towns(), allUnits = units();
     // verde: seu; azul: pacto; creme: neutro; vermelho: inimigo
     const hp = (e) => (e.owner === 0 ? '#7ddc6a' : e.owner < 0 ? '#d8cfae' : { war: '#e8604a', pact: '#6fb4ff', neutral: '#d8cfae' }[relation(world, 0, e.owner).state]);
     if (shake > 0) shake -= dt;
     const vx = Math.round(view.x + (shake > 0 ? (Math.random() - 0.5) * 5 * shake * 2 : 0)), vy = Math.round(view.y + (shake > 0 ? (Math.random() - 0.5) * 5 * shake * 2 : 0));
     const box = { x: vx, y: vy, w: view.w, h: view.h };
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#152542';
+    g.fillStyle = fog ? '#0d1424' : '#152542';
     g.fillRect(0, 0, view.w, view.h);
     g.translate(-vx, -vy);
     g.drawImage(terrain, 0, 0);
     art.drawWater(g, world.map, box, time);
 
-    for (const t of world.towns) if (seen(t.dock.lx, t.dock.ly, 4)) put(art.dockSprite(t.dock.wx - t.dock.lx, t.dock.wy - t.dock.ly), t.dock.lx * TILE + 8, t.dock.ly * TILE + 8);
+    for (const t of allTowns) if (seen(t.dock.lx, t.dock.ly, 4)) put(art.dockSprite(t.dock.wx - t.dock.lx, t.dock.wy - t.dock.ly), t.dock.lx * TILE + 8, t.dock.ly * TILE + 8);
 
     // sombras de nuvem
     g.globalAlpha = 0.11;
@@ -226,10 +249,10 @@ export function createRenderer(canvas, overlay) {
       }
     }
     if (hover?.kind === 'unit' && !selected.has(hover)) { const w = hover.type === 'ship' ? 22 : 7; g.drawImage(ring(w, hp(hover)), Math.round(hover.x * TILE) - w, Math.round(hover.y * TILE) - (w === 22 ? 12 : 4)); }
-    for (const t of world.towns) {
-      if (t !== hover && !selected.has(t)) continue;
+    for (const t of allTowns) {
+      if (real(t) !== hover && !selected.has(real(t))) continue;
       const [x, y] = [t.tx * TILE - 20, t.ty * TILE - 20];
-      g.fillStyle = selected.has(t) ? '#fff0b8' : hp(t);
+      g.fillStyle = selected.has(real(t)) ? '#fff0b8' : hp(t);
       for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { g.fillRect(x + a * 47, y + b * 55, 9, 1); g.fillRect(x + a * 55, y + b * 47, 1, 9); }
       if (t.rally && selected.has(t)) { g.fillStyle = '#fff0b8'; g.fillRect(Math.round(t.rally.x * TILE), Math.round(t.rally.y * TILE) - 12, 1, 12); g.fillStyle = clanOf(0).color; g.fillRect(Math.round(t.rally.x * TILE) + 1, Math.round(t.rally.y * TILE) - 12, 7, 5); }
     }
@@ -237,7 +260,7 @@ export function createRenderer(canvas, overlay) {
     // objetos em ordem de profundidade
     const items = [];
     for (let y = Math.max(0, Math.floor(vy / TILE) - 1); y < Math.min(H, (vy + view.h) / TILE + 5); y++) for (const s of scenery[y]) if (s.x > vx - 72 && s.x < vx + view.w + 24) items.push(s);
-    for (const t of world.towns) {
+    for (const t of allTowns) {
       const n = housesOf(t);
       if (t.houses !== undefined && n > t.houses) onEvent({ type: 'house', x: t.plots[n - 1][0] + 1, y: t.plots[n - 1][1] + 1 });
       t.houses = n;
@@ -248,7 +271,7 @@ export function createRenderer(canvas, overlay) {
       if (Math.random() < 0.05) bits.push({ x: t.x * TILE, y: t.y * TILE - 22, vx: 4, vy: -11, g: 0, t: 0, life: 2.2, c: '#c9ccd2', s: 2, smoke: true });
       if (t.hp < maxHp(t) * 0.5 && Math.random() < 0.3) bits.push({ x: t.x * TILE + (Math.random() - 0.5) * 34, y: t.y * TILE - Math.random() * 14, vx: 3, vy: -20, g: 0, t: 0, life: 0.8, c: Math.random() < 0.5 ? '#ff9a3d' : '#ffd36b', s: 2 });
     }
-    for (const u of world.units) if (seen(u.x, u.y, 3)) items.push({ u, z: u.y * TILE });
+    for (const u of allUnits) if (seen(u.x, u.y, 3)) items.push({ u, z: u.y * TILE });
     items.sort((a, b) => (a.z ?? a.y) - (b.z ?? b.y));
     for (const i of items) {
       if (i.u) { drawUnit(i.u, k, time); continue; }
@@ -268,6 +291,7 @@ export function createRenderer(canvas, overlay) {
     ghosts = ghosts.filter((d) => d.t < (d.ship ? 2 : 0.6));
 
     for (const a of world.arrows) {
+      if (fog && !fog.sees(a.x, a.y)) continue;
       const d = Math.hypot(a.target.x - a.x0, a.target.y - a.y0), lift = (q) => Math.sin(Math.min(1, q) * Math.PI) * d * 2.4;
       const q = a.t / a.dur, dx = (a.target.x - a.x0) / d || 0, dy = (a.target.y - a.y0) / d || 0;
       const slope = (lift(q + 0.05) - lift(q)) / Math.max(0.05 * d * TILE, 0.1);
@@ -295,7 +319,7 @@ export function createRenderer(canvas, overlay) {
     if (lr < 225) {
       g.globalCompositeOperation = 'lighter';
       g.globalAlpha = Math.min(1, (225 - lr) / 70);
-      for (const t of world.towns) {
+      for (const t of allTowns) {
         if (!seen(t.x, t.y, 9)) continue;
         g.drawImage(glow, t.x * TILE - 32, t.y * TILE - 26);
         t.plots.forEach(([x, y], i) => { if (i < t.houses) g.drawImage(glow, 0, 0, 64, 64, (x + 1) * TILE - 18, (y + 1) * TILE - 12, 36, 36); });
@@ -303,13 +327,14 @@ export function createRenderer(canvas, overlay) {
       g.globalAlpha = 1;
     }
     g.globalCompositeOperation = 'source-over';
+    if (fog) { drift(dt); g.drawImage(veil, 0, 0, WORLD_W, WORLD_H); }
 
-    for (const u of world.units) {
+    for (const u of allUnits) {
       if (!seen(u.x, u.y) || (u.hp >= u.maxHp && !selected.has(u) && u !== hover)) continue;
       const ship = u.type === 'ship';
       bar(u.x * TILE, u.y * TILE - (ship ? 42 : 23), ship ? 26 : 12, u.hp / u.maxHp, hp(u));
     }
-    for (const t of world.towns) if (seen(t.x, t.y, 4) && (t.hp < maxHp(t) - 1 || t === hover || selected.has(t))) bar(t.x * TILE, t.y * TILE - TOP[t.level], 40, t.hp / maxHp(t), hp(t));
+    for (const t of allTowns) if (seen(t.x, t.y, 4) && (t.hp < maxHp(t) - 1 || real(t) === hover || selected.has(real(t)))) bar(t.x * TILE, t.y * TILE - TOP[t.level], 40, t.hp / maxHp(t), hp(t));
 
     for (const m of marks) {
       m.t += dt;
@@ -339,7 +364,7 @@ export function createRenderer(canvas, overlay) {
     if (!state.started) return;
     o.textAlign = 'center';
     o.lineJoin = 'round';
-    for (const t of world.towns) {
+    for (const t of towns()) {
       if (!seen(t.x, t.y, 5)) continue;
       const [x, y] = toScreen(t.x, t.y);
       label(t.name, x, y - (TOP[t.level] + 5) * view.zoom, t.owner < 0 ? '#e4dcc2' : `color-mix(in srgb, ${clanOf(t.owner).color}, white 45%)`, view.zoom > 1 ? 14 : 11);
@@ -361,6 +386,7 @@ export function createRenderer(canvas, overlay) {
 
   function drawMini(m, pings, time) {
     m.drawImage(mini, 0, 0);
+    if (fog) m.drawImage(veil, 0, 0);
     // um losango por ilha, na cor do recurso, com um ponto por riqueza
     for (const { site, kind, rich } of isles()) {
       for (let d = -2; d <= 2; d++) { m.fillStyle = '#10182a'; m.fillRect(site.x + 1 + d, site.y - 2 + Math.abs(d), 1, 5 - 2 * Math.abs(d)); }
@@ -370,8 +396,8 @@ export function createRenderer(canvas, overlay) {
       m.fillStyle = '#ffe08a';
       for (let i = 0; i < rich; i++) m.fillRect(site.x + 2 - rich + i * 2, site.y + 4, 1, 1);
     }
-    for (const u of world.units) { m.fillStyle = clanOf(u.owner).color; const s = u.type === 'ship' ? 2 : 1; m.fillRect(u.x | 0, u.y | 0, s, s); }
-    for (const t of world.towns) {
+    for (const u of units()) { m.fillStyle = clanOf(u.owner).color; const s = u.type === 'ship' ? 2 : 1; m.fillRect(u.x | 0, u.y | 0, s, s); }
+    for (const t of towns()) {
       m.fillStyle = '#10182a';
       m.fillRect(t.tx - 3, t.ty - 3, 7, 7);
       m.fillStyle = clanOf(t.owner).color;
@@ -383,5 +409,5 @@ export function createRenderer(canvas, overlay) {
     m.strokeRect(Math.round(view.x / TILE) + 0.5, Math.round(view.y / TILE) + 0.5, Math.round(view.w / TILE) - 1, Math.round(view.h / TILE) - 1);
   }
 
-  return { view, resize, clamp, center, zoomTo, toTile, toScreen, seen, setWorld, onEvent, mark, draw, drawMini };
+  return { view, resize, clamp, center, zoomTo, toTile, toScreen, seen, setWorld, setFog, onEvent, mark, draw, drawMini };
 }

@@ -5,12 +5,13 @@ import {
 import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
+import { createFog } from './fog.js';
 import { foe, relation } from './diplomacy.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const r = createRenderer(canvas, $('labels'));
-const game = { w: null, sel: [], groups: {}, hover: null, clan: null, view: null, drag: null, started: false, paused: false, over: false, speed: 1, attack: false, showOrders: false, sound: createSound() };
+const game = { w: null, sel: [], groups: {}, hover: null, clan: null, view: null, fog: null, drag: null, started: false, paused: false, over: false, speed: 1, attack: false, showOrders: false, sound: createSound() };
 window.game = game; // para depurar no console
 const mouse = { x: 0, y: 0, in: false };
 const keys = new Set();
@@ -65,13 +66,14 @@ function alertAtPlace(text, x, y, color) {
 function pick(x, y, prefer) {
   let best = null, bd = Infinity;
   for (const u of game.w.units) {
+    if (game.fog && !game.fog.shows(u)) continue;
     const ship = u.type === 'ship';
     const d = Math.hypot(u.x - x, u.y - (ship ? 0.9 : 0.5) - y) / (ship ? 1.9 : 0.95);
     if (d > 1) continue;
     const score = d + (prefer(u) ? 0 : 2);
     if (score < bd) { bd = score; best = u; }
   }
-  return best ?? game.w.towns.find((t) => Math.abs(t.x - x) < 1.7 && y > t.y - 2.8 && y < t.y + 1.7) ?? null;
+  return best ?? game.w.towns.find((t) => (!game.fog || game.fog.look(t)) && Math.abs(t.x - x) < 1.7 && y > t.y - 2.8 && y < t.y + 1.7) ?? null;
 }
 
 function command(x, y, queue, attack) {
@@ -230,7 +232,8 @@ function onEvent(e) {
   const { sound, w } = game;
   r.onEvent(e);
   const [cx, cy] = [(r.view.x + r.view.w / 2) / TILE, (r.view.y + r.view.h / 2) / TILE];
-  const near = e.x !== undefined && r.seen(e.x, e.y, 0);
+  const hidden = game.fog && e.x !== undefined && !game.fog.sees(e.x, e.y);
+  const near = e.x !== undefined && r.seen(e.x, e.y, 0) && !hidden;
   const local = (name, v = 1) => near && sound.play(name, v, Math.max(-1, Math.min(1, (e.x - cx) / 25)));
   if (e.type === 'arrow') local('arrow', 0.5);
   else if (e.type === 'splash') local('splash', 0.7);
@@ -256,7 +259,7 @@ function onEvent(e) {
   } else if (e.type === 'capture') {
     if (e.by === 0) { hud.toast(`${e.town.name} é sua`, { x: e.x, y: e.y, color: clanOf(0).color }); sound.play('capture'); }
     else if (e.from === 0) { alertAtPlace(`${e.town.name} caiu para o ${clanOf(e.by).name}`, e.x, e.y, clanOf(e.by).color); sound.play('lost'); }
-    else if (e.from !== NEUTRAL) hud.toast(`${clanOf(e.by).name} tomou ${e.town.name} do ${clanOf(e.from).name}`, { x: e.x, y: e.y, color: clanOf(e.by).color });
+    else if (e.from !== NEUTRAL && !hidden) hud.toast(`${clanOf(e.by).name} tomou ${e.town.name} do ${clanOf(e.from).name}`, { x: e.x, y: e.y, color: clanOf(e.by).color });
   } else if (e.type === 'warn' && e.town.owner === 0) {
     hud.toast(`${clanOf(e.clan).name}: ${TAUNTS[w.clans[e.clan].style](e.town.name)}`, { x: e.town.x, y: e.town.y, color: clanOf(e.clan).color, life: 9000 });
     sound.play('horn', 0.7);
@@ -285,14 +288,17 @@ function newWorld(seed) {
   pings = [];
   lastHurt = {};
   battle = -99;
+  game.fog = null;
+  r.setFog(null);
   hud.reset();
   r.setWorld(game.w);
   const home = townsOf(game.w, 0)[0];
   r.center(home.x, home.y);
 }
 const anySeed = () => (Math.random() * 1e9) | 0;
-function start(mode) {
+function start(mode, fog) {
   setMode(game.w, mode);
+  if (fog) r.setFog(game.fog = createFog(game.w));
   game.started = true;
   hud.hide();
   const home = townsOf(game.w, 0)[0];
@@ -304,13 +310,14 @@ function finish(won) {
   game.over = true;
   game.sound.play(won ? 'victory' : 'defeat');
   game.sound.setMood('calm');
-  hud.end(won, () => { const { mode } = game.w; newWorld(anySeed()); start(mode); });
+  hud.end(won, () => { const { mode } = game.w, fog = !!game.fog; newWorld(anySeed()); start(mode, fog); });
 }
 
-let last = performance.now(), acc = 0, hudT = 0;
+let last = performance.now(), acc = 0, hudT = 0, looks = 0;
 function step() {
   for (const u of game.w.units) { u.px = u.x; u.py = u.y; }
   tick(game.w);
+  if (game.fog && ++looks % 4 === 0) game.fog.update();
   for (const u of game.w.units) if (u.px === undefined || Math.hypot(u.px - u.x, u.py - u.y) > 2) { u.px = u.x; u.py = u.y; }
   for (const e of game.w.events) onEvent(e);
   game.w.events.length = 0;
