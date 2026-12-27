@@ -144,29 +144,34 @@ function dragon(b, x, y, dir, ramp = WOOD) {
   b.stamp((t) => t.art(x, y, dir > 0 ? DRAGON : DRAGON.map((r) => [...r].reverse().join('')), key));
 }
 
-function flag(b, x, y, h, ramp, len = 11, tall = 8) {
+// quadros do vento e do fogo nas construções; o quadro 0 é o desenho parado
+export const BEATS = 4;
+const gust = (f) => (f * 2 * Math.PI) / BEATS;
+
+function flag(b, x, y, h, ramp, len = 11, tall = 8, f = 0) {
   b.rect(x, y, 1, h, WOOD[3]);
   b.set(x, y - 1, GOLD[3]);
   for (let i = 0; i < len; i++) {
-    const wave = Math.round(Math.sin(i * 0.75) * 0.9);
+    const wave = Math.round(Math.sin(i * 0.75 - gust(f)) * 0.9);
     const cut = i > len - 4 ? Math.abs(((tall - 1) / 2)) - (len - i) + 1 : -1;
     for (let j = 0; j < tall; j++) {
       if (cut > 0 && Math.abs(j - (tall - 1) / 2) < cut) continue;
       b.set(x + 1 + i, y + 1 + j + wave, ramp[j === 0 ? 3 : i % 5 === 3 ? 1 : j === tall - 1 ? 1 : 2]);
     }
   }
-  b.rect(x + 4, y + 4, 2, 2, CREAM[3]);
+  b.rect(x + 4, y + 4 + Math.round(Math.sin(3.4 - gust(f)) * 0.9), 2, 2, CREAM[3]);
 }
 
-function bannerCloth(b, x, y, w, h, ramp) {
+function bannerCloth(b, x, y, w, h, ramp, f = 0) {
+  const sway = (j) => (f && j > h / 3 ? Math.round(Math.sin(gust(f) - j * 0.35) * 0.8) : 0); // só a barra balança
   for (let i = 0; i < w; i++) {
     const len = h - Math.round(Math.abs(i - (w - 1) / 2) * 0.9);
-    for (let j = 0; j < len; j++) b.set(x + i, y + j, ramp[i === 0 ? 3 : i === w - 1 ? 1 : 2]);
+    for (let j = 0; j < len; j++) b.set(x + i + sway(j), y + j, ramp[i === 0 ? 3 : i === w - 1 ? 1 : 2]);
   }
   b.rect(x - 1, y - 1, w + 2, 1, GOLD[2]);
   const m = (w / 2) | 0;
-  b.line(x + m, y + 2, x + m, y + h - 4, CREAM[3]);
-  if (w > 4) { b.set(x + m - 1, y + 3, CREAM[3]); b.set(x + m + 1, y + 4, CREAM[3]); }
+  for (let j = 2; j <= h - 4; j++) b.set(x + m + sway(j), y + j, CREAM[3]);
+  if (w > 4) { b.set(x + m - 1 + sway(3), y + 3, CREAM[3]); b.set(x + m + 1 + sway(4), y + 4, CREAM[3]); }
 }
 
 function shield(b, cx, cy, r, ramp, alt = CREAM) {
@@ -268,11 +273,22 @@ function tower(b, x, base, w, h, ramp, roofH, opt = {}) {
   }
 }
 
-function campfire(b, x, y) {
+const BLAZE = [
+  ['.y.', '.yo', 'oyo', 'oWo', 'rWr', 'rWr'],
+  ['y..', '.y.', 'oyo', 'oWy', 'oWo', 'rWr'],
+  ['...', 'y..', 'yo.', 'oWo', 'oWr', 'rWr'],
+  ['..y', '...', '.yo', 'oWo', 'rWo', 'rWr'],
+];
+function campfire(b, x, y, f = 0) {
   for (const [i, j] of [[-3, 1], [-2, 2], [0, 3], [2, 2], [3, 1], [-2, 0], [2, 0]]) b.set(x + i, y + j, STONE[3 - (j >> 1)]);
   b.line(x - 2, y + 1, x + 2, y + 2, WOOD[2]);
-  b.art(x - 1, y - 5, ['.y.', '.yo', 'oyo', 'oWo', 'rWr', 'rWr'], { y: FIRE[3], o: FIRE[2], r: FIRE[1], W: FIRE[4] });
+  b.art(x - 1, y - 5, BLAZE[f], { y: FIRE[3], o: FIRE[2], r: FIRE[1], W: FIRE[4] });
 }
+// tocha em poste de altura h, com o pé em y
+const torch = (b, x, y, h, f) => b.stamp((t) => {
+  t.rect(x, y - h, 2, h, WOOD[3]); t.rect(x + 1, y - h, 1, h, WOOD[1]);
+  t.art(x - 1, y - h - 5, BLAZE[f % BEATS].slice(1), { y: FIRE[3], o: FIRE[2], r: FIRE[1], W: FIRE[4] });
+});
 function barrel(b, x, y) {
   b.rect(x, y - 5, 4, 5, (i) => WOOD[4 - (i - x)]);
   b.rect(x, y - 4, 4, 1, STEEL[1]); b.rect(x, y - 2, 4, 1, STEEL[0]);
@@ -286,10 +302,10 @@ function logs(b, x, y, n = 3) {
 }
 
 // ---------------------------------------------------------------- cidades
-export function townSprite(level, owner) {
-  return memo(`town${level},${owner}`, () => {
+export function townSprite(level, owner, frame = 0) {
+  return memo(`town${level},${owner},${frame}`, () => {
     const b = new Pix(80, 96), c = clanRamp(owner), X = 40, F = 87;
-    [camp, village, hall, fortress][level](b, c, X, F);
+    [camp, village, hall, fortress][level](b, c, X, F, frame);
     b.outline();
     b.under(() => b.ell(X + 3, F - 4, 31, 7, SHADOW));
     return b.sprite(X, F - 24);
@@ -307,18 +323,18 @@ function tent(b, cx, base, hw, h, depth, ramp) {
   b.line(cx + 2, base - h - 3, cx - 1, base - h + 1, WOOD[3]);
 }
 
-function camp(b, c, X, F) {
+function camp(b, c, X, F, f) {
   tent(b, X - 10, F - 19, 10, 15, 10, c);
-  flag(b, X + 7, F - 54, 40, c, 14, 10);
+  flag(b, X + 7, F - 54, 40, c, 14, 10, f);
   tent(b, X + 15, F - 9, 9, 13, 9, c);
   logs(b, X - 23, F - 5, 2);
-  campfire(b, X - 4, F - 8);
+  campfire(b, X - 4, F - 8, f);
   b.rect(X - 13, F - 3, 7, 2, WOOD[3]); b.rect(X - 13, F - 1, 7, 1, WOOD[1]);
   shield(b, X + 3, F - 16, 3, c);
 }
 
-function village(b, c, X, F) {
-  flag(b, X + 17, F - 58, 40, c, 13, 10);
+function village(b, c, X, F, f) {
+  flag(b, X + 17, F - 58, 40, c, 13, 10, f);
   sideHouse(b, X - 23, F - 8, 46, 11, 17, mat(WOOD, 'plank', 1), mat(THATCH, 'thatch'), { lift: 4 });
   // faixa do clã sobre o telhado
   for (const x of [X - 16, X + 12]) b.rect(x, F - 34, 5, 16, (i, j) => c[i === x ? 3 : i === x + 4 ? 1 : j > F - 20 ? 1 : 2]);
@@ -329,13 +345,14 @@ function village(b, c, X, F) {
   palisade(b, X - 23, X - 9, F - 1, 5);
   palisade(b, X + 9, X + 22, F - 1, 5);
   barrel(b, X + 5, F - 5);
+  torch(b, X - 28, F, 11, f); torch(b, X + 26, F, 11, f + 2);
 }
 
-function hall(b, c, X, F) {
+function hall(b, c, X, F, f) {
   sideHouse(b, X - 25, F - 21, 20, 8, 12, mat(WOOD, 'log'), mat(SLATE, 'shingle'), { lift: 2 });
   sideHouse(b, X + 6, F - 21, 20, 8, 12, mat(WOOD, 'log'), mat(SLATE, 'shingle'), { lift: 2 });
-  flag(b, X - 20, F - 62, 22, c, 11, 9);
-  flag(b, X + 19, F - 62, 22, c, 11, 9);
+  flag(b, X - 20, F - 62, 22, c, 11, 9, f);
+  flag(b, X + 19, F - 62, 22, c, 11, 9, (f + 1) % BEATS);
   gableHouse(b, X, F - 8, 18, 11, 22, 17, mat(WOOD, 'plank', 1), roofOf(SLATE, 'shingle'), { foot: mat(STONE, 'brick') });
   // barras de empena na cor do clã
   for (let d = 2; d <= 18; d++) {
@@ -344,23 +361,24 @@ function hall(b, c, X, F) {
   }
   dragon(b, X + 1, F - 48, 1); dragon(b, X - 6, F - 48, -1);
   door(b, X - 3, F - 8, 7, 10, true);
-  bannerCloth(b, X - 3, F - 33, 7, 12, c);
+  bannerCloth(b, X - 3, F - 33, 7, 12, c, f);
   for (const x of [X - 13, X - 8, X + 8, X + 13]) shield(b, x, F - 14, 2.6, c);
   palisade(b, X - 25, X - 9, F, 8);
   palisade(b, X + 8, X + 24, F, 8);
-  for (const x of [X - 7, X + 6]) { b.rect(x, F - 12, 2, 13, WOOD[3]); b.rect(x + 1, F - 12, 1, 13, WOOD[1]); b.set(x, F - 13, FIRE[3]); b.set(x, F - 14, FIRE[2]); }
+  torch(b, X - 7, F + 1, 18, f); torch(b, X + 6, F + 1, 18, f + 2);
 }
 
-function fortress(b, c, X, F) {
+function fortress(b, c, X, F, f) {
   tower(b, X - 23, F - 26, 10, 27, c, 14, { snow: 1 });
   tower(b, X + 14, F - 26, 10, 27, c, 14, { snow: 1 });
+  flag(b, X - 18, F - 77, 10, c, 10, 7, f); flag(b, X + 19, F - 77, 10, c, 10, 7, (f + 1) % BEATS);
   gableHouse(b, X, F - 17, 15, 12, 20, 18, mat(STONE, 'brick', 1), roofOf(SLATE, 'shingle'));
   for (let d = 2; d <= 15; d++) {
     const y = F - 49 + Math.round(20 * Math.pow(d / 15, 0.88));
     b.set(X - d, y + 1, c[3]); b.set(X + d, y + 1, c[2]);
   }
   dragon(b, X + 1, F - 56, 1); dragon(b, X - 6, F - 56, -1);
-  bannerCloth(b, X - 3, F - 41, 7, 14, c);
+  bannerCloth(b, X - 3, F - 41, 7, 14, c, f);
   windowLit(b, X - 9, F - 27); windowLit(b, X + 8, F - 27);
   // muralha da frente
   b.rect(X - 17, F - 17, 35, 17, mat(STONE, 'brick'));
@@ -375,7 +393,8 @@ function fortress(b, c, X, F) {
   shield(b, X, F - 17, 3, c);
   tower(b, X - 26, F, 12, 27, c, 15);
   tower(b, X + 15, F, 12, 27, c, 15);
-  bannerCloth(b, X - 23, F - 14, 5, 10, c); bannerCloth(b, X + 18, F - 14, 5, 10, c);
+  bannerCloth(b, X - 23, F - 14, 5, 10, c, f); bannerCloth(b, X + 18, F - 14, 5, 10, c, (f + 1) % BEATS);
+  torch(b, X - 11, F - 4, 5, f); torch(b, X + 10, F - 4, 5, f + 2);
 }
 
 // ---------------------------------------------------------------- casas e lotes
