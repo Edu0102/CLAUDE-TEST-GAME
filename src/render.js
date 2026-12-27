@@ -118,12 +118,11 @@ export function createRenderer(canvas, overlay) {
     marks = [];
     terrain = art.buildTerrain(w.map);
     scenery = Array.from({ length: H }, () => []);
+    for (const m of art.buildMountains(w.map)) scenery[Math.floor(m.y / TILE)].push(m);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const t = w.map.tiles[idx(x, y)];
-      if (t !== FOREST && t !== ROCK) continue;
-      const v = (hash2(x, y, 9) * 4) | 0;
-      const jx = t === FOREST ? Math.round((hash2(x, y, 11) - 0.5) * 7) : 0, jy = t === FOREST ? Math.round((hash2(x, y, 12) - 0.5) * 6) : 0;
-      scenery[y].push({ s: t === FOREST ? art.treeSprite(v) : art.rockSprite(v), x: x * TILE + 8 + jx, y: y * TILE + 14 + jy });
+      if (w.map.tiles[idx(x, y)] !== FOREST) continue;
+      const jx = Math.round((hash2(x, y, 11) - 0.5) * 7), jy = Math.round((hash2(x, y, 12) - 0.5) * 6);
+      scenery[y].push({ s: art.treeSprite((hash2(x, y, 9) * 4) | 0), x: x * TILE + 8 + jx, y: y * TILE + 14 + jy });
     }
     const colors = { [DEEP]: '#1b3354', [SHALLOW]: '#2f6b80', [SAND]: '#d9c08c', [FOREST]: '#2f5a45', [ROCK]: '#7f8794' };
     mini = make(W, H, (c) => {
@@ -231,7 +230,7 @@ export function createRenderer(canvas, overlay) {
 
     // objetos em ordem de profundidade
     const items = [];
-    for (let y = Math.max(0, Math.floor(vy / TILE) - 1); y < Math.min(H, (vy + view.h) / TILE + 3); y++) for (const s of scenery[y]) if (s.x > vx - 24 && s.x < vx + view.w + 24) items.push(s);
+    for (let y = Math.max(0, Math.floor(vy / TILE) - 1); y < Math.min(H, (vy + view.h) / TILE + 5); y++) for (const s of scenery[y]) if (s.x > vx - 72 && s.x < vx + view.w + 24) items.push(s);
     for (const t of world.towns) {
       const n = housesOf(t);
       if (t.houses !== undefined && n > t.houses) onEvent({ type: 'house', x: t.plots[n - 1][0] + 1, y: t.plots[n - 1][1] + 1 });
