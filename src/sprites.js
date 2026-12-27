@@ -904,7 +904,7 @@ const GLYPH = {
   D: [23, STEM, [4, 0, 16, 13], [16, 12, 16, 24], [16, 23, 4, 36]],
 };
 // Cabeça de dragão das pontas da trança, olhando para a direita, um pixel por letra:
-// a/g/d/e/i chifre, c/m/f/s escamas do escuro ao claro, j/J garganta, b contorno interno
+// a/g/d/e/i chifre, c/m/f/s escamas do escuro ao claro, b contorno interno
 const DRAGON_HEAD = [
   '..aaaaaaa..........aa.....................',
   '...eaaaaaaa........aaa....................',
@@ -930,18 +930,18 @@ const DRAGON_HEAD = [
   '...ccmffffmcccbbcccccfffbbebbmccfsffffffc.',
   '..cmmfffmmccccbbbccmffffffffmbbfffffssffmc',
   '.cmfffffmccccccbbbccmmfffffffmbbfffffssffm',
-  '.cmffffmcccccccbbjbbcccmmmmmmmmfbbbffffmbb',
-  '.cmfffmccmmcccccbbjjbbbccccccccccmmbbmmcb.',
-  '.cmffmccmffmcccbbjjjjbbbbbbbbbbccccccccb..',
-  '.cmfmcccmfmccccbjjJJJmfffffffffbbbbbbbb...',
-  '.cmmcccccmccccbbjJJJJJmmffffffffffmb......',
-  '.ccccccccccccbbbjJJJJJJJmmmmmmmmmcb.......',
-  '.bbcccccccbbbb.bbjJJJJJJJJJJJjjbb.........',
-  '...bbbbbbbb......bbbbbbbbbbbbbb...........',
+  '.cmffffmcccccccbbcbbcccmmmmmmmmfbbbffffmbb',
+  '.cmfffmccmmcccccbbbbbbbccccccccccmmbbmmcb.',
+  '.cmffmccmffmccccb..............cccccccc...',
+  '.cmfmcccmfmcccc...........................',
+  '.cmmcccccmccccc...........................',
+  '.cccccccccccccc...........................',
+  '.bbcccccccccbb............................',
+  '...bbbbbbbbb..............................',
 ];
 export const DRAGON_KEYS = {
-  ouro: { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: INK, c: GOLD[0], m: GOLD[1], f: GOLD[2], s: GOLD[4], j: GOLD[0], J: GOLD[1] },
-  ref: { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: '#111625', c: '#24434c', m: '#376169', f: '#4b7881', s: '#7fabbf', j: '#6b5d40', J: '#a39a76' },
+  ouro: { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: INK, c: GOLD[0], m: GOLD[1], f: GOLD[2], s: GOLD[4] },
+  ref: { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: '#111625', c: '#24434c', m: '#376169', f: '#4b7881', s: '#7fabbf' },
 };
 export function dragonPix(key = DRAGON_KEYS.ouro) {
   const b = new Pix(DRAGON_HEAD[0].length + 1, DRAGON_HEAD.length + 2);
