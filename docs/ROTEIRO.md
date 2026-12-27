@@ -6,8 +6,12 @@ Cada uma é feita em um branch próprio e só entra na `main` depois de testada 
 
 Nenhuma no momento: a lista de 27/12/2026 foi toda aprovada.
 
+## Próxima grande atualização: Rituais/Religião
+
+Atualização de magia, ainda sem desenho nem data. O fortalecimento do Clã da Serpente fica para ela.
+
 ## Pendências conhecidas
 
-- Clã da Serpente está fraco: não venceu nenhum dos 8 mapas simulados.
+- Clã da Serpente está fraco: costuma ser um dos primeiros a cair. Fica assim até a atualização de Rituais/Religião.
 - Tropas logo atrás de picos altos ficam parcialmente escondidas.
 - Dificuldade ainda não foi ajustada com uma partida humana completa.
