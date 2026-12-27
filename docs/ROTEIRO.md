@@ -4,7 +4,7 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-- **Torre arqueira** (`feat/torres`): 2 lugares por cidade para construir uma torre que atira nos inimigos e enxerga longe na névoa, em 3 níveis pagos com prata e madeira. Pode ser derrubada, passa a quem toma a cidade (um nível abaixo) e os rivais também constroem. Ficaram de fora: tropas dentro da torre, tipos de torre e torres longe das cidades.
+- **Torre arqueira** (`feat/torres`): 2 lugares por cidade para construir uma torre que atira nos inimigos e enxerga longe na névoa, em 3 níveis pagos com prata e madeira. Pode ser derrubada, passa a quem toma a cidade (um nível abaixo) e os rivais também constroem. Ficaram de fora: tropas dentro da torre, tipos de torre e torres longe das cidades. A Serpente ainda constrói poucas: juntar para torres a fez cair antes nas simulações, e reforçá-la fica para os Rituais.
 
 ## Ideias para depois
 
