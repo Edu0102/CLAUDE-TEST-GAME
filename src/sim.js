@@ -1,5 +1,5 @@
 import {
-  DT, W, H, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, FOCUS, RAGNAROK,
+  DT, W, H, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, FOCUS, RAGNAROK, RESOURCES,
 } from './config.js';
 import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
@@ -26,11 +26,24 @@ export function createWorld(seed) {
     };
   });
   for (const t of w.towns) {
-    const army = t.owner === NEUTRAL ? Array.from({ length: 3 + t.level * 2 }, () => START_ARMY[(w.rng() * 4) | 0]) : START_ARMY;
+    const army = t.owner === NEUTRAL ? Array.from({ length: 2 + t.level * 2 + map.isles[t.region].rich }, () => START_ARMY[(w.rng() * 4) | 0]) : START_ARMY;
     const at = spots(map, t.region, t.tx, t.ty + 3, army.length);
     army.forEach((type, i) => spawn(w, type, t.owner, at[i][0] + 0.5, at[i][1] + 0.5));
   }
+  updateBonus(w);
   return w;
+}
+
+// Pontos de cada recurso por clã; só muda quando uma cidade troca de dono
+function updateBonus(w) {
+  w.clans.forEach((c, o) => {
+    c.bonus = Object.fromEntries(Object.keys(RESOURCES).map((k) => [k, 0]));
+    for (const is of w.map.isles) {
+      if (!is) continue;
+      const here = w.towns.filter((t) => t.region === is.region);
+      c.bonus[is.kind] += (is.rich * here.filter((t) => t.owner === o).length) / here.length;
+    }
+  });
 }
 
 export function spawn(w, type, owner, x, y) {
@@ -47,13 +60,16 @@ export function spawn(w, type, owner, x, y) {
 // ---------- consultas ----------
 export const maxHp = (t) => (t.kind === 'town' ? LEVELS[t.level].hp * FOCUS[t.focus].hp : t.maxHp);
 export const townsOf = (w, o) => w.towns.filter((t) => t.owner === o);
-export const popCap = (w, o) => Math.min(POP_MAX, 4 + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].pop, 0));
+export const popCap = (w, o) => Math.min(POP_MAX, 4 + Math.floor(w.clans[o].bonus.fertile * RESOURCES.fertile.pop)
+  + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].pop, 0));
 export const popUsed = (w, o) => w.units.reduce((s, u) => s + (u.owner === o ? u.cargo?.length ?? 1 : 0), 0)
   + townsOf(w, o).reduce((s, t) => s + t.queue.filter((q) => q.type !== 'ship').length, 0);
 export const fleetSize = (w, o) => w.units.filter((u) => u.owner === o && u.type === 'ship').length
   + townsOf(w, o).reduce((s, t) => s + t.queue.filter((q) => q.type === 'ship').length, 0);
-export const income = (w, o) => 1 + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].silver * FOCUS[t.focus].silver, 0);
-export const costOf = (town, type) => Math.round(UNITS[type].cost * FOCUS[town.focus].cost);
+export const income = (w, o) => 1 + w.clans[o].bonus.silver * RESOURCES.silver.silver
+  + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].silver * FOCUS[t.focus].silver, 0);
+export const costOf = (w, town, type) => Math.round(UNITS[type].cost * FOCUS[town.focus].cost
+  * (type === 'ship' ? Math.max(0.4, 1 - w.clans[town.owner].bonus.timber * RESOURCES.timber.cost) : 1));
 export const alive = (e) => e.hp > 0 && !e.aboard;
 
 // distância até a borda do alvo
@@ -194,7 +210,7 @@ export function ferry(w, troops, region, x, y, target) {
 }
 
 export function recruit(w, town, type) {
-  const clan = w.clans[town.owner], cost = costOf(town, type);
+  const clan = w.clans[town.owner], cost = costOf(w, town, type);
   if (town.queue.length >= QUEUE_MAX) return 'Fila de recrutamento cheia';
   if (type === 'ship') { if (fleetSize(w, town.owner) >= SHIP_MAX) return `Limite de ${SHIP_MAX} drakkars`; } else if (popUsed(w, town.owner) >= popCap(w, town.owner)) return 'Sem espaço: suas cidades precisam crescer';
   if (clan.silver < cost) return 'Prata insuficiente';
@@ -244,6 +260,7 @@ function capture(w, t, by) {
   const from = t.owner;
   Object.assign(t, { owner: by, level: Math.max(0, t.level - 1), grow: 0, queue: [], progress: 0, rally: null, focus: 'eco' });
   t.hp = maxHp(t) * 0.45;
+  updateBonus(w);
   if (w.clans[by]) w.clans[by].stats.captured++;
   w.events.push({ type: 'capture', x: t.x, y: t.y, town: t, from, by });
   // flechas e ordens antigas não podem ferir a cidade recém-tomada pelo próprio clã
@@ -267,7 +284,7 @@ function strike(w, u, t) {
   u.cd = s.cd;
   u.struck = w.time;
   u.flip = t.x < u.x;
-  let dmg = s.dmg * (s.beats === t.type ? BONUS : 1);
+  let dmg = s.dmg * (s.beats === t.type ? BONUS : 1) * (1 + (w.clans[u.owner]?.bonus.iron ?? 0) * RESOURCES.iron.dmg);
   if (t.kind === 'town' && s.range > 2) dmg *= 0.6;
   if (s.range > 2) shoot(w, u, t, dmg);
   else damage(w, t, dmg, u);
@@ -296,7 +313,7 @@ function walk(w, u, tx, ty) {
   const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy);
   if (d < 0.01) return;
   const slow = w.map.tiles[idx(u.x | 0, u.y | 0)] === FOREST ? 0.7 : 1;
-  const s = Math.min(d, UNITS[u.type].speed * slow * DT);
+  const s = Math.min(d, UNITS[u.type].speed * slow * DT * (u.type === 'ship' ? 1 + w.clans[u.owner].bonus.timber * RESOURCES.timber.speed : 1));
   u.moving = true;
   if (Math.abs(dx) > 0.05) u.flip = dx < 0;
   nudge(w, u, (dx / d) * s, (dy / d) * s);
@@ -458,11 +475,10 @@ function separate(w) {
 
 function tickTown(w, t) {
   const L = LEVELS[t.level], F = FOCUS[t.focus], clan = w.clans[t.owner];
-  if (clan) clan.silver += L.silver * F.silver * DT;
   if (w.time - t.lastHit > REPAIR_DELAY) {
     t.hp = Math.min(maxHp(t), t.hp + maxHp(t) * 0.005 * F.repair * DT);
     // aldeias neutras crescem devagar e só até Vila
-    if (clan || t.level < 1) t.grow += DT * (clan ? F.grow : 0.25);
+    if (clan || t.level < 1) t.grow += DT * (clan ? F.grow * (1 + clan.bonus.fertile * RESOURCES.fertile.grow) : 0.25);
     if (t.grow >= L.grow) {
       const frac = t.hp / maxHp(t);
       t.level++;
@@ -503,7 +519,7 @@ export function tick(w) {
   if (w.winner !== null) return;
   if (w.time < RAGNAROK && w.time + DT >= RAGNAROK) w.events.push({ type: 'ragnarok' });
   w.time += DT;
-  for (const c of w.clans) if (c.alive) c.silver += DT;
+  w.clans.forEach((c, o) => { if (c.alive) c.silver += income(w, o) * DT; });
   for (const t of w.towns) tickTown(w, t);
   for (const u of w.units.slice()) {
     if (!alive(u)) continue;

@@ -1,4 +1,4 @@
-import { W, H, DEEP, SHALLOW, SAND, GRASS, FOREST, ROCK, NEUTRAL } from './config.js';
+import { W, H, DEEP, SHALLOW, SAND, GRASS, FOREST, ROCK, NEUTRAL, RESOURCES } from './config.js';
 
 // mulberry32
 export function makeRng(seed) {
@@ -128,6 +128,7 @@ export function makeMap(seed) {
       .filter(([x, y]) => [0, 1].every((a) => [0, 1].every((b) => tiles[idx(x + a, y + b)] === GRASS)));
     for (const [x, y] of t.plots) for (const a of [0, 1]) for (const b of [0, 1]) blocked[idx(x + a, y + b)] = 1;
   }
+  for (const is of islands) is.site = placeSite(is, tiles, blocked);
   for (let i = 0; i < tiles.length; i++) if (tiles[i] === ROCK || isWater(tiles[i])) blocked[i] = 1;
 
   // region: 0 = mar, 1..n = ilha, -1 = intransitável
@@ -142,6 +143,15 @@ export function makeMap(seed) {
     }
     t.region = region[gate];
   }
+  // ilhas natais têm riqueza igual e um recurso cada; a central é a mais rica
+  const kinds = Object.keys(RESOURCES);
+  for (let i = 3; i > 0; i--) { const j = (rng() * (i + 1)) | 0; [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+  const isles = [];
+  islands.forEach((is, i) => {
+    const home = is.owner !== NEUTRAL;
+    const region = towns.find((t) => Math.hypot(t.x - is.x, t.y - is.y) < 14).region;
+    isles[region] = { region, home: is.owner, kind: home ? kinds[i] : kinds[(rng() * 4) | 0], rich: home ? 1 : is.r > 14 ? 3 : 2, site: is.site };
+  });
   // bolsões cercados viram pedra para ninguém ficar preso
   for (let i = 0; i < tiles.length; i++) if (region[i] < 0 && !blocked[i]) { tiles[i] = ROCK; blocked[i] = 1; }
 
@@ -154,9 +164,35 @@ export function makeMap(seed) {
       if (region[idx(x + dx, y + dy)] === 0) coast[r].push({ lx: x, ly: y, wx: x + dx, wy: y + dy });
     }
   }
-  const map = { seed, tiles, blocked, region, coast, towns };
+  const map = { seed, tiles, blocked, region, coast, towns, isles };
   for (const t of towns) t.dock = nearestCoast(map, t.region, t.x, t.y);
   return map;
+}
+
+// Canteiro 3x2 do recurso, o mais central possível, com folga em volta para ninguém ficar preso.
+// Ilha apertada aceita praia na folga e, em último caso, no próprio canteiro.
+function placeSite(is, tiles, blocked) {
+  for (const [ground, margin] of [[GRASS, GRASS], [GRASS, SAND], [SAND, SAND]]) {
+    let best = null, bd = Infinity;
+    for (let y = is.y - 14; y <= is.y + 14; y++) for (let x = is.x - 17; x <= is.x + 17; x++) {
+      const d = Math.hypot(x + 1 - is.x, y + 0.5 - is.y);
+      if (d >= bd) continue;
+      let ok = true;
+      for (let b = -1; b <= 2 && ok; b++) for (let a = -1; a <= 3 && ok; a++) {
+        const n = idx(x + a, y + b), core = a >= 0 && a < 3 && b >= 0 && b < 2;
+        ok = inside(x + a, y + b) && !blocked[n] && tiles[n] >= (core ? ground : margin);
+      }
+      if (ok) { best = { x, y }; bd = d; }
+    }
+    if (!best) continue;
+    for (let b = -1; b <= 2; b++) for (let a = -1; a <= 3; a++) {
+      const n = idx(best.x + a, best.y + b), core = a >= 0 && a < 3 && b >= 0 && b < 2;
+      if (core || tiles[n] > GRASS) tiles[n] = GRASS;
+      if (core) blocked[n] = 1;
+    }
+    return best;
+  }
+  throw new Error('ilha sem espaço para o recurso');
 }
 
 export function nearestCoast(map, region, x, y) {

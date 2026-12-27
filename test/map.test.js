@@ -22,6 +22,12 @@ test('todo mapa é jogável: 7 ilhas, 12 cidades, portos ligados pelo mar', () =
       assert.notEqual(land[idx(t.dock.lx, t.dock.ly)], FAR, `terra até o porto de ${t.name}, semente ${seed}`);
       assert.ok(t.plots.length >= 5, `lotes de ${t.name}: ${t.plots.length}, semente ${seed}`);
     }
+    const isles = m.isles.filter(Boolean);
+    assert.equal(isles.length, 7);
+    assert.deepEqual(isles.filter((i) => i.home >= 0).map((i) => i.rich), [1, 1, 1, 1], 'ilhas natais iguais');
+    assert.equal(new Set(isles.filter((i) => i.home >= 0).map((i) => i.kind)).size, 4);
+    assert.deepEqual(isles.filter((i) => i.home < 0).map((i) => i.rich).sort(), [2, 2, 3]);
+    for (const i of isles) assert.equal(m.region[idx(i.site.x - 1, i.site.y)], i.region, `canteiro na ilha certa, semente ${seed}`);
     for (const o of [0, 1, 2, 3]) assert.equal(m.towns.filter((t) => t.owner === o).length, 1);
   }
 });
