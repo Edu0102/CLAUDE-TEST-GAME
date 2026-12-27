@@ -330,7 +330,8 @@ export function createRenderer(canvas, overlay) {
     g.globalAlpha = 1;
   }
 
-  const housesOf = (t) => Math.min(t.plots.length, Math.floor(((t.level + (t.level < 3 ? t.grow / LEVELS[t.level].grow : 0)) / 3) * t.plots.length + 0.35));
+  // o último lote é a mini mina, que nunca vira casa
+  const housesOf = (t) => Math.min(t.plots.length - 1, Math.floor(((t.level + (t.level < 3 ? t.grow / LEVELS[t.level].grow : 0)) / 3) * t.plots.length + 0.35));
 
   function draw(state, k, dt, time) {
     const { sel, drag, hover } = state;
@@ -425,7 +426,7 @@ export function createRenderer(canvas, overlay) {
       if (!seen(t.x, t.y, 9)) continue;
       const work = works.get(real(t)), p = work?.level === t.level ? progress(work) : 1;
       t.plots.forEach((plot, i) => {
-        const [x, y] = plot, look = (i + t.id) % 4, at = { x: x * TILE, y: y * TILE, z: (y + 2) * TILE - 2 };
+        const [x, y] = plot, look = i === t.plots.length - 1 ? 4 : (i + t.id) % 4, at = { x: x * TILE, y: y * TILE, z: (y + 2) * TILE - 2 };
         const field = art.plotSprite(look, toil(time, look === 2 ? 3 : 8, i * 5 + t.id));
         if (i >= n) return items.push({ s: field, ...at });
         // casa nova sobe do lote; casa antiga é reformada junto com a cidade

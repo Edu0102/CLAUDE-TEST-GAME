@@ -587,6 +587,14 @@ export function plotSprite(variant, frame = 0) {
       s.outline();
       b.rect(x0, y0, 32, 32, soil((x, y) => (rnd(x, y) > 0.93 ? LEAF[4] : noise(x / 5, y / 5, 3) > 0.55 ? EARTH[2] : LEAF[2])));
       b.blit(s, 0, 0);
+    } else if (variant === 4) { // mini mina: um carrinho entra vazio e sai cheio
+      const F = y0 + 29, out = [0, 0, 1, 2, 3, 4, 5, 6, 6, 6, 5, 4, 3, 2, 1, 0][frame];
+      b.rect(x0, y0, 32, 32, soil((x, y) => mix(EARTH[noise(x / 5, y / 5, 12) > 0.5 ? 3 : 2], RUST[2], 0.3)));
+      mound(b, x0 + 13, F - 6, 13, 21, STONE, 5, RUST);
+      adit(b, x0 + 9, F - 6, 7, 9, frame);
+      for (const d of [0, 5]) b.line(x0 + 10 + d, F - 5, x0 + 18 + d, F + 1, STEEL[1]);
+      pile(b, x0 + 26, F - 6, 4, RUST, 7);
+      cart(b, x0 + 9 + out, F - 1 + (out >> 2), frame < 9 ? RUST : WOOD);
     } else {
       const s = new Pix(36, 38);
       logs(s, x0 + 2, y0 + 17, 4); logs(s, x0 + 19, y0 + 28, 3);
