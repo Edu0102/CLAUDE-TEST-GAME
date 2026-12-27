@@ -174,6 +174,7 @@ export function makeMap(seed) {
     for (const [x, y] of t.plots) for (const a of [0, 1]) for (const b of [0, 1]) blocked[idx(x + a, y + b)] = 1;
   }
   for (const is of islands) is.site = placeSite(is, tiles, blocked);
+  for (const t of towns) t.pads = placePads(t, towns, tiles, blocked, flood(idx(t.x, t.y + 2), (n) => !blocked[n] && tiles[n] !== ROCK && !isWater(tiles[n])).seen, seed);
   for (let i = 0; i < tiles.length; i++) if (tiles[i] === ROCK || isWater(tiles[i])) blocked[i] = 1;
 
   // region: 0 = mar, 1..n = ilha, -1 = intransitável
@@ -238,6 +239,27 @@ function placeSite(is, tiles, blocked) {
     return best;
   }
   throw new Error('ilha sem espaço para o recurso');
+}
+
+// Dois lugares 2x2 para torres, em lados diferentes da cidade; mato e pedra em volta são limpos.
+// reach: tiles aonde se chega a pé saindo da cidade
+function placePads(t, towns, tiles, blocked, reach, seed) {
+  const around = (x, y, test) => [-1, 0, 1, 2].every((b) => [-1, 0, 1, 2].every((a) => inside(x + a, y + b) && test(idx(x + a, y + b), a >= 0 && a < 2 && b >= 0 && b < 2)));
+  const list = [];
+  for (let y = t.y - 11; y <= t.y + 10; y++) for (let x = t.x - 11; x <= t.x + 10; x++) {
+    const far = (o) => Math.hypot(x + 0.5 - o.x, y + 0.5 - o.y), d = far(t);
+    if (d < 6 || d > 10 || towns.some((o) => o !== t && far(o) < Math.max(6, d - 1))) continue;
+    if (!around(x, y, (n, core) => !blocked[n] && tiles[n] >= (core ? GRASS : SAND)) || around(x, y, (n) => !reach[n])) continue;
+    list.push({ x, y, cost: hash2(x, y, seed + 40) + (d < 7 || d > 9 ? 1 : 0) });
+  }
+  list.sort((a, b) => a.cost - b.cost);
+  const [one] = list, away = (p) => Math.hypot(p.x - one?.x, p.y - one?.y);
+  const two = list.find((p) => away(p) > 11) ?? list.reduce((a, b) => (away(b) > away(a) ? b : a), one);
+  if (!one || away(two) < 3) throw new Error('cidade sem espaço para torres');
+  return [one, two].map(({ x, y }) => {
+    around(x, y, (n, core) => { if (tiles[n] > GRASS) tiles[n] = GRASS; if (core) blocked[n] = 1; return true; });
+    return [x, y];
+  });
 }
 
 export function nearestCoast(map, region, x, y) {

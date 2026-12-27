@@ -1,5 +1,6 @@
 import { W, H } from './config.js';
 import { visible } from './stealth.js';
+import { TOWERS } from './towers.js';
 
 // Alcance de visão em tiles
 export const SIGHT = { town: 13, ship: 11, unit: 9 };
@@ -22,13 +23,17 @@ export function createFog(w, o = 0) {
   // basta ver um pedaço da cidade, não só o centro
   const spots = (t) => [-2, 0, 2].some((dy) => [-2, 0, 2].some((dx) => sees(t.x + dx, t.y + dy)));
   const guards = (t) => w.units.filter((u) => u.owner === t.owner && u.type !== 'ship' && visible(o, u) && Math.hypot(u.x - t.x, u.y - t.y) < 12).length;
-  const remember = () => { for (const t of w.towns) if (spots(t)) memory.set(t, { ...t, real: t, guards: guards(t), seenAt: w.time }); };
+  const remember = () => {
+    for (const t of w.towns) if (spots(t)) memory.set(t, { ...t, real: t, guards: guards(t), seenAt: w.time });
+    for (const t of w.towers) if (spots(t)) memory.set(t, { ...t, real: t });
+  };
 
   function update() {
     // lembra antes de perder a vista: uma cidade que caiu fica guardada com o novo dono
     remember();
     for (let i = 0; i < state.length; i++) if (state[i] === 2) state[i] = 1;
     for (const t of w.towns) if (t.owner === o) stamp(t.x, t.y, SIGHT.town);
+    for (const t of w.towers) if (t.owner === o && t.level) stamp(t.x, t.y, TOWERS[t.level - 1].sight);
     for (const u of w.units) if (u.owner === o && u.hp > 0) stamp(u.x, u.y, u.type === 'ship' ? SIGHT.ship : SIGHT.unit);
     remember();
   }
@@ -37,7 +42,7 @@ export function createFog(w, o = 0) {
   return {
     state, sees, update,
     known: (x, y) => at(x, y) > 0,
-    // a cidade como o clã a conhece, ou null se nunca a viu
+    // a cidade ou torre como o clã a conhece, ou null se nunca a viu
     look: (t) => (t.owner === o || spots(t) ? t : memory.get(t) ?? null),
     shows: (u) => u.owner === o || (sees(u.x, u.y) && visible(o, u)),
   };

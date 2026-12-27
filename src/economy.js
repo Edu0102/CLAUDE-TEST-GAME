@@ -33,11 +33,13 @@ export function researchCost(w, o, id) {
 }
 export const missing = (w, o, cost) => Object.entries(cost).filter(([k, n]) => have(w, o, k) < n).map(([k, n]) => [k, n - have(w, o, k)]);
 
+export const pay = (w, o, cost) => { for (const [k, n] of Object.entries(cost)) add(w, o, k, -n); };
+
 export function research(w, o, id) {
   const cost = researchCost(w, o, id);
   if (!cost) return 'Pesquisa já no nível máximo';
   if (missing(w, o, cost).length) return 'Recursos insuficientes';
-  for (const [k, n] of Object.entries(cost)) add(w, o, k, -n);
+  pay(w, o, cost);
   w.clans[o].tech[id]++;
   w.events.push({ type: 'research', clan: o, id, level: w.clans[o].tech[id] });
   return null;

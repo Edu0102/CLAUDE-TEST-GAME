@@ -28,6 +28,7 @@
     tropas: () => ['axe', 'spear', 'bow'].flatMap((t) => [...frames.map((f) => big(6, S.unitSprite(t, 0, f))), big(6, S.unitSprite(t, 1, 'idle', true)), ...owners.map((o) => big(2, S.unitSprite(t, o, 'idle')))]),
     navios: () => [...frames.map((f) => big(4, S.unitSprite('ship', 0, f))), ...owners.map((o) => big(3, S.unitSprite('ship', o, 'idle', o % 2)))],
     cidades: () => [...range(4).map((l) => big(4, S.townSprite(l, 0))), ...owners.slice(1).flatMap((o) => range(4).map((l) => big(2, S.townSprite(l, o))))],
+    torres: () => [...range(4).map((l) => big(5, S.towerSprite(l, 0))), ...owners.slice(1).flatMap((o) => range(3).map((l) => big(3, S.towerSprite(l + 1, o))))],
     animacoes: () => range(4).flatMap((l) => range(S.BEATS).map((f) => big(4, S.townSprite(l, l, f)))),
     trabalho: () => { // quadros em movimento; ?f=3 congela em um quadro
       const all = [...[2, 3].map((v) => [4, (f) => S.plotSprite(v, f)]), ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map((d) => [3, (f) => S.dockSprite(...d, f)]), ...['fertile', 'timber', 'iron', 'silver'].flatMap((k) => [1, 2, 3].map((r) => [4, (f) => S.resourceSprite(k, r, f)]))];

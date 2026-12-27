@@ -397,6 +397,84 @@ function fortress(b, c, X, F, f) {
   torch(b, X - 11, F - 4, 5, f); torch(b, X + 10, F - 4, 5, f + 2);
 }
 
+// ---------------------------------------------------------------- torres
+// level 0: só a base de pedra, à espera da obra
+export function towerSprite(level, owner, frame = 0) {
+  return memo(`tower${level},${level && owner},${level && frame}`, () => {
+    const b = new Pix(48, 92), X = 24, F = 82, c = clanRamp(owner);
+    [footing, watchtower, logTower, stoneTower][level](b, c, X, F, frame);
+    b.outline();
+    b.under(() => b.ell(X + 2, F - 3, level ? 17 : 15, 5, SHADOW));
+    return b.sprite(X, F - 12);
+  });
+}
+function footing(b, c, X, F) {
+  b.ell(X, F - 9, 13, 8, (x, y) => EARTH[rnd(x, y) > 0.8 ? 1 : 2]);
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6, x = X + Math.cos(a) * 12, y = F - 9 + Math.sin(a) * 7;
+    b.stamp((t) => { t.rect(x - 2, y - 2, 5, 4, STONE[2 + (i % 2)]); t.rect(x - 2, y - 2, 5, 1, STONE[4]); });
+  }
+  b.stamp((t) => { t.rect(X, F - 24, 1, 15, WOOD[4]); t.rect(X + 1, F - 24, 1, 15, WOOD[2]); t.rect(X - 4, F - 24, 10, 5, WOOD[3]); t.rect(X - 4, F - 24, 10, 1, WOOD[4]); t.line(X - 1, F - 21, X + 3, F - 21, WOOD[0]); });
+}
+// arqueiro de vigia, da cintura para cima
+function lookout(b, x, y, c) {
+  b.stamp((t) => {
+    t.rect(x - 2, y - 4, 5, 5, (i) => c[i < x ? 3 : 2]);
+    t.rect(x - 2, y - 9, 5, 5, (i) => c[i < x ? 3 : 1]);
+    t.rect(x - 1, y - 7, 3, 3, SKIN[2]); t.set(x - 1, y - 6, INK); t.set(x + 1, y - 6, INK);
+    for (let a = -1.2; a <= 1.2; a += 0.15) t.set(x + 3 + Math.cos(a) * 3, y - 4 + Math.sin(a) * 5, WOOD[4]);
+  });
+}
+// parapeito de tábuas com faixa do clã
+function parapet(b, x, y, w, c) {
+  b.stamp((t) => { t.rect(x, y - 6, w, 6, mat(WOOD, 'plank', 1)); t.rect(x, y - 6, w, 1, WOOD[4]); t.rect(x, y - 3, w, 2, (i) => c[(i - x) % 6 < 3 ? 2 : 3]); t.rect(x - 1, y, w + 2, 1, WOOD[1]); });
+}
+function canopy(b, X, top, hw, h, paint) {
+  b.stamp((t) => { for (let y = 0; y < h; y++) { const w = Math.round(((y + 1) / h) * hw); for (let d = -w; d <= w; d++) t.set(X + d, top + y, paint(d / (w || 1), X + d, top + y)); } });
+}
+const roofing = (ramp, tex) => (u, x, y) => ramp[clamp(TEX[tex](x, y) + (u < -0.35 ? 1 : u > 0.35 ? -1 : 0), 0, 4)];
+
+function watchtower(b, c, X, F, f) {
+  for (const [x0, x1] of [[X - 11, X - 8], [X + 10, X + 7]]) { b.line(x0, F, x1, F - 32, WOOD[3]); b.line(x0 + 1, F, x1 + 1, F - 32, WOOD[1]); }
+  b.line(X - 10, F - 6, X + 8, F - 26, WOOD[2]); b.line(X + 9, F - 6, X - 9, F - 26, WOOD[2]);
+  for (const y of [F - 6, F - 27]) b.rect(X - 10, y, 20, 2, WOOD[3]);
+  for (let y = F - 3; y > F - 32; y -= 4) b.rect(X - 2, y, 5, 1, WOOD[4]); // escada
+  for (const x of [X - 10, X + 9]) b.rect(x, F - 52, 2, 20, WOOD[3]);
+  lookout(b, X, F - 36, c);
+  parapet(b, X - 12, F - 31, 25, c);
+  canopy(b, X, F - 62, 15, 11, roofing(THATCH, 'thatch'));
+  flag(b, X, F - 72, 11, c, 10, 7, f);
+}
+function logTower(b, c, X, F, f) {
+  b.rect(X - 12, F - 9, 25, 9, mat(STONE, 'brick'));
+  b.rect(X - 12, F - 9, 25, 1, STONE[4]);
+  for (let i = -10; i <= 10; i++) b.rect(X + i, F - 36, 1, 27, mat(WOOD, 'log', i < -6 ? 1 : i > 6 ? -1 : 0));
+  door(b, X - 3, F, 6, 9);
+  windowLit(b, X - 1, F - 24);
+  for (const x of [X - 12, X + 11]) b.rect(x, F - 54, 2, 18, WOOD[3]);
+  lookout(b, X - 4, F - 40, c); lookout(b, X + 5, F - 40, c);
+  parapet(b, X - 14, F - 35, 29, c);
+  canopy(b, X, F - 66, 17, 13, roofing(SLATE, 'shingle'));
+  flag(b, X, F - 77, 12, c, 11, 7, f);
+  for (const x of [X - 8, X + 8]) shield(b, x, F - 15, 2.6, c);
+}
+function stoneTower(b, c, X, F, f) {
+  b.rect(X - 14, F - 6, 29, 6, mat(STONE, 'brick', -1));
+  for (let i = -11; i <= 11; i++) b.rect(X + i, F - 42, 1, 38, mat(STONE, 'brick', i < -6 ? 1 : i > 6 ? -1 : 0));
+  door(b, X - 3, F, 6, 10, true);
+  bannerCloth(b, X - 3, F - 31, 7, 14, c, f);
+  for (const x of [X - 8, X + 7]) b.rect(x, F - 25, 2, 5, INK);
+  for (const x of [X - 12, X + 11]) b.rect(x, F - 58, 2, 17, WOOD[3]);
+  lookout(b, X - 5, F - 45, c); lookout(b, X + 6, F - 45, c);
+  b.stamp((t) => {
+    t.rect(X - 14, F - 44, 29, 5, mat(STONE, 'brick', 1));
+    for (let x = X - 14; x < X + 14; x += 6) t.rect(x, F - 47, 4, 3, STONE[x < X ? 4 : 3]);
+    t.rect(X - 14, F - 40, 29, 1, STONE[0]);
+  });
+  canopy(b, X, F - 71, 17, 14, (u, x, y) => (y < F - 66 && rnd(x, y) > 0.25 ? SNOW[u < 0 ? 4 : 3] : c[clamp((u < -0.35 ? 3 : u < 0.35 ? 2 : 1) - (y % 4 === 3 ? 1 : 0), 0, 4)]));
+  flag(b, X, F - 80, 10, c, 11, 7, f);
+}
+
 // ---------------------------------------------------------------- casas e lotes
 export function houseSprite(variant, level) {
   return memo(`house${variant},${level}`, () => {
@@ -958,6 +1036,7 @@ const ICONS = {
   sun(b) { for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; b.line(7.5 + Math.cos(a) * 5, 7.5 + Math.sin(a) * 5, 7.5 + Math.cos(a) * 6.6, 7.5 + Math.sin(a) * 6.6, GOLD[3]); } b.ell(7.5, 7.5, 3.6, 3.6, (x, y) => GOLD[x + y < 15 ? 4 : 3]); },
   rain(b) { b.ell(5, 6, 4, 3, STEEL[3]); b.ell(9.5, 5, 4.5, 4, (x, y) => STEEL[y < 5 ? 4 : 3]); b.rect(2, 7, 12, 2, STEEL[2]); for (const [x, y] of [[4, 11], [8, 12], [12, 11]]) b.line(x, y, x - 1, y + 2, '#7fc3e8'); },
   wind(b) { for (const [y, n] of [[4, 9], [8, 12], [12, 7]]) b.rect(1, y, n, 1, STEEL[4]); b.line(10, 4, 11, 3, STEEL[4]); b.line(11, 3, 10, 1, STEEL[4]); b.line(13, 8, 14, 7, STEEL[4]); b.line(14, 7, 13, 5, STEEL[4]); b.line(8, 12, 9, 13, STEEL[4]); },
+  tower(b) { b.rect(4, 6, 8, 9, (x, y) => STONE[(x + ((y / 3) | 0)) % 4 === 0 ? 1 : x < 8 ? 3 : 2]); b.rect(2, 3, 12, 4, STONE[3]); for (const x of [2, 7, 12]) b.rect(x, 1, 2, 2, STONE[4]); b.rect(3, 6, 10, 1, STONE[0]); b.rect(7, 9, 2, 6, WOOD[0]); },
   pause(b) { for (const x of [3, 9]) { b.rect(x, 2, 4, 12, CREAM[3]); b.rect(x + 3, 2, 1, 12, CREAM[1]); } },
 };
 export function iconSprite(name) {

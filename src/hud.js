@@ -3,6 +3,7 @@ import { maxHp, popCap, popUsed, fleetSize, income, costOf, townIncome, growth, 
 import { relation, declareWar, propose, sendTribute, answer, foe, unsettled, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
 import { have, yieldOf, research, researchCost, missing, refuses, priceToBuy, priceToSell, buy, sell, answerTrade } from './economy.js';
 import { jobs } from './folk.js';
+import { TOWERS, build, towersOf, nextTower } from './towers.js';
 import { WEATHER } from './weather.js';
 import { iconSprite, logoSprite } from './sprites.js';
 
@@ -53,6 +54,9 @@ export function createHud(game, actions) {
     if (d.only) actions.select(game.sel.filter((u) => u.type === d.only));
     if (d.act) actions[d.act]();
     if (d.save) actions.save(d.save);
+    if (d.build) { const err = build(game.w, t); if (err) say(err); else game.sound.play('build'); update(); }
+    if (d.tower) { const to = game.w.towers.find((o) => o.id === +d.tower); actions.select([to]); actions.look(to.x, to.y); game.sound.play('select'); }
+    if (d.home) { actions.select([t.town]); actions.look(t.town.x, t.town.y); game.sound.play('select'); }
     if (d.tip) { localStorage.setItem('semDica', '1'); update(); }
     b.blur(); // devolve o teclado ao jogo
   });
@@ -232,9 +236,27 @@ export function createHud(game, actions) {
     return `<div class="town"><div><h2>${t.name}</h2><small>${L.name} · ${mine ? `<span data-folk></span> · abriga ${L.pop}` : clanOf(t.owner).name}</small>${islePart(t)}</div>
       <div class="meters"><span>Vida</span><div class="meter" style="--fill:#7ddc6a"><div data-hp></div></div><span data-hpt></span>
       ${mine ? `<span>${next ? 'Rumo a ' + next.name : 'Nível máximo'}</span><div class="meter" style="--fill:#f0c463"><div data-grow></div></div><span data-growt></span>` : ''}</div></div>
-      ${mine ? `<div class="row"><div class="row" role="group" aria-label="Foco da cidade">${Object.entries(FOCUS).map(([k, f]) => `<button class="cmd ${t.focus === k ? 'on' : ''}" data-focus="${k}" title="Foco: ${f.hint}" aria-pressed="${t.focus === k}">${img(k)}${f.name}</button>`).join('')}</div><div class="row queue">${queue}</div></div>
+      ${mine ? `<div class="row"><div class="row" role="group" aria-label="Foco da cidade">${Object.entries(FOCUS).map(([k, f]) => `<button class="cmd ${t.focus === k ? 'on' : ''}" data-focus="${k}" title="Foco: ${f.hint}" aria-pressed="${t.focus === k}">${img(k)}${f.name}</button>`).join('')}</div><div class="row queue">${queue}</div>${towerButton(t)}</div>
       <div class="row hire">${Object.entries(UNITS).map(([k, u]) => `<button class="cmd" data-hire="${k}" title="${u.beats ? 'Vence ' + UNITS[u.beats].name : 'Leva ' + u.cap + ' tropas entre ilhas'}">${img(k)}<span>${u.name}<small>${costOf(game.w, t, k)} prata</small></span><kbd>${KEYS[k]}</kbd></button>`).join('')}</div>`
       : `<p>${t.real ? 'Fora de vista: é assim que ela estava quando você a viu. ' : ''}${foe(game.w, 0, t.owner) ? 'Zere a vida da cidade para conquistá-la.' : `Vocês não estão em guerra. Declare no painel do clã, ou use ${forUser('A e clique', 'Avançar e toque')} para atacar sem aviso (-${relation(game.w, 0, t.owner).state === 'pact' ? BETRAY : SURPRISE} de honra).`}</p>`}`;
+  }
+
+  // leva ao lugar livre ou, sem nenhum, à torre mais baixa
+  function towerButton(t) {
+    const own = towersOf(game.w, t), to = own.toSorted((a, b) => a.level - b.level || a.work - b.work)[0];
+    return `<button class="cmd" data-tower="${to.id}" title="Ver os lugares de torre desta cidade">${img('tower')}Torres ${own.filter((o) => o.level).length}/${own.length}</button>`;
+  }
+  function towerPanel(t) {
+    const mine = t.owner === 0, now = TOWERS[t.level - 1], next = nextTower(t), other = towersOf(game.w, t.town).find((o) => o !== (t.real ?? t));
+    const stat = (k, name) => `${name} <b>${now ? now[k] : next[k]}</b>${now && next ? ` → ${next[k]}` : ''}`;
+    const lack = mine && next && missing(game.w, 0, next.cost);
+    return `<div class="town"><div><h2>${t.level ? `Torre arqueira ${t.level}` : 'Lugar para torre'}</h2><small>${t.town.name} · ${clanOf(t.owner).name}</small></div>
+      <div class="meters">${t.hp ? '<span>Vida</span><div class="meter" style="--fill:#7ddc6a"><div data-hp></div></div><span data-hpt></span>' : ''}${t.work ? '<span>Em obra</span><div class="meter" style="--fill:#f0c463"><div data-work></div></div><span data-workt></span>' : ''}</div></div>
+      <p>${[['dmg', 'Dano'], ['range', 'Alcance'], ['sight', 'Visão'], ['hp', 'Vida']].map(([k, n]) => stat(k, n).replaceAll('.', ',')).join(' · ')}</p>
+      ${mine ? `<div class="row">${next && !t.work ? `<button class="cmd ${lack.length ? 'off' : 'on'}" data-build="1" title="${lack.length ? 'Falta: ' + lack.map(([k, n]) => `${Math.ceil(n)} de ${GOODS[k].toLowerCase()}`).join(' e ') : 'Atira sozinha nos inimigos e enxerga longe na névoa'}">${img('tower')}${t.level ? 'Melhorar' : 'Construir'} ${price(next.cost)}<small>${next.time} s</small></button>` : t.work ? '' : '<small>Nível máximo</small>'}
+        <button class="cmd" data-tower="${other.id}">${other.level ? `Outra torre (${other.level})` : 'Outro lugar'}</button><button class="cmd" data-home="1">${img('town')}${t.town.name}</button></div>
+        ${lack?.length && !t.work ? `<p>Falta ${lack.map(([k, n]) => `${Math.ceil(n)} de ${GOODS[k].toLowerCase()}`).join(' e ')}.${lack.some(([k]) => k === 'timber') ? ' Madeira também se compra em Recursos.' : ''}</p>` : ''}`
+      : `<p>${t.real ? 'Fora de vista: é assim que ela estava quando você a viu. ' : ''}Tomar ${t.town.name} dá as torres a você, um nível abaixo.</p>`}`;
   }
 
   function armyPanel(sel) {
@@ -288,17 +310,21 @@ export function createHud(game, actions) {
     if ($('groups').innerHTML !== chipsG) $('groups').innerHTML = chipsG;
 
     updateSheet();
+    const tw = sel[0]?.kind === 'tower' ? look(sel[0]) : null;
     const t = sel[0]?.kind === 'town' ? look(sel[0]) : null;
     // só recria o painel quando algo estrutural muda, para não engolir cliques
     const cl = !t && !sel.length && game.clan;
-    const k = game.touch + '' + game.chain + (cl ? ['c', cl, Math.round(w.clans[cl].honor), moodName(w.opinion[cl][0]), w.final, ...w.rel[cl].map((r) => r && stateOf(r))].join() : t ? ['t', t.id, !!t.real, t.owner, t.level, t.focus, townsOf(w, 0).length, t.owner > 0 && relation(w, 0, t.owner).state, t.queue.map((q) => q.type)].join() : 'u' + sel.map((u) => u.id + ':' + (u.cargo?.length ?? 0)).join());
+    const k = game.touch + '' + game.chain + (tw ? ['w', tw.id, !!tw.real, tw.owner, tw.level, !!tw.work, !!tw.hp, towersOf(w, tw.town).map((o) => o.level), tw.owner === 0 && nextTower(tw) && missing(w, 0, nextTower(tw).cost).map(([r, n]) => r + Math.ceil(n))].join() : cl ? ['c', cl, Math.round(w.clans[cl].honor), moodName(w.opinion[cl][0]), w.final, ...w.rel[cl].map((r) => r && stateOf(r))].join() : t ? ['t', t.id, !!t.real, t.owner, t.level, t.focus, townsOf(w, 0).length, t.owner > 0 && relation(w, 0, t.owner).state, t.queue.map((q) => q.type), towersOf(w, t).map((o) => o.level + ':' + !!o.work)].join() : 'u' + sel.map((u) => u.id + ':' + (u.cargo?.length ?? 0)).join());
     $('panel').hidden = !cl && !sel.length && localStorage.getItem('semDica') === '1';
     if (k !== key) {
       key = k;
-      $('panel').innerHTML = cl ? clanPanel(cl) : t ? townPanel(t) : sel.length ? armyPanel(sel) : `<div class="row head"><h2>Clã do Corvo</h2><button data-tip="1" aria-label="Fechar dica" title="Fechar dica">✕</button></div><p>${forUser('Clique em uma cidade para escolher o foco e recrutar, ou arraste uma caixa sobre suas tropas. <kbd>F</kbd> seleciona o exército inteiro.', 'Toque em uma cidade para escolher o foco e recrutar. Para selecionar tropas, toque nelas ou segure o dedo e arraste.')}</p>`;
+      $('panel').innerHTML = tw ? towerPanel(tw) : cl ? clanPanel(cl) : t ? townPanel(t) : sel.length ? armyPanel(sel) : `<div class="row head"><h2>Clã do Corvo</h2><button data-tip="1" aria-label="Fechar dica" title="Fechar dica">✕</button></div><p>${forUser('Clique em uma cidade para escolher o foco e recrutar, ou arraste uma caixa sobre suas tropas. <kbd>F</kbd> seleciona o exército inteiro.', 'Toque em uma cidade para escolher o foco e recrutar. Para selecionar tropas, toque nelas ou segure o dedo e arraste.')}</p>`;
     }
     const set = (q, frac) => { const el = $('panel').querySelector(q); if (el) el.style.width = Math.min(100, frac * 100) + '%'; };
-    if (cl) {
+    if (tw) {
+      if (tw.hp) { set('[data-hp]', tw.hp / maxHp(tw)); $('panel').querySelector('[data-hpt]').textContent = `${Math.ceil(tw.hp)}/${maxHp(tw)}`; }
+      if (tw.work) { set('[data-work]', 1 - tw.work / nextTower(tw).time); $('panel').querySelector('[data-workt]').textContent = `${Math.ceil(tw.work)} s`; }
+    } else if (cl) {
       const r = relation(w, 0, cl);
       $('panel').querySelector('[data-soon]').textContent = r.warAt !== null ? `em ${Math.max(0, Math.ceil(r.warAt - w.time))} s` : '';
     } else if (t) {
@@ -321,7 +347,7 @@ export function createHud(game, actions) {
     }
   }
 
-  const HELP = () => forUser(HELP_MOUSE, `<dl><dt>Tocar em tropa ou cidade</dt><dd>Selecionar (duas vezes: todas do tipo)</dd><dt>Tocar no mapa ou no inimigo</dt><dd>Mover ou atacar com as tropas selecionadas</dd>
+  const HELP = () => forUser(HELP_MOUSE, `<dl><dt>Tocar em tropa, cidade ou torre</dt><dd>Selecionar (duas vezes: todas do tipo)</dd><dt>Tocar no mapa ou no inimigo</dt><dd>Mover ou atacar com as tropas selecionadas</dd>
     <dt>Arrastar</dt><dd>Mover a câmera</dd><dt>Segurar e arrastar</dt><dd>Caixa de seleção</dd><dt>Pinça</dt><dd>Zoom</dd><dt>Avançar e tocar</dt><dd>Ir atacando pelo caminho</dd>
     <dt>+1 +2 +3</dt><dd>Guardar as tropas em um grupo</dd></dl>`);
   const HELP_MOUSE = `<dl><dt>Arrastar</dt><dd>Selecionar tropas</dd><dt>Botão direito</dt><dd>Mover, atacar, embarcar</dd>

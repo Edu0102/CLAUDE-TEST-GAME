@@ -3,6 +3,7 @@ import { TILE, W, H, FOREST, ROCK, DEEP, SHALLOW, SAND, LEVELS, UNITS, RESOURCES
 import { hash2, idx } from './map.js';
 import { maxHp } from './sim.js';
 import { relation } from './diplomacy.js';
+import { TOWERS, nextTower } from './towers.js';
 import * as art from './sprites.js';
 
 const WORLD_W = W * TILE, WORLD_H = H * TILE;
@@ -12,7 +13,8 @@ const PANEL = 70; // centraliza na área livre acima do painel
 const MINE = { iron: '#e0704a', timber: '#c98f4e', fertile: '#ffd84a', silver: '#dff4ff' };
 const VEIL = [255, 125, 0]; // opacidade da névoa: nunca visto, já visto, à vista
 const RISE = 2.4; // segundos de obra quando a cidade sobe de nível ou ganha uma casa
-const YARD = { town: [-26, 24, 4, 17], house: [0, 30, 3, 14] }; // andaime: esquerda, chão, postes e vão entre eles
+const YARD = { town: [-26, 24, 4, 17], house: [0, 30, 3, 14], tower: [-17, 12, 3, 15] };
+const HIGH = [10, 74, 80, 84]; // altura da barra de vida em cada nível de torre // andaime: esquerda, chão, postes e vão entre eles
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 function make(w, h, paint) {
@@ -124,6 +126,8 @@ export function createRenderer(canvas, overlay) {
   // com névoa, só entra na tela o que o jogador enxerga ou lembra
   const isles = () => world.map.isles.filter((i) => i && (!fog || fog.known(i.site.x + 1, i.site.y + 1)));
   const towns = () => (fog ? world.towns.map(fog.look).filter(Boolean) : world.towns);
+  // a base aparece sempre; a torre, como o clã a conhece
+  const towers = () => (fog ? world.towers.map((t) => fog.look(t) ?? { ...t, level: 0, hp: 0, work: 0, real: t }) : world.towers);
   const units = () => world.units.filter(fog ? fog.shows : (u) => visible(0, u));
   const real = (t) => t.real ?? t;
 
@@ -188,8 +192,8 @@ export function createRenderer(canvas, overlay) {
   function onEvent(e) {
     if (fog && e.x !== undefined && !fog.sees(e.x, e.y)) return;
     const body = e.type === 'hit' ? e.target : e.type === 'death' ? e.unit : e.type === 'slain' ? e.folk : null;
-    if (body && body.kind !== 'town' && body.type !== 'ship') bleed(e, e.type !== 'hit');
-    if (e.type === 'hit') burst(e.x, e.y, e.target.kind === 'town' ? 4 : 3, e.target.kind === 'town' ? ['#b98a52', '#7d5a3a', '#d9c08c'] : e.target.type === 'ship' ? ['#a9733f', '#e8d4a0'] : ['#c9412f', '#f6e3b8'], 34, 0.35);
+    if (body && body.kind !== 'town' && body.kind !== 'tower' && body.type !== 'ship') bleed(e, e.type !== 'hit');
+    if (e.type === 'hit') burst(e.x, e.y, e.target.kind.startsWith('tow') ? 4 : 3, e.target.kind.startsWith('tow') ? ['#b98a52', '#7d5a3a', '#d9c08c'] : e.target.type === 'ship' ? ['#a9733f', '#e8d4a0'] : ['#c9412f', '#f6e3b8'], 34, 0.35);
     else if (e.type === 'death') {
       const u = e.unit;
       ghosts.push({ s: art.unitSprite(u.type, u.owner, 'idle', u.flip), x: u.x * TILE, y: u.y * TILE, t: 0, ship: u.type === 'ship' });
@@ -204,6 +208,10 @@ export function createRenderer(canvas, overlay) {
     } else if (e.type === 'levelup') {
       if (!calm.matches) works.set(e.town, { level: e.town.level, at: world.time });
       burst(e.x, e.y, 46, ['#ffe08a', '#fff6dc', clanOf(e.town.owner).color], 70, 1.1, 40);
+    } else if (e.type === 'tower') burst(e.x, e.y, 26, ['#ffe08a', '#fff6dc', clanOf(e.tower.owner).color], 60, 0.9, 40);
+    else if (e.type === 'razed') {
+      burst(e.x, e.y, 50, ['#9a7046', '#50352f', '#8b8f98', '#c39a5f'], 70, 1);
+      if (seen(e.x, e.y) && !calm.matches) shake = 0.25;
     } else if (e.type === 'splash') burst(e.x, e.y, 8, ['#d9f0ee', '#7fb6bf'], 36, 0.5);
     else if (e.type === 'house') {
       if (!calm.matches) works.set(e.plot, { at: world.time });
@@ -326,7 +334,7 @@ export function createRenderer(canvas, overlay) {
 
   function draw(state, k, dt, time) {
     const { sel, drag, hover } = state;
-    const selected = new Set(sel), allTowns = towns(), allUnits = units();
+    const selected = new Set(sel), allTowns = towns(), allTowers = towers(), allUnits = units();
     // verde: seu; azul: pacto; creme: neutro; vermelho: inimigo
     const hp = (e) => (e.owner === 0 ? '#7ddc6a' : e.owner < 0 ? '#d8cfae' : { war: '#e8604a', pact: '#6fb4ff', neutral: '#d8cfae' }[relation(world, 0, e.owner).state]);
     if (shake > 0) shake -= dt;
@@ -388,13 +396,23 @@ export function createRenderer(canvas, overlay) {
         }
       }
     }
-    if (hover && hover.kind !== 'town' && !selected.has(hover)) { const w = hover.type === 'ship' ? 22 : 7; g.drawImage(ring(w, hp(hover)), Math.round(hover.x * TILE) - w, Math.round(hover.y * TILE) - (w === 22 ? 12 : 4)); }
+    if (hover && hover.kind !== 'town' && hover.kind !== 'tower' && !selected.has(hover)) { const w = hover.type === 'ship' ? 22 : 7; g.drawImage(ring(w, hp(hover)), Math.round(hover.x * TILE) - w, Math.round(hover.y * TILE) - (w === 22 ? 12 : 4)); }
     for (const t of allTowns) {
       if (real(t) !== hover && !selected.has(real(t))) continue;
       const [x, y] = [t.tx * TILE - 20, t.ty * TILE - 20];
       g.fillStyle = selected.has(real(t)) ? '#fff0b8' : hp(t);
       for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { g.fillRect(x + a * 47, y + b * 55, 9, 1); g.fillRect(x + a * 55, y + b * 47, 1, 9); }
       if (t.rally && selected.has(t)) { g.fillStyle = '#fff0b8'; g.fillRect(Math.round(t.rally.x * TILE), Math.round(t.rally.y * TILE) - 12, 1, 12); g.fillStyle = clanOf(0).color; g.fillRect(Math.round(t.rally.x * TILE) + 1, Math.round(t.rally.y * TILE) - 12, 7, 5); }
+    }
+
+    for (const t of allTowers) {
+      if (real(t) !== hover && !selected.has(real(t))) continue;
+      const [x, y] = [t.x * TILE, t.y * TILE], next = nextTower(t);
+      g.fillStyle = selected.has(real(t)) || !t.hp ? '#fff0b8' : hp(t);
+      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.fillRect(a > 0 ? x + 12 : x - 19, y + b * 18, 7, 1); g.fillRect(x + a * 19 - (a > 0 ? 1 : 0), b > 0 ? y + 12 : y - 18, 1, 7); }
+      if (!selected.has(t)) continue;
+      // até onde ela atira: cheio agora, pontilhado depois da melhoria
+      for (const [r, gapA] of [[t.level && TOWERS[t.level - 1].range, 0.02], [next?.range, 0.06]]) if (r) for (let a = 0; a < 6.28; a += gapA) g.fillRect(Math.round(x + Math.cos(a) * r * TILE), Math.round(y + Math.sin(a) * r * TILE), 1, 1);
     }
 
     // objetos em ordem de profundidade
@@ -418,6 +436,12 @@ export function createRenderer(canvas, overlay) {
       items.push({ s: art.townSprite(t.level, t.owner, beat), p, old: p < 1 && art.townSprite(t.level - 1, t.owner, beat), yard: YARD.town, x: t.x * TILE, y: t.y * TILE, z: (t.y + 1.5) * TILE, flash: world.time - t.hurt < 0.07 });
       if (Math.random() < 0.05) bits.push({ x: t.x * TILE, y: t.y * TILE - 22, vx: 4, vy: -11, g: 0, t: 0, life: 2.2, c: '#c9ccd2', s: 2, smoke: true });
       if (t.hp < maxHp(t) * 0.5 && Math.random() < 0.3) bits.push({ x: t.x * TILE + (Math.random() - 0.5) * 34, y: t.y * TILE - Math.random() * 14, vx: 3, vy: -20, g: 0, t: 0, life: 0.8, c: Math.random() < 0.5 ? '#ff9a3d' : '#ffd36b', s: 2 });
+    }
+    for (const t of allTowers) {
+      if (!seen(t.x, t.y, 5)) continue;
+      const beat = calm.matches ? 0 : Math.floor(time * 6 + t.id * 1.37) % art.BEATS, next = nextTower(t);
+      items.push({ s: art.towerSprite(t.work ? t.level + 1 : t.level, t.owner, beat), old: t.work && art.towerSprite(t.level, t.owner, beat), p: t.work && 1 - t.work / next.time, yard: YARD.tower, x: t.x * TILE, y: t.y * TILE, z: (t.y + (t.hp ? 0.8 : 0)) * TILE, flash: world.time - t.hurt < 0.07 });
+      if (t.hp && t.hp < maxHp(t) * 0.5 && !t.work && Math.random() < 0.2) bits.push({ x: t.x * TILE + (Math.random() - 0.5) * 18, y: t.y * TILE - 20 - Math.random() * 14, vx: 3, vy: -20, g: 0, t: 0, life: 0.8, c: Math.random() < 0.5 ? '#ff9a3d' : '#ffd36b', s: 2 });
     }
     for (const u of allUnits) if (seen(u.x, u.y, 3)) items.push({ u, z: u.y * TILE });
     for (const f of world.folk) if (!f.aboard && seen(f.x, f.y, 3) && (!fog || fog.shows(f))) items.push({ f, z: f.y * TILE });
@@ -494,6 +518,8 @@ export function createRenderer(canvas, overlay) {
     }
     for (const t of allTowns) if (seen(t.x, t.y, 4) && (t.hp < maxHp(t) - 1 || real(t) === hover || selected.has(real(t)))) bar(t.x * TILE, t.y * TILE - TOP[t.level], 40, t.hp / maxHp(t), hp(t));
 
+    for (const t of allTowers) if (t.hp && seen(t.x, t.y, 6) && (t.hp < maxHp(t) - 1 || real(t) === hover || selected.has(real(t)))) bar(t.x * TILE, t.y * TILE - HIGH[t.level], 26, t.hp / maxHp(t), hp(t));
+
     for (const m of marks) {
       m.t += dt;
       const r = Math.max(2, Math.round(11 - m.t * 22));
@@ -561,6 +587,7 @@ export function createRenderer(canvas, overlay) {
       m.fillStyle = clanOf(t.owner).color;
       m.fillRect(t.tx - 2, t.ty - 2, 5, 5);
     }
+    for (const t of towers()) if (t.level) { m.fillStyle = '#10182a'; m.fillRect(t.tx - 1, t.ty - 1, 4, 4); m.fillStyle = clanOf(t.owner).color; m.fillRect(t.tx, t.ty, 2, 2); }
     m.strokeStyle = '#ff5b45';
     for (const p of pings) { const r = 3 + ((time * 9) % 9); m.strokeRect(Math.round(p.x - r) + 0.5, Math.round(p.y - r) + 0.5, Math.round(r * 2), Math.round(r * 2)); }
     m.strokeStyle = '#fff6dc';

@@ -24,6 +24,18 @@ Opcional no menu e sempre ligada no Viking. Você só vê o que está perto das 
 
 Quando o Ragnarök definitivo começa, todos os menus e painéis ficam vermelhos até o fim da partida.
 
+## Torres
+
+Cada cidade tem 2 lugares para uma torre arqueira, marcados no mapa por uma base de pedra. Selecione a base, ou use o botão **Torres** no painel da cidade. A torre atira sozinha uma flecha a cada 1,1 s e enxerga longe na névoa.
+
+| Nível | Custo | Obra | Vida | Dano | Alcance | Visão |
+|---|---|---|---|---|---|---|
+| 1 | 160 prata, 40 madeira | 20 s | 400 | 10 | 7 | 14 |
+| 2 | 240 prata, 80 madeira | 30 s | 650 | 14 | 7,5 | 16 |
+| 3 | 360 prata, 120 madeira | 40 s | 950 | 18 | 8 | 18 |
+
+Só há uma obra por vez em cada cidade; durante a melhoria a torre continua atirando. Ela pode ser destruída, e refazer custa o preço inteiro. Fora de combate, conserta-se sozinha. Quem toma a cidade fica com as torres um nível abaixo, e as de nível 1 caem. Paliçadas a reforçam, flechas a ferem menos e ela não vê tropas escondidas. Os rivais também constroem, sobretudo a Serpente; aldeias livres, não.
+
 ## Emboscadas
 
 Dentro da floresta e logo atrás dos picos, uma tropa fica escondida: os outros clãs não a veem nem a atacam até chegarem a 2,5 tiles dela. Quem ataca aparece por 4 segundos. Vale para todos os clãs, com ou sem névoa. As suas tropas escondidas ficam translúcidas, e o painel mostra quantas são.
@@ -63,7 +75,7 @@ Machado vence Lança, Lança vence Arco, Arco vence Machado.
 
 | Gesto | Efeito |
 |---|---|
-| Tocar em tropa ou cidade | Selecionar (duas vezes: todas do mesmo tipo na tela) |
+| Tocar em tropa, cidade ou torre | Selecionar (duas vezes: todas do mesmo tipo na tela) |
 | Tocar no mapa ou no inimigo | Mover ou atacar com as tropas selecionadas |
 | Arrastar / pinça | Câmera / zoom |
 | Segurar e arrastar | Caixa de seleção |
@@ -112,7 +124,7 @@ Para repetir um mapa, use `?seed=6` no endereço.
 |---|---|
 | `config.js` | Números do jogo: tropas, cidades, focos |
 | `map.js`, `path.js` | Ilhas e rotas |
-| `sim.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `ai.js` | Regras, relações, estoque e pesquisas, cidadãos, emboscadas, clima e clãs de IA, sem depender do navegador |
+| `sim.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `ai.js` | Regras, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `fog.js` | O que o jogador enxerga com a névoa |
 | `render.js`, `hud.js`, `main.js`, `touch.js` | Tela, interface, controles e gestos |

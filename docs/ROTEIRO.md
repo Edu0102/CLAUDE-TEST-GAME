@@ -4,12 +4,11 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-Nenhuma no momento.
+- **Torre arqueira** (`feat/torres`): 2 lugares por cidade para construir uma torre que atira nos inimigos e enxerga longe na névoa, em 3 níveis pagos com prata e madeira. Pode ser derrubada, passa a quem toma a cidade (um nível abaixo) e os rivais também constroem. Ficaram de fora: tropas dentro da torre, tipos de torre e torres longe das cidades.
 
 ## Ideias para depois
 
 - **Desenhar a formação**: com um grupo ou exército selecionado, um botão deixa o jogador traçar no mapa a formação em que as tropas se posicionam. Sem desenho nem data. Deve funcionar com mouse e com toque.
-- **Torre arqueira**: cada vila tem 2 lugares, sorteados com o mapa, onde dá para construir uma torre. Ela atira nos inimigos, conta para a visão na névoa de guerra e é construída e melhorada com prata e madeira, bem cara para o começo da partida. A definir no desenho: alcance, níveis, se pode ser destruída ou tomada, e se os rivais também constroem.
 - **Marcas de batalha**: a chuva lava o sangue do chão e tinge as poças. Onde já houve muito sangue, as próximas batalhas deixam ossos, machados e escudos largados. Só visual.
 - **APK assinado**: o atual é de teste; para distribuir, falta a assinatura definitiva.
 
