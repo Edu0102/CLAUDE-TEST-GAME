@@ -937,17 +937,14 @@ const DRAGON_HEAD = [
   '...............................bbbbbbbbb....',
   '............................................',
 ];
-export const DRAGON_KEYS = {
-  ouro: { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: INK, c: GOLD[0], f: GOLD[2], s: GOLD[4] },
-  ref: { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: '#111625', c: '#24434c', f: '#4b7881', s: '#7fabbf' },
-};
-export function dragonPix(key = DRAGON_KEYS.ouro) {
+const DRAGON_KEY = { a: '#dc7c70', d: '#974751', e: '#502233', g: '#ae585e', i: '#e3a496', b: INK, c: GOLD[0], f: GOLD[2], s: GOLD[4] };
+function dragonPix() {
   const b = new Pix(DRAGON_HEAD[0].length, DRAGON_HEAD.length);
-  b.art(0, 0, DRAGON_HEAD, key);
+  b.art(0, 0, DRAGON_HEAD, DRAGON_KEY);
   return b;
 }
-export function logoSprite(key) {
-  return memo('logo' + key?.f, () => {
+export function logoSprite() {
+  return memo('logo', () => {
     const word = 'SKERGARD', T = 7, gap = 4;
     const total = [...word].reduce((s, ch) => s + GLYPH[ch][0] + gap, -gap);
     const W0 = total + 106, H0 = 84, x0 = 53, y0 = 8;
@@ -970,7 +967,7 @@ export function logoSprite(key) {
       const over = Math.round(((px - x0) * k) / Math.PI) % 2 === 0 ? 1 : -1;
       strand(px, -over); strand(px, over);
     }
-    const head = dragonPix(key);
+    const head = dragonPix();
     b.blit(head, x0 + total + 7, cy - 20); head.flip(); b.blit(head, x0 - 7 - head.w, cy - 20);
     const on = (i, j) => m.get(i, j) !== 0;
     for (let y = 0; y < H0; y++) for (let i = 0; i < W0; i++) {
