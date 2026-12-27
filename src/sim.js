@@ -8,6 +8,7 @@ import { initDiplomacy, tickDiplomacy, foe, surprise, trade, like, others, start
 import { initEconomy, tickEconomy, tech } from './economy.js';
 import { initFolk, tickFolk, staff, worked } from './folk.js';
 import { initStealth, tickStealth, visible } from './stealth.js';
+import { WEATHER, setWeather, tickWeather } from './weather.js';
 import { createFog } from './fog.js';
 
 const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
@@ -36,6 +37,7 @@ export function createWorld(seed) {
     army.forEach((type, i) => spawn(w, type, t.owner, at[i][0] + 0.5, at[i][1] + 0.5));
   }
   updateBonus(w);
+  setWeather(w, 'clear');
   initDiplomacy(w);
   initEconomy(w);
   initFolk(w);
@@ -394,7 +396,9 @@ function strike(w, u, t) {
   u.flip = t.x < u.x;
   let dmg = s.dmg * (s.beats === t.type ? BONUS : 1) * (1 + (w.clans[u.owner]?.bonus.iron ?? 0) * RESOURCES.iron.dmg) * (1 + tech(w, u.owner, 'blades'));
   if (t.kind === 'town' && s.range > 2) dmg *= 0.6;
-  if (s.range > 2) shoot(w, u, t, dmg);
+  // no vento a flecha do arqueiro pode cair ao lado: mira um ponto do chão, que não sofre dano
+  const miss = u.type === 'bow' && w.rng() < (WEATHER[w.weather.type].miss ?? 0);
+  if (s.range > 2) shoot(w, u, miss ? { x: t.x + 1.5, y: t.y + 0.4 } : t, dmg);
   else damage(w, t, dmg, u);
 }
 
@@ -421,7 +425,7 @@ function nearestEnemy(w, u, radius, reach) {
 function walk(w, u, tx, ty) {
   const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy);
   if (d < 0.01) return;
-  const slow = w.map.tiles[idx(u.x | 0, u.y | 0)] === FOREST ? 0.7 : 1;
+  const slow = (w.map.tiles[idx(u.x | 0, u.y | 0)] === FOREST ? 0.7 : 1) * (u.type === 'ship' ? 1 : WEATHER[w.weather.type].speed ?? 1);
   const s = Math.min(d, UNITS[u.type].speed * slow * DT * (u.type === 'ship' ? 1 + w.clans[u.owner].bonus.timber * RESOURCES.timber.speed + tech(w, u.owner, 'sails') : 1));
   u.moving = true;
   if (Math.abs(dx) > 0.05) u.flip = dx < 0;
@@ -630,6 +634,7 @@ function heal(w, u) {
 export function tick(w) {
   if (w.winner !== null) return;
   w.time += DT;
+  tickWeather(w);
   tickDiplomacy(w, DT);
   tickEconomy(w, DT);
   w.clans.forEach((c, o) => { if (c.alive) c.silver += income(w, o) * c.boost * DT; });

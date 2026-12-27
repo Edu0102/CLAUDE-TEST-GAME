@@ -28,6 +28,13 @@ Quando o Ragnarök definitivo começa, todos os menus e painéis ficam vermelhos
 
 Dentro da floresta e logo atrás dos picos, uma tropa fica escondida: os outros clãs não a veem nem a atacam até chegarem a 2,5 tiles dela. Quem ataca aparece por 4 segundos. Vale para todos os clãs, com ou sem névoa. As suas tropas escondidas ficam translúcidas, e o painel mostra quantas são.
 
+## Clima
+
+O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que duram de 45 a 75. Vale para todos os clãs; o ícone ao lado do relógio mostra o tempo atual.
+
+- **Chuva:** tropas em terra andam 20% mais devagar e a produção de comida sobe 50%. Drakkars não mudam.
+- **Ventania:** a floresta não esconde mais ninguém (os picos, sim) e os arqueiros erram 1 em cada 4 flechas. Cidades e drakkars atiram normalmente.
+
 ## Controles
 
 | Ação | Comando |
@@ -88,7 +95,7 @@ Para repetir um mapa, use `?seed=6` no endereço.
 |---|---|
 | `config.js` | Números do jogo: tropas, cidades, focos |
 | `map.js`, `path.js` | Ilhas e rotas |
-| `sim.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `ai.js` | Regras, relações, estoque e pesquisas, cidadãos, emboscadas e clãs de IA, sem depender do navegador |
+| `sim.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `ai.js` | Regras, relações, estoque e pesquisas, cidadãos, emboscadas, clima e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `fog.js` | O que o jogador enxerga com a névoa |
 | `render.js`, `hud.js`, `main.js` | Tela, interface e controles |

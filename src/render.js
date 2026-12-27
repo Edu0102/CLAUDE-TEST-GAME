@@ -60,6 +60,7 @@ export function createRenderer(canvas, overlay) {
   const o = overlay.getContext('2d');
   const view = { x: 0, y: 0, zoom: innerWidth > 1700 ? 3 : 2, w: 0, h: 0 };
   let world, terrain, scenery, mini, shake = 0, fog = null, veil, haze, mist;
+  let wet = 0, gust = 0; // 0 a 1: quanto de chuva e de vento aparece agora
   let bits = [], ghosts = [], marks = [], stains = [];
   const RED = ['#8f1f28', '#b52a2c', '#d8413a'];
   const STAIN_LIFE = 40; // segundos até a mancha sumir
@@ -153,7 +154,7 @@ export function createRenderer(canvas, overlay) {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (w.map.tiles[idx(x, y)] !== FOREST) continue;
       const jx = Math.round((hash2(x, y, 11) - 0.5) * 7), jy = Math.round((hash2(x, y, 12) - 0.5) * 6);
-      scenery[y].push({ s: art.treeSprite((hash2(x, y, 9) * 4) | 0), x: x * TILE + 8 + jx, y: y * TILE + 14 + jy });
+      scenery[y].push({ s: art.treeSprite((hash2(x, y, 9) * 4) | 0), tree: (hash2(x, y, 9) * 4) | 0, x: x * TILE + 8 + jx, y: y * TILE + 14 + jy });
     }
     const colors = { [DEEP]: '#1b3354', [SHALLOW]: '#2f6b80', [SAND]: '#d9c08c', [FOREST]: '#2f5a45', [ROCK]: '#7f8794' };
     mini = make(W, H, (c) => {
@@ -229,6 +230,29 @@ export function createRenderer(canvas, overlay) {
     put(s, x, y + bob);
     if (world.time - u.hurt < 0.08) g.drawImage(silhouette(s.canvas), Math.round(x) - s.ax, Math.round(y + bob) - s.ay);
     if (ship && u.moving && Math.random() < 0.3) bits.push({ x: x + (u.flip ? 18 : -18), y: y + 3 + Math.random() * 5, vx: 0, vy: 0, g: 0, t: 0, life: 0.9, c: '#a9d6d6', s: 1 });
+    g.globalAlpha = 1;
+  }
+
+  // gotas e rajadas presas à tela, espalhadas por sorteio fixo
+  function drawSky(vx, vy, time) {
+    const area = view.w * view.h, fall = (i, speed, size, n) => (hash2(i, n) * size + time * speed * (0.8 + hash2(i, n, 7) * 0.4)) % size;
+    if (wet) {
+      g.globalAlpha = 0.45 * wet;
+      g.fillStyle = '#b9d6ea';
+      for (let i = 0; i < area / 900; i++) {
+        const y = fall(i, 330, view.h + 12, 1) - 6, x = (((hash2(i, 2) * view.w - y * 0.25) % view.w) + view.w) % view.w;
+        g.fillRect(vx + Math.round(x), vy + Math.round(y), 1, 3);
+        g.fillRect(vx + Math.round(x) - 1, vy + Math.round(y) + 3, 1, 3);
+      }
+    }
+    if (gust) {
+      g.globalAlpha = 0.3 * gust;
+      g.fillStyle = '#eef4f4';
+      for (let i = 0; i < area / 12000; i++) {
+        const x = fall(i, 260, view.w + 60, 3) - 30, y = hash2(i, 4) * view.h + Math.sin(x * 0.02 + i) * 5;
+        for (let d = 0; d < 26; d++) g.fillRect(vx + Math.round(x) + d, vy + Math.round(y + Math.sin(d * 0.16 + i) * 1.6), 1, 1);
+      }
+    }
     g.globalAlpha = 1;
   }
 
@@ -312,7 +336,17 @@ export function createRenderer(canvas, overlay) {
     for (const u of allUnits) if (seen(u.x, u.y, 3)) items.push({ u, z: u.y * TILE });
     for (const f of world.folk) if (!f.aboard && seen(f.x, f.y, 3) && (!fog || fog.shows(f))) items.push({ f, z: f.y * TILE });
     items.sort((a, b) => (a.z ?? a.y) - (b.z ?? b.y));
+    // a chuva e o vento chegam e vão embora aos poucos
+    const ease = (v, on) => Math.max(0, Math.min(1, v + (on ? dt : -dt) / 2));
+    wet = ease(wet, world.weather.type === 'rain');
+    gust = ease(gust, world.weather.type === 'wind');
+    const sway = (i) => Math.round(gust * (calm.matches ? 2 : 2 + 1.6 * Math.sin(time * 3.2 - i.x * 0.03 + i.y * 0.02)));
     for (const i of items) {
+      if (gust && i.tree !== undefined) {
+        put(art.treeSprite(i.tree, sway(i)), i.x, i.y);
+        if (!calm.matches && Math.random() < 0.004 * gust) bits.push({ x: i.x, y: i.y - 14, vx: 60 + Math.random() * 40, vy: -4, g: 12, t: 0, life: 1.6, c: Math.random() < 0.5 ? '#5f8f5a' : '#3f6d4c', s: 1 });
+        continue;
+      }
       if (i.u) { drawUnit(i.u, k, time); continue; }
       if (i.f) { drawFolk(i.f, k, time); continue; }
       put(i.s, i.x, i.y);
@@ -352,7 +386,7 @@ export function createRenderer(canvas, overlay) {
     bits = bits.filter((b) => b.t < b.life);
 
     // luz do dia e janelas acesas
-    const [lr, lg, lb] = light(world.time);
+    const [lr, lg, lb] = light(world.time).map((c, i) => Math.round(c * (1 - wet * [0.24, 0.18, 0.1][i])));
     g.globalCompositeOperation = 'multiply';
     g.fillStyle = `rgb(${lr},${lg},${lb})`;
     g.fillRect(vx, vy, view.w, view.h);
@@ -368,6 +402,7 @@ export function createRenderer(canvas, overlay) {
     }
     g.globalCompositeOperation = 'source-over';
     if (fog) { drift(dt); g.drawImage(veil, 0, 0, WORLD_W, WORLD_H); }
+    if (!calm.matches) drawSky(vx, vy, time);
 
     for (const u of allUnits) {
       if (!seen(u.x, u.y) || (u.hp >= u.maxHp && !selected.has(u) && u !== hover)) continue;

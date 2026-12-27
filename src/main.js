@@ -1,3 +1,4 @@
+import { WEATHER } from './weather.js';
 import { DT, TILE, W, H, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH } from './config.js';
 import {
   createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall,
@@ -297,6 +298,8 @@ function onEvent(e) {
   } else if (e.type === 'ragnarok') {
     hud.toast(e.final ? 'Ragnarök: todos os pactos caíram, todos estão em guerra, as muralhas enfraquecem e o limite de tropas encolhe aos poucos' : 'Ragnarök: todos em guerra desde já. Faça as pazes com os três clãs para encerrá-lo', { life: 12000 });
     sound.play('horn');
+  } else if (e.type === 'weather') {
+    hud.toast(e.now === 'clear' ? 'O tempo abriu' : `${WEATHER[e.now].name}: ${WEATHER[e.now].hint}`, { color: '#9cc7e6' });
   } else if (e.type === 'truce') {
     hud.toast('O Ragnarök recuou: as muralhas voltam a resistir. Em 15 minutos ele retorna, e aí será definitivo', { color: '#f0c463', life: 12000 });
     sound.play('victory');
@@ -322,6 +325,9 @@ function newWorld(seed) {
 const anySeed = () => (Math.random() * 1e9) | 0;
 function start(mode, fog) {
   setMode(game.w, mode, fog);
+  // provisório, só para testar o clima: ?clima=chuva ou ?clima=vento
+  const sky = { chuva: 'rain', vento: 'wind' }[new URLSearchParams(location.search).get('clima')];
+  if (sky) game.w.weather = { type: sky, until: Infinity };
   if (fog) r.setFog(game.fog = game.w.fog[0]);
   game.started = true;
   hud.hide();
