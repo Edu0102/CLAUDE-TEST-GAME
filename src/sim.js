@@ -1,0 +1,514 @@
+import {
+  DT, W, H, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, FOCUS, RAGNAROK,
+} from './config.js';
+import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
+import { flowField, nextStep, lineClear, spots } from './path.js';
+import { think } from './ai.js';
+
+const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
+const TOWN_RANGE = 6.5;
+const REPAIR_DELAY = 8;
+const BOARD_WAIT = 40;
+
+export function createWorld(seed) {
+  const map = makeMap(seed);
+  const w = {
+    seed, map, rng: makeRng(seed ^ 0x5eed), time: 0, nextId: 1, units: [], arrows: [], events: [],
+    fields: new Map(), winner: null,
+    clans: CLANS.map((c) => ({ style: c.style, silver: 200, alive: true, stats: { kills: 0, lost: 0, captured: 0 } })),
+  };
+  w.towns = map.towns.map((t, i) => {
+    const level = t.owner === NEUTRAL && i % 3 === 0 ? 1 : 0;
+    return {
+      ...t, id: w.nextId++, kind: 'town', tx: t.x, ty: t.y, x: t.x + 0.5, y: t.y + 0.5,
+      level, grow: 0, focus: 'eco', hp: LEVELS[level].hp, queue: [], progress: 0, rally: null, cd: 0, lastHit: -99,
+    };
+  });
+  for (const t of w.towns) {
+    const army = t.owner === NEUTRAL ? Array.from({ length: 3 + t.level * 2 }, () => START_ARMY[(w.rng() * 4) | 0]) : START_ARMY;
+    const at = spots(map, t.region, t.tx, t.ty + 3, army.length);
+    army.forEach((type, i) => spawn(w, type, t.owner, at[i][0] + 0.5, at[i][1] + 0.5));
+  }
+  return w;
+}
+
+export function spawn(w, type, owner, x, y) {
+  const u = {
+    id: w.nextId++, kind: 'unit', type, owner, x, y, hp: UNITS[type].hp, maxHp: UNITS[type].hp,
+    region: type === 'ship' ? 0 : w.map.region[idx(x | 0, y | 0)],
+    order: null, queue: [], target: null, home: { x, y }, cd: 0, scan: w.rng() * 0.4,
+    flip: false, moving: false, struck: -9, hurt: -9, cargo: type === 'ship' ? [] : null,
+  };
+  w.units.push(u);
+  return u;
+}
+
+// ---------- consultas ----------
+export const maxHp = (t) => (t.kind === 'town' ? LEVELS[t.level].hp * FOCUS[t.focus].hp : t.maxHp);
+export const townsOf = (w, o) => w.towns.filter((t) => t.owner === o);
+export const popCap = (w, o) => Math.min(POP_MAX, 4 + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].pop, 0));
+export const popUsed = (w, o) => w.units.reduce((s, u) => s + (u.owner === o ? 1 + (u.cargo?.length ?? 0) : 0), 0)
+  + townsOf(w, o).reduce((s, t) => s + t.queue.length, 0);
+export const income = (w, o) => 1 + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].silver * FOCUS[t.focus].silver, 0);
+export const costOf = (town, type) => Math.round(UNITS[type].cost * FOCUS[town.focus].cost);
+export const alive = (e) => e.hp > 0 && !e.aboard;
+
+// distância até a borda do alvo
+export function gap(a, b) {
+  if (b.kind === 'town') return Math.hypot(Math.max(Math.abs(a.x - b.x) - 1.5, 0), Math.max(Math.abs(a.y - b.y) - 1.5, 0));
+  return Math.max(0, Math.hypot(a.x - b.x, a.y - b.y) - (b.type === 'ship' ? 0.9 : 0) - (a.type === 'ship' ? 0.9 : 0));
+}
+
+function field(w, region, key, seeds) {
+  let f = w.fields.get(key);
+  if (!f) {
+    f = flowField(w.map, region, seeds());
+    if (w.fields.size > 80) w.fields.delete(w.fields.keys().next().value);
+    w.fields.set(key, f);
+  }
+  return f;
+}
+const fieldTo = (w, region, x, y) => field(w, region, `${region}:${x},${y}`, () => [[x, y]]);
+const ring = (t) => {
+  const out = [];
+  for (let d = -2; d <= 2; d++) out.push([t.tx + d, t.ty - 2], [t.tx + d, t.ty + 2], [t.tx - 2, t.ty + d], [t.tx + 2, t.ty + d]);
+  return out;
+};
+
+// região de terra sob o ponto (ou logo ao lado, se clicou em casa ou pedra); 0 = mar
+export function landAt(w, x, y) {
+  if (!inside(x, y)) return 0;
+  const r = w.map.region[idx(x, y)];
+  if (r >= 0) return r;
+  for (let d = 1; d < 8; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
+    if (inside(x + dx, y + dy) && w.map.region[idx(x + dx, y + dy)] > 0) return w.map.region[idx(x + dx, y + dy)];
+  }
+  return 0;
+}
+
+// ---------- ordens (jogador e IA usam as mesmas) ----------
+function give(u, order, queue) {
+  if (queue && u.order) { u.queue.push(order); return; }
+  u.queue = [];
+  u.order = order;
+  u.target = null;
+}
+
+export function orderStop(units) {
+  for (const u of units) { u.order = null; u.queue = []; u.target = null; u.home = { x: u.x, y: u.y }; }
+}
+
+function formation(w, units, region, x, y, attack, queue) {
+  if (!units.length) return;
+  const list = spots(w.map, region, x, y, units[0].type === 'ship' ? units.length * 9 : units.length);
+  if (!list.length) return;
+  const step = units[0].type === 'ship' ? 9 : 1;
+  // quem está mais perto do destino fica com a frente
+  const sorted = units.slice().sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+  sorted.forEach((u, i) => {
+    const [sx, sy] = list[Math.min(i * step, list.length - 1)];
+    give(u, { type: 'move', attack, x: sx + 0.5, y: sy + 0.5, fx: list[0][0], fy: list[0][1] }, queue);
+  });
+}
+
+// Devolve null se deu certo ou um aviso para o jogador
+export function orderMove(w, units, x, y, { attack = false, queue = false } = {}) {
+  x = Math.max(0, Math.min(W - 1, Math.floor(x)));
+  y = Math.max(0, Math.min(H - 1, Math.floor(y)));
+  const region = landAt(w, x, y);
+  const ships = units.filter((u) => u.type === 'ship');
+  const troops = units.filter((u) => u.type !== 'ship');
+  if (region > 0) {
+    const empty = ships.filter((s) => !s.cargo.length);
+    for (const s of ships) if (s.cargo.length) give(s, unloadOrder(w, region, x, y, null), queue);
+    formation(w, troops.filter((u) => u.region === region), region, x, y, attack, queue);
+    const away = troops.filter((u) => u.region !== region);
+    if (away.length) return ferry(w, away, region, x, y, null);
+    const c = nearestCoast(w.map, region, x, y);
+    formation(w, empty, 0, c.wx, c.wy, attack, queue);
+    return null;
+  }
+  formation(w, ships, 0, x, y, attack, queue);
+  for (const [r, group] of Map.groupBy(troops, (u) => u.region)) {
+    const c = nearestCoast(w.map, r, x, y);
+    formation(w, group, r, c.lx, c.ly, attack, queue);
+  }
+  return null;
+}
+
+export function orderAttack(w, units, target, queue = false) {
+  const away = [];
+  for (const u of units) {
+    if (target.region > 0 && u.type === 'ship' && u.cargo.length) give(u, unloadOrder(w, target.region, target.x, target.y, target), queue);
+    else if (target.region > 0 && u.region > 0 && u.region !== target.region) away.push(u);
+    else give(u, { type: 'attack', target }, queue);
+  }
+  return away.length ? ferry(w, away, target.region, target.x, target.y, target) : null;
+}
+
+const unloadOrder = (w, region, x, y, target) => ({ type: 'unload', pair: nearestCoast(w.map, region, x, y), region, x, y, target });
+const boarding = (w, ship) => w.units.filter((u) => u.order?.type === 'board' && u.order.ship === ship);
+
+export function orderBoard(w, units, ship, then = null) {
+  const troops = units.filter((u) => u.type !== 'ship');
+  if (!troops.length) return null;
+  const fleet = [ship, ...w.units.filter((s) => s !== ship && s.type === 'ship' && s.owner === ship.owner && !s.order
+    && Math.hypot(s.x - ship.x, s.y - ship.y) < 10)];
+  let left = troops;
+  for (const s of fleet) {
+    const room = UNITS.ship.cap - s.cargo.length - boarding(w, s).filter((u) => !troops.includes(u)).length;
+    if (room <= 0 || !left.length) continue;
+    const region = left[0].region;
+    const crew = left.filter((u) => u.region === region).slice(0, room);
+    left = left.filter((u) => !crew.includes(u));
+    sendCrew(w, crew, s, then);
+  }
+  return left.length ? `${left.length} ficaram em terra: cada drakkar leva ${UNITS.ship.cap}` : null;
+}
+
+function sendCrew(w, crew, ship, then) {
+  const cx = crew.reduce((s, u) => s + u.x, 0) / crew.length, cy = crew.reduce((s, u) => s + u.y, 0) / crew.length;
+  const pair = nearestCoast(w.map, crew[0].region, (cx + ship.x) / 2, (cy + ship.y) / 2);
+  give(ship, { type: 'pickup', pair, then });
+  for (const u of crew) give(u, { type: 'board', ship, pair });
+}
+
+// Travessia automática: navios livres buscam as tropas e desembarcam no destino
+export function ferry(w, troops, region, x, y, target) {
+  const owner = troops[0].owner;
+  let left = troops.slice();
+  while (left.length) {
+    const from = left[0];
+    const free = w.units.filter((s) => s.type === 'ship' && s.owner === owner && !s.order && !s.cargo.length);
+    if (!free.length) break;
+    const ship = free.reduce((a, b) => (Math.hypot(a.x - from.x, a.y - from.y) <= Math.hypot(b.x - from.x, b.y - from.y) ? a : b));
+    const crew = left.filter((u) => u.region === from.region).slice(0, UNITS.ship.cap);
+    left = left.filter((u) => !crew.includes(u));
+    sendCrew(w, crew, ship, unloadOrder(w, region, x, y, target));
+  }
+  if (!left.length) return null;
+  return left.length === troops.length ? 'Sem drakkar livre: construa um em uma cidade sua' : `${left.length} sem lugar: faltam drakkars`;
+}
+
+export function recruit(w, town, type) {
+  const clan = w.clans[town.owner], cost = costOf(town, type);
+  if (town.queue.length >= QUEUE_MAX) return 'Fila de recrutamento cheia';
+  if (popUsed(w, town.owner) >= popCap(w, town.owner)) return 'Sem espaço: suas cidades precisam crescer';
+  if (clan.silver < cost) return 'Prata insuficiente';
+  clan.silver -= cost;
+  town.queue.push({ type, cost });
+  return null;
+}
+
+export function cancelRecruit(w, town, i) {
+  const [q] = town.queue.splice(i, 1);
+  if (!q) return;
+  w.clans[town.owner].silver += q.cost;
+  if (i === 0) town.progress = 0;
+}
+
+export function setFocus(town, focus) {
+  const frac = town.hp / maxHp(town);
+  town.focus = focus;
+  town.hp = frac * maxHp(town);
+}
+
+// ---------- combate ----------
+export const siege = (w) => 1 + Math.max(0, w.time - RAGNAROK) / 240;
+
+function damage(w, target, amount, from) {
+  if (target.hp <= 0) return;
+  if (target.kind === 'town') amount *= siege(w);
+  target.hp -= amount;
+  target.hurt = target.lastHit = w.time;
+  target.hitBy = from.owner;
+  w.events.push({ type: 'hit', x: target.x, y: target.y, target, from });
+  if (target.hp > 0) return;
+  if (target.kind === 'town') capture(w, target, from.owner);
+  else kill(w, target, from.owner);
+}
+
+function kill(w, u, by) {
+  const lost = 1 + (u.cargo?.length ?? 0);
+  u.hp = 0;
+  if (w.clans[by]) w.clans[by].stats.kills += lost;
+  if (w.clans[u.owner]) w.clans[u.owner].stats.lost += lost;
+  for (const c of u.cargo ?? []) c.hp = 0;
+  w.events.push({ type: 'death', x: u.x, y: u.y, unit: u });
+}
+
+function capture(w, t, by) {
+  const from = t.owner;
+  Object.assign(t, { owner: by, level: Math.max(0, t.level - 1), grow: 0, queue: [], progress: 0, rally: null, focus: 'eco' });
+  t.hp = maxHp(t) * 0.45;
+  if (w.clans[by]) w.clans[by].stats.captured++;
+  w.events.push({ type: 'capture', x: t.x, y: t.y, town: t, from, by });
+  // flechas e ordens antigas não podem ferir a cidade recém-tomada pelo próprio clã
+  w.arrows = w.arrows.filter((a) => a.target !== t);
+  if (from === NEUTRAL || townsOf(w, from).length) return;
+  w.clans[from].alive = false;
+  for (const u of w.units) if (u.owner === from) { u.hp = 0; for (const c of u.cargo ?? []) c.hp = 0; w.events.push({ type: 'death', x: u.x, y: u.y, unit: u }); }
+  w.events.push({ type: 'fall', clan: from, by });
+  const left = w.clans.flatMap((c, i) => (c.alive ? [i] : []));
+  if (left.length === 1) w.winner = left[0];
+}
+
+function shoot(w, from, target, dmg) {
+  const d = Math.hypot(target.x - from.x, target.y - from.y);
+  w.arrows.push({ x0: from.x, y0: from.y, x: from.x, y: from.y, target, dmg, from: { owner: from.owner }, t: 0, dur: Math.max(0.12, d / 13) });
+  w.events.push({ type: 'arrow', x: from.x, y: from.y });
+}
+
+function strike(w, u, t) {
+  const s = UNITS[u.type];
+  u.cd = s.cd;
+  u.struck = w.time;
+  u.flip = t.x < u.x;
+  let dmg = s.dmg * (s.beats === t.type ? BONUS : 1);
+  if (t.kind === 'town' && s.range > 2) dmg *= 0.6;
+  if (s.range > 2) shoot(w, u, t, dmg);
+  else damage(w, t, dmg, u);
+}
+
+const hostile = (u, t) => t && alive(t) && t.owner !== u.owner;
+
+function nearestEnemy(w, u, radius, reach) {
+  let best = null, bd = radius;
+  for (const e of w.units) {
+    if (e.owner === u.owner || e.hp <= 0) continue;
+    const d = gap(u, e);
+    if (d < bd && reach(e, d)) { bd = d; best = e; }
+  }
+  if (best || u.kind === 'town' || u.owner === NEUTRAL) return best;
+  for (const e of w.towns) {
+    if (e.owner === u.owner) continue;
+    const d = gap(u, e);
+    if (d < bd && reach(e, d)) { bd = d; best = e; }
+  }
+  return best;
+}
+
+// ---------- movimento ----------
+function walk(w, u, tx, ty) {
+  const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy);
+  if (d < 0.01) return;
+  const slow = w.map.tiles[idx(u.x | 0, u.y | 0)] === FOREST ? 0.7 : 1;
+  const s = Math.min(d, UNITS[u.type].speed * slow * DT);
+  u.moving = true;
+  if (Math.abs(dx) > 0.05) u.flip = dx < 0;
+  nudge(w, u, (dx / d) * s, (dy / d) * s);
+}
+
+function nudge(w, u, dx, dy) {
+  const ok = (x, y) => inside(x | 0, y | 0) && w.map.region[idx(x | 0, y | 0)] === u.region;
+  if (ok(u.x + dx, u.y + dy)) { u.x += dx; u.y += dy; }
+  else if (ok(u.x + dx, u.y)) u.x += dx;
+  else if (ok(u.x, u.y + dy)) u.y += dy;
+}
+
+// true quando chegou (ou quando a multidão não deixa chegar mais perto)
+function goTo(w, u, o, x, y, fx = Math.floor(x), fy = Math.floor(y)) {
+  const d = Math.hypot(x - u.x, y - u.y);
+  if (d < 0.12) return true;
+  if (d < (u.type === 'ship' ? 4 : 2.5)) {
+    if (!(d > (o.best ?? Infinity) - 0.05)) { o.best = d; o.since = w.time; }
+    else if (w.time - o.since > 0.8) return true;
+  }
+  if (d < 6 && lineClear(w.map, u.region, u.x, u.y, x, y)) { walk(w, u, x, y); return false; }
+  o.field ??= fieldTo(w, u.region, fx, fy);
+  const step = nextStep(w.map, u.region, o.field, u.x | 0, u.y | 0);
+  if (!step) return true;
+  walk(w, u, step[0] + 0.5, step[1] + 0.5);
+  return false;
+}
+
+// persegue e golpeia; false quando não há como alcançar
+function fight(w, u, o, t) {
+  const s = UNITS[u.type], d = gap(u, t);
+  if (d <= s.range) {
+    if (u.cd <= 0) strike(w, u, t);
+    return true;
+  }
+  if (t.region !== u.region) {
+    if (!o.coast || w.time > o.coastT) {
+      const c = nearestCoast(w.map, u.region || t.region, t.x, t.y);
+      if (!c) return false;
+      o.coast = u.region ? [c.lx, c.ly] : [c.wx, c.wy];
+      o.coastT = w.time + 1;
+      o.field = null;
+    }
+    return !goTo(w, u, o, o.coast[0] + 0.5, o.coast[1] + 0.5);
+  }
+  if (d < 6 && lineClear(w.map, u.region, u.x, u.y, t.x, t.kind === 'town' ? t.y + 2 * Math.sign(u.y - t.y || 1) : t.y)) { walk(w, u, t.x, t.y); return true; }
+  const f = t.kind === 'town' ? field(w, t.region, `t${t.id}`, () => ring(t)) : fieldTo(w, u.region, t.x | 0, t.y | 0);
+  const step = nextStep(w.map, u.region, f, u.x | 0, u.y | 0);
+  if (step) walk(w, u, step[0] + 0.5, step[1] + 0.5);
+  else walk(w, u, t.x, t.y);
+  return true;
+}
+
+function finish(u) {
+  u.order = u.queue.shift() ?? null;
+  u.target = null;
+  u.home = { x: u.x, y: u.y };
+}
+
+function act(w, u) {
+  const o = u.order, s = UNITS[u.type];
+  const scan = () => {
+    if (hostile(u, u.target) && gap(u, u.target) < AGGRO + 2) return u.target;
+    u.target = null;
+    if (w.time < u.scan) return null;
+    u.scan = w.time + 0.35;
+    // sem ordem, navio não persegue; tropas ficam perto do posto
+    const reach = (e, d) => d <= s.range || (e.region === u.region && u.region > 0
+      && (o || Math.hypot(e.x - u.home.x, e.y - u.home.y) < AGGRO + 2) && (o || e.kind !== 'town'));
+    return (u.target = nearestEnemy(w, u, AGGRO, reach));
+  };
+
+  if (!o) {
+    const t = scan();
+    if (t && (gap(u, t) <= s.range || (u.region > 0 && Math.hypot(t.x - u.home.x, t.y - u.home.y) < AGGRO + 3))) {
+      if (!fight(w, u, (u.chase ??= {}), t)) u.target = null;
+    } else {
+      u.target = null;
+      if (Math.hypot(u.x - u.home.x, u.y - u.home.y) > 2.2) { if (goTo(w, u, (u.back ??= {}), u.home.x, u.home.y)) u.home = { x: u.x, y: u.y }; } else u.back = null;
+    }
+    return;
+  }
+  if (o.type === 'move') {
+    const t = o.attack ? scan() : null;
+    if (t && fight(w, u, (u.chase ??= {}), t)) { o.field = null; o.best = undefined; return; }
+    if (goTo(w, u, o, o.x, o.y, o.fx, o.fy)) finish(u);
+  } else if (o.type === 'attack') {
+    if (!hostile(u, o.target) || !fight(w, u, o, o.target)) finish(u);
+  } else if (o.type === 'board') {
+    const ship = o.ship;
+    if (ship.hp <= 0 || ship.cargo.length >= UNITS.ship.cap || (ship.order?.pair !== o.pair && gap(u, ship) > 3)) return finish(u);
+    // a praia lota: quem chegou o mais perto que dá também sobe
+    const reach = goTo(w, u, o, o.pair.lx + 0.5, o.pair.ly + 0.5) ? 7 : 3.2;
+    if (Math.hypot(u.x - ship.x, u.y - ship.y) < reach) {
+      u.aboard = true;
+      u.order = null;
+      u.queue = [];
+      ship.cargo.push(u);
+      w.events.push({ type: 'splash', x: ship.x, y: ship.y, owner: u.owner });
+    }
+  } else if (o.type === 'pickup') {
+    const there = o.there || goTo(w, u, o, o.pair.wx + 0.5, o.pair.wy + 0.5);
+    if (there) o.there ??= w.time;
+    // parte sem os atrasados depois de esperar o bastante
+    if (there && (!boarding(w, u).length || (u.cargo.length && w.time - o.there > BOARD_WAIT))) {
+      if (o.then && u.cargo.length) u.order = o.then;
+      else finish(u);
+    }
+  } else if (o.type === 'unload') {
+    if (goTo(w, u, o, o.pair.wx + 0.5, o.pair.wy + 0.5)) land(w, u, o);
+  }
+}
+
+function land(w, ship, o) {
+  const crew = ship.cargo;
+  ship.cargo = [];
+  const at = spots(w.map, o.region, o.pair.lx, o.pair.ly, crew.length);
+  crew.forEach((u, i) => {
+    Object.assign(u, { aboard: false, region: o.region, x: at[i][0] + 0.5, y: at[i][1] + 0.5, order: null, queue: [], target: null });
+    u.home = { x: u.x, y: u.y };
+    w.units.push(u);
+  });
+  w.events.push({ type: 'splash', x: ship.x, y: ship.y, owner: ship.owner });
+  if (o.target && o.target.owner !== ship.owner && o.target.hp > 0) orderAttack(w, crew, o.target);
+  else formation(w, crew, o.region, Math.floor(o.x), Math.floor(o.y), true, false);
+  finish(ship);
+}
+
+function separate(w) {
+  const us = w.units;
+  for (let i = 0; i < us.length; i++) {
+    const a = us[i], r = a.type === 'ship' ? 2 : 0.72;
+    for (let j = i + 1; j < us.length; j++) {
+      const b = us[j];
+      if (a.region !== b.region) continue;
+      // navio em viagem passa pelos outros, senão um parado fecha o canal
+      if (r === 2 && (a.moving || b.moving)) continue;
+      let dx = b.x - a.x, dy = b.y - a.y;
+      if (dx > r || dx < -r || dy > r || dy < -r) continue;
+      let d = Math.hypot(dx, dy);
+      if (d >= r) continue;
+      if (d < 0.01) { dx = ((a.id * 7) % 5) - 2.5; dy = ((a.id * 3) % 5) - 2.5; d = Math.hypot(dx, dy); }
+      const p = ((r - Math.min(d, r)) * 0.25) / d;
+      nudge(w, a, -dx * p, -dy * p);
+      nudge(w, b, dx * p, dy * p);
+    }
+  }
+}
+
+function tickTown(w, t) {
+  const L = LEVELS[t.level], F = FOCUS[t.focus], clan = w.clans[t.owner];
+  if (clan) clan.silver += L.silver * F.silver * DT;
+  if (w.time - t.lastHit > REPAIR_DELAY) {
+    t.hp = Math.min(maxHp(t), t.hp + maxHp(t) * 0.005 * F.repair * DT);
+    // aldeias neutras crescem devagar e só até Vila
+    if (clan || t.level < 1) t.grow += DT * (clan ? F.grow : 0.25);
+    if (t.grow >= L.grow) {
+      const frac = t.hp / maxHp(t);
+      t.level++;
+      t.grow = 0;
+      t.hp = frac * maxHp(t);
+      w.events.push({ type: 'levelup', x: t.x, y: t.y, town: t });
+    }
+  }
+  t.cd -= DT;
+  if (t.cd <= 0) {
+    t.cd = 0.3;
+    const e = nearestEnemy(w, t, TOWN_RANGE, () => true);
+    if (e) { t.cd = 1.1; shoot(w, t, e, L.dmg * F.dmg); }
+  }
+  const q = t.queue[0];
+  if (!q) return;
+  t.progress += (DT * F.train) / UNITS[q.type].train;
+  if (t.progress < 1) return;
+  t.queue.shift();
+  t.progress = 0;
+  const [sx, sy] = q.type === 'ship' ? [t.dock.wx, t.dock.wy] : [t.tx, t.ty + 2];
+  const u = spawn(w, q.type, t.owner, sx + 0.5, sy + 0.5);
+  w.events.push({ type: 'trained', x: u.x, y: u.y, unit: u, town: t });
+  if (t.rally) orderMove(w, [u], t.rally.x, t.rally.y);
+  else if (q.type !== 'ship') {
+    const list = spots(w.map, t.region, t.tx, t.ty + 4, 12);
+    const [x, y] = list[(w.rng() * list.length) | 0];
+    orderMove(w, [u], x, y);
+  }
+}
+
+function heal(w, u) {
+  if (u.owner === NEUTRAL || u.hp >= u.maxHp || w.time - u.hurt < REPAIR_DELAY) return;
+  for (const t of w.towns) if (t.owner === u.owner && Math.hypot(t.x - u.x, t.y - u.y) < 11) { u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.03 * DT); return; }
+}
+
+export function tick(w) {
+  if (w.winner !== null) return;
+  if (w.time < RAGNAROK && w.time + DT >= RAGNAROK) w.events.push({ type: 'ragnarok' });
+  w.time += DT;
+  for (const c of w.clans) if (c.alive) c.silver += DT;
+  for (const t of w.towns) tickTown(w, t);
+  for (const u of w.units.slice()) {
+    if (!alive(u)) continue;
+    u.moving = false;
+    u.cd -= DT;
+    act(w, u);
+    heal(w, u);
+  }
+  separate(w);
+  for (const a of w.arrows.slice()) {
+    a.t += DT;
+    const k = Math.min(1, a.t / a.dur);
+    a.x = a.x0 + (a.target.x - a.x0) * k;
+    a.y = a.y0 + (a.target.y - a.y0) * k;
+    if (k === 1 && alive(a.target) && a.target.owner !== a.from.owner) damage(w, a.target, a.dmg, a.from);
+  }
+  w.arrows = w.arrows.filter((a) => a.t < a.dur);
+  w.units = w.units.filter(alive);
+  const turn = Math.round(w.time / DT) % 40;
+  if (turn % 10 === 0 && w.clans[turn / 10].alive && w.clans[turn / 10].style) think(w, turn / 10);
+}
