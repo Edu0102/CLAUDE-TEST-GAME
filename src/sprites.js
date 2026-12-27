@@ -724,6 +724,20 @@ export function folkSprite(owner, look, frame, flip) {
   });
 }
 
+// mancha de sangue no chão; as grandes são poças de quem morreu
+export function stainSprite(big, look) {
+  return memo(`stain${big ? 1 : 0},${look}`, () => {
+    const b = new Pix(26, 16), n = big ? 5 : 2;
+    const tone = (x, y) => ['#5a1620', '#7a1c24', '#8f2529'][Math.floor(rnd(x + look * 31, y) * 3)];
+    for (let i = 0; i < n; i++) {
+      const a = rnd(look, i) * 6.28, d = big ? rnd(i, look + 9) * 5 : 2, s = big ? 2 + rnd(look + i, 3) * 2.4 : 1.2;
+      b.ell(13 + Math.cos(a) * d, 8 + Math.sin(a) * d * 0.5, s, s * 0.6, tone);
+    }
+    for (let i = 0; i < n + 2; i++) b.set(13 + (rnd(look, i + 40) - 0.5) * (big ? 24 : 12), 8 + (rnd(i + 40, look) - 0.5) * (big ? 13 : 7), tone);
+    return b.sprite(13, 8);
+  });
+}
+
 function manPix(type, c, frame) {
   const b = new Pix(38, 32), ax = 18, F = 28, hit = frame === 'attack';
   const beard = BEARD[type];

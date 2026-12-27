@@ -5,6 +5,7 @@ import {
 import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
+import { bloodMenu } from './teste-sangue.js';
 import { foe, relation } from './diplomacy.js';
 
 const $ = (id) => document.getElementById(id);
@@ -61,6 +62,7 @@ const actions = {
   },
 };
 const hud = createHud(game, actions);
+bloodMenu(game, r);
 
 function alertAtPlace(text, x, y, color) {
   hud.toast(text, { x, y, color });
