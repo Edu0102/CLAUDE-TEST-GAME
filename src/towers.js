@@ -3,9 +3,9 @@ import { missing, pay } from './economy.js';
 
 // Torre arqueira: cada cidade tem dois lugares fixos no mapa. range e sight em tiles, time em segundos de obra
 export const TOWERS = [
-  { cost: { silver: 160, timber: 40 }, time: 20, hp: 400, dmg: 10, range: 7, sight: 14 },
-  { cost: { silver: 240, timber: 80 }, time: 30, hp: 650, dmg: 14, range: 7.5, sight: 16 },
-  { cost: { silver: 360, timber: 120 }, time: 40, hp: 950, dmg: 18, range: 8, sight: 18 },
+  { cost: { silver: 160, timber: 40 }, time: 20, hp: 400, dmg: 10, range: 9, sight: 14 },
+  { cost: { silver: 240, timber: 80 }, time: 30, hp: 650, dmg: 14, range: 9.5, sight: 16 },
+  { cost: { silver: 360, timber: 120 }, time: 40, hp: 950, dmg: 18, range: 10, sight: 18 },
 ];
 const FRAIL = 0.1; // vida da torre no começo da obra
 

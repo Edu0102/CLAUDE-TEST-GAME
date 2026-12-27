@@ -30,9 +30,9 @@ Cada cidade tem 2 lugares para uma torre arqueira, marcados no mapa por uma base
 
 | Nível | Custo | Obra | Vida | Dano | Alcance | Visão |
 |---|---|---|---|---|---|---|
-| 1 | 160 prata, 40 madeira | 20 s | 400 | 10 | 7 | 14 |
-| 2 | 240 prata, 80 madeira | 30 s | 650 | 14 | 7,5 | 16 |
-| 3 | 360 prata, 120 madeira | 40 s | 950 | 18 | 8 | 18 |
+| 1 | 160 prata, 40 madeira | 20 s | 400 | 10 | 9 | 14 |
+| 2 | 240 prata, 80 madeira | 30 s | 650 | 14 | 9,5 | 16 |
+| 3 | 360 prata, 120 madeira | 40 s | 950 | 18 | 10 | 18 |
 
 Só há uma obra por vez em cada cidade; durante a melhoria a torre continua atirando. Ela pode ser destruída, e refazer custa o preço inteiro. Fora de combate, conserta-se sozinha. Quem toma a cidade fica com as torres um nível abaixo, e as de nível 1 caem. Paliçadas a reforçam, flechas a ferem menos e ela não vê tropas escondidas. Os rivais também constroem; aldeias livres, não.
 
