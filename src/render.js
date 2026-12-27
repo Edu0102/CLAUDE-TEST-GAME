@@ -283,9 +283,11 @@ export function createRenderer(canvas, overlay) {
     if (gust) {
       g.globalAlpha = 0.3 * gust;
       g.fillStyle = '#eef4f4';
-      const span = view.w + 60;
+      // a rajada anda pelo mapa; ao sair da tela, volta pelo lado oposto
+      const w = view.w + 60, h = view.h + 20, wrap = (v, size) => ((v % size) + size) % size;
       for (let i = 0; i < (view.w * view.h) / 12000; i++) {
-        const x = (hash2(i, 3) * span + time * 260 * (0.8 + hash2(i, 3, 7) * 0.4)) % span - 30, y = hash2(i, 4) * view.h + Math.sin(x * 0.02 + i) * 5;
+        const wx = hash2(i, 3) * w + time * 260 * (0.8 + hash2(i, 3, 7) * 0.4);
+        const x = wrap(wx - vx, w) - 30, y = wrap(hash2(i, 4) * h - vy, h) - 10 + Math.sin(wx * 0.02 + i) * 5;
         for (let d = 0; d < 26; d++) g.fillRect(vx + Math.round(x) + d, vy + Math.round(y + Math.sin(d * 0.16 + i) * 1.6), 1, 1);
       }
     }
