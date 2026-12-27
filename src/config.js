@@ -35,7 +35,8 @@ export const LEVELS = [
 export const POP_MAX = 100;
 // Ragnarök: a partir daqui as muralhas enfraquecem, para toda partida ter fim
 export const RAGNAROK = 15 * 60;
-export const QUEUE_MAX = 5;
+export const QUEUE_MAX = 10;
+export const SHARE = { mil: 3, def: 2, eco: 1 }; // peso de cada foco no treinamento dividido
 export const SHIP_MAX = 6; // fora do limite de tropas: exército cheio não pode ficar preso na ilha
 
 export const FOCUS = {

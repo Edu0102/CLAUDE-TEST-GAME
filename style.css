@@ -59,16 +59,38 @@ button.off { opacity: .5; }
 kbd { font: 700 11px/1 monospace; background: var(--ink); color: var(--gold); padding: 3px 5px; }
 .town { display: grid; grid-template-columns: auto 1fr; gap: 4px 24px; align-items: center; }
 .town small, .queue small { color: var(--dim); font-weight: 500; }
-.queue { flex: 1; min-width: 200px; flex-wrap: nowrap; padding-left: 8px; }
+.queue { flex: 1; gap: 2px; min-width: 200px; flex-wrap: nowrap; padding-left: 8px; }
 .queue .meter { flex: 1; max-width: 110px; }
 .hire { margin-top: 6px; }
 .hire .cmd { flex: 1; }
-.queue button { padding: 2px 4px; min-height: 30px; display: grid; }
+.queue button { padding: 2px; min-height: 30px; display: grid; place-items: center; }
+.queue button i[data-icon] { width: 18px; height: 18px; }
 #idle { min-height: 40px; display: flex; align-items: center; gap: 6px; box-shadow: inset 0 2px 0 var(--edge); }
 
 button:disabled { opacity: .45; cursor: default; }
 #panel p i[data-icon] { width: 18px; height: 18px; vertical-align: -4px; }
-#offers { position: fixed; top: 66px; right: 8px; display: grid; gap: 6px; width: 300px; z-index: 1; }
+#side { position: fixed; top: 66px; right: 8px; bottom: 192px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+#offers { display: grid; gap: 6px; width: 300px; flex: none; }
+#sheet { scrollbar-color: var(--edge) var(--ink); padding: 10px 14px 14px; min-height: 0; overflow-y: auto; }
+#sheet h2 { margin: 0; font-size: 18px; }
+#sheet h3 { display: flex; align-items: center; gap: 5px; margin: 8px 0 3px; font-size: 12px; color: var(--gold); }
+#sheet h3 i, #sheet td i { width: 18px; height: 18px; }
+#sheet p { margin: 6px 0 0; color: var(--dim); font-weight: 500; font-size: 12px; }
+#sheet [data-why] { min-height: 17px; color: var(--bad); }
+.pick { margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.pick b { min-width: 26px; text-align: center; font-size: 16px; }
+.pick .go { flex: 1; min-width: 200px; white-space: nowrap; }
+.line { display: grid; grid-template-columns: 130px 252px 32px; gap: 6px; align-items: center; margin-bottom: 3px; }
+.line b { color: var(--gold); text-align: right; }
+#sheet .queue { display: flex; gap: 2px; min-width: 0; padding: 0; }
+#sheet table { border-collapse: collapse; font-size: 13px; }
+#sheet th, #sheet td { padding: 4px 8px; text-align: left; border-bottom: 2px solid var(--slate-2); white-space: nowrap; }
+#sheet thead { color: var(--dim); font-size: 12px; }
+#sheet td i { vertical-align: -4px; margin-right: 4px; }
+#sheet td small { margin-left: 4px; }
+#sheet tr.dead { opacity: .45; }
+.views { display: flex; gap: 6px; margin-bottom: 6px; line-height: 1.35; }
+.views button { flex: 1; display: flex; justify-content: center; align-items: center; gap: 6px; }
 .offer { padding: 8px 12px 12px; border-left: 5px solid var(--c); animation: in .18s ease-out; }
 .offer p { margin: 0 0 8px; }
 .offer p i { vertical-align: -7px; margin-right: 4px; }
@@ -77,7 +99,7 @@ button:disabled { opacity: .45; cursor: default; }
 .toast.go:hover { background: var(--slate-2); }
 @keyframes in { from { transform: translateX(-14px); opacity: 0; } }
 
-#screen { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 16px; background: rgba(13, 20, 36, .62); overflow: auto; }
+#screen { z-index: 2; position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 16px; background: rgba(13, 20, 36, .62); overflow: auto; }
 #logo img { image-rendering: pixelated; width: min(807px, 90vw); display: block; }
 #card { background: var(--slate); border: 2px solid var(--ink); box-shadow: inset 0 2px 0 var(--edge), inset 0 -4px 0 var(--timber); padding: 20px 26px 26px; width: min(680px, 94vw); }
 #card h1 { margin: 0 0 6px; font-size: 26px; }

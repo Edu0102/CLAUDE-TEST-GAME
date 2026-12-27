@@ -24,6 +24,7 @@ Abra http://localhost:5173.
 | Parar | `S` |
 | Exército inteiro / capital | `F` / `H` |
 | Recrutar na cidade selecionada | `Q` `W` `E` `R` |
+| Treinar o clã inteiro / relações entre os clãs | `T` / `C` |
 | Criar grupo / chamar grupo | `Shift`+`1`-`9` / `1`-`9` |
 | Câmera | Setas, borda da tela, botão do meio, minimapa |
 | Zoom / velocidade / pausa / som | Roda do mouse / `V` / `P` / `M` |
@@ -32,13 +33,17 @@ Abra http://localhost:5173.
 
 Machado vence Lança, Lança vence Arco, Arco vence Machado.
 
+## Treinar o clã
+
+O painel `T` divide um pedido entre todas as suas cidades: peso 3 para foco Militar, 2 para Defesa e 1 para Economia. O que não cabe na fila de uma cidade (10 tropas) passa para as outras, na mesma ordem.
+
 ## Ilhas e recursos
 
 Cada ilha tem um recurso, com riqueza de 1 a 3 estrelas. Ter cidades nela dá o bônus ao clã inteiro, sozinho: Ferro (dano), Madeira (drakkars), Terra fértil (crescimento e tropas) ou Prata (renda). A ilha central é a mais rica e a mais guardada.
 
 ## Guerra e honra
 
-Os clãs começam neutros. Clique em um clã no topo da tela para declarar guerra, propor paz ou pacto e enviar tributo.
+Os clãs começam neutros. O painel `C` mostra todas as guerras e pactos. Clique em um clã, ali ou no topo da tela, para declarar guerra, propor paz ou pacto e enviar tributo.
 
 - Declarar guerra dá 20 segundos de aviso e não custa honra.
 - Atacar sem aviso (`A` e clique no alvo) custa 25 de honra; romper um pacto custa 40.

@@ -10,7 +10,7 @@ import { foe, relation } from './diplomacy.js';
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const r = createRenderer(canvas, $('labels'));
-const game = { w: null, sel: [], groups: {}, hover: null, clan: null, drag: null, started: false, paused: false, over: false, speed: 1, attack: false, showOrders: false, sound: createSound() };
+const game = { w: null, sel: [], groups: {}, hover: null, clan: null, view: null, drag: null, started: false, paused: false, over: false, speed: 1, attack: false, showOrders: false, sound: createSound() };
 window.game = game; // para depurar no console
 const mouse = { x: 0, y: 0, in: false };
 const keys = new Set();
@@ -25,6 +25,7 @@ const actions = {
   select(list) { game.sel = list; game.clan = null; game.attack = false; canvas.classList.remove('attack'); },
   attack() { if (!troopsSel().length) return; game.attack = true; canvas.classList.add('attack'); },
   stop() { orderStop(troopsSel()); game.sound.play('order'); },
+  view(v) { game.view = game.view === v ? null : v; hud.update(); game.sound.play('select'); },
   speed() { game.speed = game.speed === 1 ? 2 : game.speed === 2 ? 3 : 1; },
   mute() { game.sound.toggleMute(); },
   pause() {
@@ -177,6 +178,8 @@ addEventListener('keydown', (e) => {
   if (hire) return hud.hire(hire);
   if (e.code === 'KeyA') actions.attack();
   else if (e.code === 'KeyS') actions.stop();
+  else if (e.code === 'KeyT') actions.view('train');
+  else if (e.code === 'KeyC') actions.view('clans');
   else if (e.code === 'KeyV') actions.speed();
   else if (e.code === 'KeyF') actions.select(own().filter((u) => u.type !== 'ship'));
   else if (e.code === 'KeyH') {
@@ -187,7 +190,8 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'Space') {
     e.preventDefault();
     if (alerts.length) r.center(...alerts[alertAt++ % alerts.length]);
-  } else if (e.key === 'Escape') actions.select(game.attack ? game.sel : []);
+  } else if (e.key === 'Escape' && game.view && !game.attack) actions.view(null);
+  else if (e.key === 'Escape') actions.select(game.attack ? game.sel : []);
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.key === 'Shift') game.showOrders = false; });
 addEventListener('blur', () => { keys.clear(); mouse.in = false; game.showOrders = false; });
@@ -265,7 +269,7 @@ function onEvent(e) {
 // ---------- partida ----------
 function newWorld(seed) {
   game.w = createWorld(seed);
-  Object.assign(game, { sel: [], clan: null, groups: {}, over: false, paused: false, attack: false, drag: null });
+  Object.assign(game, { sel: [], clan: null, view: null, groups: {}, over: false, paused: false, attack: false, drag: null });
   for (const u of game.w.units) { u.px = u.x; u.py = u.y; }
   alerts = [];
   pings = [];

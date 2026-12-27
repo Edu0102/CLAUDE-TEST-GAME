@@ -1,5 +1,5 @@
 import { CLANS, UNITS, LEVELS, FOCUS, SHIP_MAX, RESOURCES, clanOf } from './config.js';
-import { maxHp, popCap, popUsed, fleetSize, income, costOf, townsOf, recruit, cancelRecruit, setFocus } from './sim.js';
+import { maxHp, popCap, popUsed, fleetSize, income, costOf, townsOf, planTraining, train, recruit, cancelRecruit, setFocus } from './sim.js';
 import { relation, declareWar, propose, sendTribute, answer, foe, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
 import { iconSprite, logoSprite } from './sprites.js';
 
@@ -13,7 +13,8 @@ export const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).
 export function createHud(game, actions) {
   for (const el of document.querySelectorAll('i[data-icon]')) el.style.backgroundImage = `url(${icon(el.dataset.icon)})`;
   $('logo').innerHTML = `<img alt="Skergard" src="${logoSprite().canvas.toDataURL()}">`;
-  let key = '', offerKey = '', clansKey = '';
+  let key = '', offerKey = '', clansKey = '', sheetKey = '';
+  const order = { type: 'axe', n: 5 }; // pedido montado no painel de treinamento
 
   function toast(text, { x, y, color, life = 6500 } = {}) {
     const el = document.createElement('button');
@@ -51,13 +52,33 @@ export function createHud(game, actions) {
   });
   for (const id of ['speed', 'mute', 'pause', 'idle']) $(id).onclick = () => { actions[id](); $(id).blur(); };
 
-  $('clans').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-clan]');
+  const openClan = (b) => {
     if (!b) return;
     actions.select([]);
     if (+b.dataset.clan) game.clan = +b.dataset.clan;
     game.sound.play('select');
     b.blur();
+  };
+  $('clans').addEventListener('click', (e) => openClan(e.target.closest('[data-clan]')));
+  for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => { actions.view(b.dataset.view); b.blur(); };
+
+  $('sheet').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const d = b.dataset, town = game.w.towns.find((t) => t.id === +d.town);
+    if (d.clan) return openClan(b);
+    if (d.close) actions.view(null);
+    if (d.type) order.type = d.type;
+    if (d.n) order.n = +d.n;
+    if (d.step) order.n = Math.max(1, Math.min(99, order.n + +d.step));
+    if (d.drop) cancelRecruit(game.w, town, +d.drop);
+    else if (town) { actions.select([town]); actions.look(town.x, town.y); }
+    if (d.go) {
+      const p = train(game.w, 0, order.type, order.n);
+      if (p.n) game.sound.play('build'); else say(`Nada treinado: ${p.why}`);
+    }
+    b.blur();
+    update();
   });
   $('offers').addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -79,6 +100,66 @@ export function createHud(game, actions) {
         <button class="cmd" data-deal="war" ${war || soon ? 'disabled' : ''} title="A guerra começa em 20 segundos">${img('war')}<span>Declarar guerra<small>${r.state === 'pact' ? `rompe o pacto: -${BETRAY} de honra` : 'aviso de 20 s, sem custo'}</small></span></button>
         <button class="cmd" data-deal="talk" ${r.state === 'pact' || soon ? 'disabled' : ''}>${img('pact')}<span>${war ? 'Propor paz' : 'Propor pacto'}<small>${war ? 'volta a neutro' : 'comércio e não agressão'}</small></span></button>
         <button class="cmd" data-deal="gift">${img('tribute')}<span>Enviar tributo<small>${TRIBUTE} prata, melhora a opinião</small></span></button></div>`}`;
+  }
+
+  const sheetHead = (t) => `<div class="row head"><h2>${t}</h2><button data-close="1" aria-label="Fechar" title="Fechar (Esc)">✕</button></div>`;
+
+  function trainSheet() {
+    const { w } = game, isles = Map.groupBy(townsOf(w, 0), (t) => t.region);
+    return `${sheetHead('Treinar o clã')}
+      <div class="row pick" role="group" aria-label="Tropa">${Object.entries(UNITS).map(([k, u]) => `<button class="cmd ${order.type === k ? 'on' : ''}" data-type="${k}" aria-pressed="${order.type === k}">${img(k)}${u.name}</button>`).join('')}</div>
+      <div class="row pick"><button data-step="-1" aria-label="Menos uma">−</button><b data-count></b><button data-step="1" aria-label="Mais uma">+</button>${[5, 10, 20, 40].map((n) => `<button data-n="${n}">${n}</button>`).join('')}<button class="on go" data-go="1"></button></div>
+      <p data-why></p>
+      ${[...isles].map(([region, towns]) => {
+        const is = w.map.isles[region];
+        return `<h3>${img(RESOURCES[is.kind].icon)}Ilha de ${RESOURCES[is.kind].name} ${stars(is.rich)}</h3>${towns.map((t) => `<div class="line"><button class="cmd" data-town="${t.id}" title="${FOCUS[t.focus].name}. Clique para ir até lá">${img(t.focus)}${t.name}</button><span class="queue">${t.queue.map((q, i) => `<button data-town="${t.id}" data-drop="${i}" title="Cancelar ${UNITS[q.type].name} e receber a prata de volta">${img(q.type)}</button>`).join('') || '<small>fila vazia</small>'}</span><b data-share="${t.id}"></b></div>`).join('')}`;
+      }).join('')}
+      <p>Divide 3:2:1 entre cidades com foco Militar, Defesa e Economia.</p>`;
+  }
+
+  const TONE = { war: 'var(--bad)', pact: '#6fb4ff', neutral: 'var(--dim)' };
+  function clansSheet() {
+    const { w } = game, up = (i) => w.clans[i].alive;
+    const short = (i) => (i ? CLANS[i].name.replace(/^Clã d[oa] /, '') : 'Você');
+    const cell = (i, j) => {
+      if (i === j || !up(i) || !up(j)) return '<td>–</td>';
+      const r = relation(w, i, j);
+      return `<td style="color:${TONE[stateIcon(r)]}" title="${short(i)} e ${short(j)}: ${stateOf(r).toLowerCase()}">${img(stateIcon(r))}<span>${{ war: 'Guerra', pact: 'Pacto', neutral: 'Neutro' }[stateIcon(r)]}</span><small data-pair="${i}${j}"></small></td>`;
+    };
+    return `${sheetHead('Relações entre os clãs')}
+      <table><thead><tr><th>Clã</th>${CLANS.map((c, j) => `<th><span class="clan ${up(j) ? '' : 'dead'}" style="--c:${c.color}">${short(j)}</span></th>`).join('')}<th>Honra</th><th>O que acha de você</th></tr></thead><tbody>${CLANS.map((c, i) => `<tr class="${up(i) ? '' : 'dead'}"><th>${i ? `<button class="clan" data-clan="${i}" style="--c:${c.color}" ${up(i) ? 'title="Abrir o painel do clã"' : 'disabled'}>${short(i)}</button>` : `<span class="clan" style="--c:${c.color}">Você</span>`}</th>${CLANS.map((_, j) => cell(i, j)).join('')}<td title="${honorName(w.clans[i].honor)}">${Math.round(w.clans[i].honor)}</td><td>${!i ? '–' : up(i) ? moodName(w.opinion[i][0]).replace(' você', '').replace(/ (de|com|a)$/, '') : 'caiu'}</td></tr>`).join('')}</tbody></table>
+      <p>${w.doom ? 'Ragnarök: acabou o tempo dos acordos.' : 'Clique em um clã para negociar.'}</p>`;
+  }
+
+  function updateSheet() {
+    const { w, view } = game, el = $('sheet');
+    el.hidden = !view;
+    for (const b of document.querySelectorAll('[data-view]')) { b.classList.toggle('on', b.dataset.view === view); b.setAttribute('aria-pressed', b.dataset.view === view); }
+    if (!view) { sheetKey = ''; return; }
+    // o painel só é refeito quando a estrutura muda; números mudam no lugar
+    const k = view === 'train'
+      ? ['t', order.type, ...townsOf(w, 0).map((t) => t.id + t.focus + t.queue.map((q) => q.type))].join()
+      : ['c', w.doom, ...w.clans.map((c, i) => [c.alive, Math.round(c.honor), moodName(w.opinion[i][0]), ...w.rel[i].map((r) => r && stateOf(r))])].join();
+    if (k !== sheetKey) {
+      const top = el.scrollTop;
+      sheetKey = k;
+      el.innerHTML = view === 'train' ? trainSheet() : clansSheet();
+      el.scrollTop = top;
+    }
+    const text = (n, s) => { if (n.textContent !== s) n.textContent = s; };
+    if (view === 'clans') {
+      for (const n of el.querySelectorAll('[data-pair]')) {
+        const { warAt } = relation(w, +n.dataset.pair[0], +n.dataset.pair[1]);
+        text(n, warAt !== null ? `em ${Math.max(0, Math.ceil(warAt - w.time))} s` : '');
+      }
+      return;
+    }
+    const p = planTraining(w, 0, order.type, order.n), out = order.n - p.n;
+    text(el.querySelector('[data-count]'), String(order.n));
+    text(el.querySelector('[data-go]'), `Treinar ${p.n} · ${Math.round(p.cost)} prata`);
+    el.querySelector('[data-go]').classList.toggle('off', !p.n);
+    text(el.querySelector('[data-why]'), out ? `${out} de fora: ${p.why}` : '');
+    for (const { town, n } of p.plan) text(el.querySelector(`[data-share="${town.id}"]`), n ? `+${n}` : '');
   }
 
   const stars = (n) => '★'.repeat(n);
@@ -142,6 +223,7 @@ export function createHud(game, actions) {
     $('idle').hidden = !idle;
     $('idle').innerHTML = `${img('pop')}${idle} paradas longe de casa <kbd>.</kbd>`;
 
+    updateSheet();
     const t = sel[0]?.kind === 'town' ? sel[0] : null;
     // só recria o painel quando algo estrutural muda, para não engolir cliques
     const cl = !t && !sel.length && game.clan;
@@ -172,7 +254,7 @@ export function createHud(game, actions) {
 
   const HELP = `<dl><dt>Arrastar</dt><dd>Selecionar tropas</dd><dt>Botão direito</dt><dd>Mover, atacar, embarcar</dd>
     <dt>A + clique</dt><dd>Avançar atacando</dd><dt>Shift</dt><dd>Encadear ordens</dd>
-    <dt>Q W E R</dt><dd>Recrutar na cidade</dd><dt>Shift + 1-9</dt><dd>Criar grupo (1-9 chama)</dd>
+    <dt>Q W E R</dt><dd>Recrutar na cidade</dd><dt>T · C</dt><dd>Treinar o clã · relações</dd><dt>Shift + 1-9</dt><dd>Criar grupo (1-9 chama)</dd>
     <dt>F · H · .</dt><dd>Exército · capital · paradas</dd><dt>Espaço</dt><dd>Ir ao último alerta</dd>
     <dt>Setas ou borda</dt><dd>Mover a câmera</dd><dt>Roda</dt><dd>Zoom</dd></dl>`;
 
@@ -193,5 +275,5 @@ export function createHud(game, actions) {
     }).join('')}</tbody></table><button class="big">Nova partida</button>`, go);
   const hide = () => { $('screen').hidden = true; $('logo').hidden = true; $('top').hidden = $('bottom').hidden = false; };
 
-  return { toast, say, hire, update, title, pause, end, hide, reset: () => { key = offerKey = clansKey = ''; $('offers').innerHTML = ''; $('toasts').innerHTML = ''; } };
+  return { toast, say, hire, update, title, pause, end, hide, reset: () => { key = offerKey = clansKey = sheetKey = ''; $('offers').innerHTML = ''; $('toasts').innerHTML = ''; } };
 }

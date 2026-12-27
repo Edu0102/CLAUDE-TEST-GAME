@@ -1,5 +1,5 @@
 import {
-  DT, W, H, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, FOCUS, RAGNAROK, RESOURCES,
+  DT, W, H, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, FOCUS, RAGNAROK, RESOURCES,
 } from './config.js';
 import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
@@ -230,6 +230,42 @@ export function recruit(w, town, type) {
   clan.silver -= cost;
   town.queue.push({ type, cost });
   return null;
+}
+
+// Divide n tropas entre as cidades na proporção do foco. Sobra de arredondamento e fila
+// cheia passam adiante na ordem de prioridade, uma tropa por cidade a cada volta.
+export function splitOrder(w, o, n) {
+  const plan = townsOf(w, o).map((town) => ({ town, room: QUEUE_MAX - town.queue.length, n: 0 }))
+    .sort((a, b) => SHARE[b.town.focus] - SHARE[a.town.focus] || b.room - a.room);
+  const total = plan.reduce((s, p) => s + SHARE[p.town.focus], 0);
+  let left = Math.min(n, plan.reduce((s, p) => s + p.room, 0));
+  const want = left;
+  for (const p of plan) {
+    p.n = Math.min(p.room, Math.floor((want * SHARE[p.town.focus]) / total));
+    left -= p.n;
+  }
+  while (left > 0) for (const p of plan) if (left > 0 && p.n < p.room) { p.n++; left--; }
+  return plan;
+}
+
+// O que dá para treinar agora: { plan, n, cost, why }, com why explicando o que ficou de fora
+export function planTraining(w, o, type, n) {
+  const room = townsOf(w, o).reduce((s, t) => s + QUEUE_MAX - t.queue.length, 0);
+  const space = Math.max(0, type === 'ship' ? SHIP_MAX - fleetSize(w, o) : popCap(w, o) - popUsed(w, o));
+  let fit = Math.min(n, room, space);
+  let why = fit === n ? null : space <= room ? (type === 'ship' ? `limite de ${SHIP_MAX} drakkars` : 'limite de tropas') : 'filas cheias';
+  for (;; fit--) {
+    const plan = splitOrder(w, o, fit);
+    const cost = plan.reduce((s, p) => s + p.n * costOf(w, p.town, type), 0);
+    if (cost <= w.clans[o].silver) return { plan, n: fit, cost, why };
+    why = 'falta de prata';
+  }
+}
+
+export function train(w, o, type, n) {
+  const p = planTraining(w, o, type, n);
+  for (const { town, n: count } of p.plan) for (let i = 0; i < count; i++) recruit(w, town, type);
+  return p;
 }
 
 export function cancelRecruit(w, town, i) {

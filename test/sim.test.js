@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, UNITS } from '../src/config.js';
 import {
-  createWorld, tick, spawn, orderMove, orderAttack, orderBoard, orderStop, recruit, cancelRecruit, setFocus, maxHp, townsOf, popCap, popUsed, income, costOf,
+  createWorld, tick, spawn, orderMove, orderAttack, orderBoard, orderStop, recruit, cancelRecruit, setFocus, maxHp, townsOf, popCap, popUsed, income, costOf, splitOrder, train,
 } from '../src/sim.js';
 
 // mundo sem IA e sem tropas, para testar uma regra por vez
@@ -151,4 +151,42 @@ test('recurso da ilha rende na proporção das cidades e muda com a conquista', 
   w.clans[0].bonus.timber += 2;
   assert.ok(costOf(w, port, 'ship') < full);
   assert.equal(costOf(w, port, 'axe'), 40);
+});
+
+// o clã 0 com uma cidade para cada foco pedido
+function realm(...focus) {
+  const w = quiet();
+  w.towns.forEach((t, i) => { if (t.owner === 0) t.owner = -1; if (i < focus.length) Object.assign(t, { owner: 0, focus: focus[i], level: 3 }); });
+  w.clans[0].silver = 1e5;
+  return w;
+}
+const shares = (w, n) => Object.fromEntries(w.towns.filter((t) => t.owner === 0).map((t, i) => [i + t.focus, splitOrder(w, 0, n).find((p) => p.town === t).n]));
+
+test('treinamento divide 3:2:1 por cidade e a sobra vai para a prioridade maior', () => {
+  assert.deepEqual(shares(realm('eco', 'def', 'mil'), 12), { '0eco': 2, '1def': 4, '2mil': 6 });
+  assert.deepEqual(shares(realm('eco', 'def', 'mil'), 13), { '0eco': 2, '1def': 4, '2mil': 7 });
+  assert.deepEqual(shares(realm('mil', 'mil', 'eco'), 7), { '0mil': 3, '1mil': 3, '2eco': 1 });
+  assert.deepEqual(shares(realm('eco', 'def', 'mil'), 1), { '0eco': 0, '1def': 0, '2mil': 1 });
+});
+
+test('fila cheia passa a parte dela adiante e nada passa do limite', () => {
+  const w = realm('eco', 'def', 'mil');
+  w.towns[2].queue = Array.from({ length: 8 }, () => ({ type: 'axe', cost: 0 }));
+  assert.deepEqual(shares(w, 12), { '0eco': 4, '1def': 6, '2mil': 2 });
+  assert.deepEqual(shares(w, 99), { '0eco': 10, '1def': 10, '2mil': 2 });
+});
+
+test('treinar cobra o preço certo e explica o que não coube', () => {
+  const w = realm('eco', 'mil');
+  w.clans[0].silver = 200;
+  const r = train(w, 0, 'axe', 20);
+  assert.equal(r.why, 'falta de prata');
+  assert.equal(w.towns[0].queue.length + w.towns[1].queue.length, r.n);
+  assert.equal(w.clans[0].silver, 200 - r.cost);
+  assert.ok(w.clans[0].silver >= 0 && w.clans[0].silver < 40);
+  w.clans[0].silver = 1e5;
+  assert.equal(train(w, 0, 'ship', 9).n, 6);
+  assert.equal(train(w, 0, 'ship', 1).why, 'limite de 6 drakkars');
+  const poor = realm();
+  assert.equal(train(poor, 0, 'axe', 5).n, 0);
 });
