@@ -144,29 +144,34 @@ function dragon(b, x, y, dir, ramp = WOOD) {
   b.stamp((t) => t.art(x, y, dir > 0 ? DRAGON : DRAGON.map((r) => [...r].reverse().join('')), key));
 }
 
-function flag(b, x, y, h, ramp, len = 11, tall = 8) {
+// quadros do vento e do fogo nas construções; o quadro 0 é o desenho parado
+export const BEATS = 4;
+const gust = (f) => (f * 2 * Math.PI) / BEATS;
+
+function flag(b, x, y, h, ramp, len = 11, tall = 8, f = 0) {
   b.rect(x, y, 1, h, WOOD[3]);
   b.set(x, y - 1, GOLD[3]);
   for (let i = 0; i < len; i++) {
-    const wave = Math.round(Math.sin(i * 0.75) * 0.9);
+    const wave = Math.round(Math.sin(i * 0.75 - gust(f)) * 0.9);
     const cut = i > len - 4 ? Math.abs(((tall - 1) / 2)) - (len - i) + 1 : -1;
     for (let j = 0; j < tall; j++) {
       if (cut > 0 && Math.abs(j - (tall - 1) / 2) < cut) continue;
       b.set(x + 1 + i, y + 1 + j + wave, ramp[j === 0 ? 3 : i % 5 === 3 ? 1 : j === tall - 1 ? 1 : 2]);
     }
   }
-  b.rect(x + 4, y + 4, 2, 2, CREAM[3]);
+  b.rect(x + 4, y + 4 + Math.round(Math.sin(3.4 - gust(f)) * 0.9), 2, 2, CREAM[3]);
 }
 
-function bannerCloth(b, x, y, w, h, ramp) {
+function bannerCloth(b, x, y, w, h, ramp, f = 0) {
+  const sway = (j) => (f && j > h / 3 ? Math.round(Math.sin(gust(f) - j * 0.35) * 0.8) : 0); // só a barra balança
   for (let i = 0; i < w; i++) {
     const len = h - Math.round(Math.abs(i - (w - 1) / 2) * 0.9);
-    for (let j = 0; j < len; j++) b.set(x + i, y + j, ramp[i === 0 ? 3 : i === w - 1 ? 1 : 2]);
+    for (let j = 0; j < len; j++) b.set(x + i + sway(j), y + j, ramp[i === 0 ? 3 : i === w - 1 ? 1 : 2]);
   }
   b.rect(x - 1, y - 1, w + 2, 1, GOLD[2]);
   const m = (w / 2) | 0;
-  b.line(x + m, y + 2, x + m, y + h - 4, CREAM[3]);
-  if (w > 4) { b.set(x + m - 1, y + 3, CREAM[3]); b.set(x + m + 1, y + 4, CREAM[3]); }
+  for (let j = 2; j <= h - 4; j++) b.set(x + m + sway(j), y + j, CREAM[3]);
+  if (w > 4) { b.set(x + m - 1 + sway(3), y + 3, CREAM[3]); b.set(x + m + 1 + sway(4), y + 4, CREAM[3]); }
 }
 
 function shield(b, cx, cy, r, ramp, alt = CREAM) {
@@ -268,11 +273,22 @@ function tower(b, x, base, w, h, ramp, roofH, opt = {}) {
   }
 }
 
-function campfire(b, x, y) {
+const BLAZE = [
+  ['.y.', '.yo', 'oyo', 'oWo', 'rWr', 'rWr'],
+  ['y..', '.y.', 'oyo', 'oWy', 'oWo', 'rWr'],
+  ['...', 'y..', 'yo.', 'oWo', 'oWr', 'rWr'],
+  ['..y', '...', '.yo', 'oWo', 'rWo', 'rWr'],
+];
+function campfire(b, x, y, f = 0) {
   for (const [i, j] of [[-3, 1], [-2, 2], [0, 3], [2, 2], [3, 1], [-2, 0], [2, 0]]) b.set(x + i, y + j, STONE[3 - (j >> 1)]);
   b.line(x - 2, y + 1, x + 2, y + 2, WOOD[2]);
-  b.art(x - 1, y - 5, ['.y.', '.yo', 'oyo', 'oWo', 'rWr', 'rWr'], { y: FIRE[3], o: FIRE[2], r: FIRE[1], W: FIRE[4] });
+  b.art(x - 1, y - 5, BLAZE[f], { y: FIRE[3], o: FIRE[2], r: FIRE[1], W: FIRE[4] });
 }
+// tocha em poste de altura h, com o pé em y
+const torch = (b, x, y, h, f) => b.stamp((t) => {
+  t.rect(x, y - h, 2, h, WOOD[3]); t.rect(x + 1, y - h, 1, h, WOOD[1]);
+  t.art(x - 1, y - h - 5, BLAZE[f % BEATS].slice(1), { y: FIRE[3], o: FIRE[2], r: FIRE[1], W: FIRE[4] });
+});
 function barrel(b, x, y) {
   b.rect(x, y - 5, 4, 5, (i) => WOOD[4 - (i - x)]);
   b.rect(x, y - 4, 4, 1, STEEL[1]); b.rect(x, y - 2, 4, 1, STEEL[0]);
@@ -286,10 +302,10 @@ function logs(b, x, y, n = 3) {
 }
 
 // ---------------------------------------------------------------- cidades
-export function townSprite(level, owner) {
-  return memo(`town${level},${owner}`, () => {
+export function townSprite(level, owner, frame = 0) {
+  return memo(`town${level},${owner},${frame}`, () => {
     const b = new Pix(80, 96), c = clanRamp(owner), X = 40, F = 87;
-    [camp, village, hall, fortress][level](b, c, X, F);
+    [camp, village, hall, fortress][level](b, c, X, F, frame);
     b.outline();
     b.under(() => b.ell(X + 3, F - 4, 31, 7, SHADOW));
     return b.sprite(X, F - 24);
@@ -307,18 +323,18 @@ function tent(b, cx, base, hw, h, depth, ramp) {
   b.line(cx + 2, base - h - 3, cx - 1, base - h + 1, WOOD[3]);
 }
 
-function camp(b, c, X, F) {
+function camp(b, c, X, F, f) {
   tent(b, X - 10, F - 19, 10, 15, 10, c);
-  flag(b, X + 7, F - 54, 40, c, 14, 10);
+  flag(b, X + 7, F - 54, 40, c, 14, 10, f);
   tent(b, X + 15, F - 9, 9, 13, 9, c);
   logs(b, X - 23, F - 5, 2);
-  campfire(b, X - 4, F - 8);
+  campfire(b, X - 4, F - 8, f);
   b.rect(X - 13, F - 3, 7, 2, WOOD[3]); b.rect(X - 13, F - 1, 7, 1, WOOD[1]);
   shield(b, X + 3, F - 16, 3, c);
 }
 
-function village(b, c, X, F) {
-  flag(b, X + 17, F - 58, 40, c, 13, 10);
+function village(b, c, X, F, f) {
+  flag(b, X + 17, F - 58, 40, c, 13, 10, f);
   sideHouse(b, X - 23, F - 8, 46, 11, 17, mat(WOOD, 'plank', 1), mat(THATCH, 'thatch'), { lift: 4 });
   // faixa do clã sobre o telhado
   for (const x of [X - 16, X + 12]) b.rect(x, F - 34, 5, 16, (i, j) => c[i === x ? 3 : i === x + 4 ? 1 : j > F - 20 ? 1 : 2]);
@@ -329,13 +345,14 @@ function village(b, c, X, F) {
   palisade(b, X - 23, X - 9, F - 1, 5);
   palisade(b, X + 9, X + 22, F - 1, 5);
   barrel(b, X + 5, F - 5);
+  torch(b, X - 28, F, 11, f); torch(b, X + 26, F, 11, f + 2);
 }
 
-function hall(b, c, X, F) {
+function hall(b, c, X, F, f) {
   sideHouse(b, X - 25, F - 21, 20, 8, 12, mat(WOOD, 'log'), mat(SLATE, 'shingle'), { lift: 2 });
   sideHouse(b, X + 6, F - 21, 20, 8, 12, mat(WOOD, 'log'), mat(SLATE, 'shingle'), { lift: 2 });
-  flag(b, X - 20, F - 62, 22, c, 11, 9);
-  flag(b, X + 19, F - 62, 22, c, 11, 9);
+  flag(b, X - 20, F - 62, 22, c, 11, 9, f);
+  flag(b, X + 19, F - 62, 22, c, 11, 9, (f + 1) % BEATS);
   gableHouse(b, X, F - 8, 18, 11, 22, 17, mat(WOOD, 'plank', 1), roofOf(SLATE, 'shingle'), { foot: mat(STONE, 'brick') });
   // barras de empena na cor do clã
   for (let d = 2; d <= 18; d++) {
@@ -344,23 +361,24 @@ function hall(b, c, X, F) {
   }
   dragon(b, X + 1, F - 48, 1); dragon(b, X - 6, F - 48, -1);
   door(b, X - 3, F - 8, 7, 10, true);
-  bannerCloth(b, X - 3, F - 33, 7, 12, c);
+  bannerCloth(b, X - 3, F - 33, 7, 12, c, f);
   for (const x of [X - 13, X - 8, X + 8, X + 13]) shield(b, x, F - 14, 2.6, c);
   palisade(b, X - 25, X - 9, F, 8);
   palisade(b, X + 8, X + 24, F, 8);
-  for (const x of [X - 7, X + 6]) { b.rect(x, F - 12, 2, 13, WOOD[3]); b.rect(x + 1, F - 12, 1, 13, WOOD[1]); b.set(x, F - 13, FIRE[3]); b.set(x, F - 14, FIRE[2]); }
+  torch(b, X - 7, F + 1, 18, f); torch(b, X + 6, F + 1, 18, f + 2);
 }
 
-function fortress(b, c, X, F) {
+function fortress(b, c, X, F, f) {
   tower(b, X - 23, F - 26, 10, 27, c, 14, { snow: 1 });
   tower(b, X + 14, F - 26, 10, 27, c, 14, { snow: 1 });
+  flag(b, X - 18, F - 77, 10, c, 10, 7, f); flag(b, X + 19, F - 77, 10, c, 10, 7, (f + 1) % BEATS);
   gableHouse(b, X, F - 17, 15, 12, 20, 18, mat(STONE, 'brick', 1), roofOf(SLATE, 'shingle'));
   for (let d = 2; d <= 15; d++) {
     const y = F - 49 + Math.round(20 * Math.pow(d / 15, 0.88));
     b.set(X - d, y + 1, c[3]); b.set(X + d, y + 1, c[2]);
   }
   dragon(b, X + 1, F - 56, 1); dragon(b, X - 6, F - 56, -1);
-  bannerCloth(b, X - 3, F - 41, 7, 14, c);
+  bannerCloth(b, X - 3, F - 41, 7, 14, c, f);
   windowLit(b, X - 9, F - 27); windowLit(b, X + 8, F - 27);
   // muralha da frente
   b.rect(X - 17, F - 17, 35, 17, mat(STONE, 'brick'));
@@ -375,7 +393,8 @@ function fortress(b, c, X, F) {
   shield(b, X, F - 17, 3, c);
   tower(b, X - 26, F, 12, 27, c, 15);
   tower(b, X + 15, F, 12, 27, c, 15);
-  bannerCloth(b, X - 23, F - 14, 5, 10, c); bannerCloth(b, X + 18, F - 14, 5, 10, c);
+  bannerCloth(b, X - 23, F - 14, 5, 10, c, f); bannerCloth(b, X + 18, F - 14, 5, 10, c, (f + 1) % BEATS);
+  torch(b, X - 11, F - 4, 5, f); torch(b, X + 10, F - 4, 5, f + 2);
 }
 
 // ---------------------------------------------------------------- casas e lotes
@@ -423,15 +442,42 @@ function fence(b, x, y, w, h) {
   }
   for (const xx of [x, x + w - 1]) b.rect(xx, y, 1, h, WOOD[2]);
 }
-function sheep(b, x, y, dir) {
-  const s = new Pix(9, 7);
-  s.art(0, 0, ['.WWWW...', 'WWWWWkk.', 'wWWWWkkk', 'wwWWw...', '.k..k...'], { W: CREAM[4], w: CREAM[2], k: INK });
+export const TOIL = 16; // quadros do trabalho nos lotes e nas ilhas; o quadro 0 é o parado
+const FLOCK = [
+  ['.WWWW...', 'WWWWWkk.', 'wWWWWkkk', 'wwWWw...', '.k..k...'], // olhando
+  ['.WWWW...', 'WWWWWkk.', 'wWWWWkkk', 'wwWWw...', '..kk....'], // andando
+  ['.WWWW...', 'WWWWW...', 'wWWWWkk.', 'wwWWwkkk', '.k..k.k.'], // pastando
+  ['.WWWW...', 'WWWWW...', 'wWWWWkk.', 'wwWWwkkk', '.k..kk..'],
+];
+const STROLL = [[0, 0], [0, 0], [0, 0], [1, 1], [2, 0], [2, 2], [2, 3], [2, 2], [2, 3], [2, 0], [2, 0], [1, 1], [0, 0], [0, 2], [0, 3], [0, 2]]; // [passos, pose]
+function sheep(b, x, y, dir, f) {
+  const s = new Pix(9, 7), [step, pose] = STROLL[f % TOIL];
+  x += step * dir;
+  s.art(0, 0, FLOCK[pose], { W: CREAM[4], w: CREAM[2], k: INK });
   if (dir < 0) s.flip();
   b.blit(s, x, y);
 }
 
-export function plotSprite(variant) {
-  return memo('plot' + variant, () => {
+// lenhador de frente para o cepo, à esquerda; o machado sobe, racha a tora e descansa
+const CHOP = [0, 0, 0, 0, 1, 1, 2, 2, 2, 1, 0, 0, 0, 0, 0, 0];
+function woodcutter(b, x, base, f) {
+  const cut = f > 9 || f < 2, pose = CHOP[f];
+  b.stamp((t) => { t.rect(x, base - 4, 5, 4, WOOD[3]); t.rect(x, base - 4, 5, 1, WOOD[4]); });
+  if (f > 3 && f < 10) b.stamp((t) => { t.rect(x + 1, base - 8, 3, 4, WOOD[3]); t.rect(x + 1, base - 8, 3, 1, THATCH[4]); });
+  if (cut) { const d = f === 10 ? 1 : 2; b.stamp((t) => { t.rect(x - d, base - (f === 10 ? 6 : 3), 2, 3, THATCH[3]); t.rect(x + 3 + d, base - (f === 10 ? 6 : 2), 2, 2, THATCH[2]); }); }
+  const man = new Pix(10, 12);
+  man.art(0, 0, FOLK[0], { h: WOOD[1], H: WOOD[2], S: SKIN[2], s: SKIN[1], e: INK, N: CREAM[3], n: CREAM[2], m: CREAM[0], C: LEAF[2], c: LEAF[0] });
+  man.art(0, 9, LEGS.idle, { P: '#5c5468', p: '#423c51', O: WOOD[2], o: WOOD[1] });
+  man.flip();
+  b.stamp((t) => t.blit(man, x + 6, base - 11));
+  const [hx, hy] = [[2, -6], [3, -13], [12, -16]][pose]; // cabeça do machado
+  b.stamp((t) => { t.line(x + 8, base - 5, x + hx, base + hy, WOOD[4]); t.rect(x + hx - 1, base + hy, 3, 3, STEEL[3]); t.set(x + hx - 1, base + hy + 2, STEEL[4]); });
+  if (f === 10 || f === 11) for (const [i, j] of [[-3, -7], [0, -9], [5, -8]]) b.set(x + i * (f - 9), base + j + (f - 10) * 3, THATCH[4]);
+}
+
+export function plotSprite(variant, frame = 0) {
+  if (variant < 2) frame = 0;
+  return memo(`plot${variant},${frame}`, () => {
     const b = new Pix(36, 38), x0 = 2, y0 = 4;
     const soil = (r) => (x, y) => { // borda irregular, sem cara de quadrado
       const d = Math.min(x - x0, y - y0, x0 + 31 - x, y0 + 31 - y) - noise(x / 4, y / 4, variant) * 4;
@@ -458,17 +504,16 @@ export function plotSprite(variant) {
       const s = new Pix(36, 38);
       s.rect(x0, y0, 32, 32, 0);
       fence(s, x0 + 1, y0 + 4, 30, 23);
-      sheep(s, x0 + 5, y0 + 10, 1); sheep(s, x0 + 18, y0 + 15, -1); sheep(s, x0 + 8, y0 + 19, 1);
+      sheep(s, x0 + 5, y0 + 10, 1, frame); sheep(s, x0 + 18, y0 + 15, -1, frame + 6); sheep(s, x0 + 8, y0 + 19, 1, frame + 11);
       s.rect(x0 + 21, y0 + 9, 7, 3, THATCH[3]); s.rect(x0 + 21, y0 + 11, 7, 1, THATCH[1]);
       s.outline();
       b.rect(x0, y0, 32, 32, soil((x, y) => (rnd(x, y) > 0.93 ? LEAF[4] : noise(x / 5, y / 5, 3) > 0.55 ? EARTH[2] : LEAF[2])));
       b.blit(s, 0, 0);
     } else {
       const s = new Pix(36, 38);
-      logs(s, x0 + 2, y0 + 17, 4); logs(s, x0 + 13, y0 + 28, 3);
-      s.rect(x0 + 5, y0 + 23, 4, 4, WOOD[3]); s.rect(x0 + 5, y0 + 23, 4, 1, WOOD[4]);
-      s.line(x0 + 7, y0 + 22, x0 + 4, y0 + 17, WOOD[4]); s.rect(x0 + 6, y0 + 20, 3, 2, STEEL[3]);
+      logs(s, x0 + 2, y0 + 17, 4); logs(s, x0 + 19, y0 + 28, 3);
       s.outline();
+      woodcutter(s, x0 + 4, y0 + 29, frame);
       b.rect(x0, y0, 32, 32, soil((x, y) => (noise(x / 5, y / 5, 8) > 0.4 ? EARTH[rnd(x, y) > 0.85 ? 4 : 3] : null)));
       b.blit(s, 0, 0);
     }
@@ -497,13 +542,13 @@ function mound(b, cx, base, hw, h, ramp, seed, vein) {
     }
   });
 }
-function adit(b, x, base, w, h) { // boca da mina escorada
+function adit(b, x, base, w, h, f) { // boca da mina escorada
   b.stamp((t) => {
     t.rect(x, base - h, w, h, INK);
     t.rect(x - 2, base - h, 2, h, WOOD[3]); t.rect(x - 1, base - h, 1, h, WOOD[1]);
     t.rect(x + w, base - h, 2, h, WOOD[3]); t.rect(x + w + 1, base - h, 1, h, WOOD[1]);
     t.rect(x - 3, base - h - 2, w + 6, 3, WOOD[3]); t.rect(x - 3, base - h - 2, w + 6, 1, WOOD[4]);
-    t.rect(x + 1, base - h + 2, 2, 3, FIRE[3]); t.set(x + 1, base - h + 1, FIRE[4]);
+    t.rect(x + 1, base - h + 2, 2, 3, FIRE[f % 4 < 2 ? 3 : 2]); t.set(x + 1 + (f >> 1) % 2, base - h + 1 + (f % 3 >> 1), FIRE[4]); // lampião
   });
 }
 function cart(b, x, base, ore) {
@@ -539,36 +584,38 @@ function wheat(b, x, y, w, h, seed) { // canteiro de trigo em pé
     }
   }, '#6b4a22');
 }
-function windmill(b, cx, base) {
+function windmill(b, cx, base, f) {
   b.stamp((t) => {
     for (let j = 0; j < 24; j++) { const w = 4 + j * 0.14; for (let i = -Math.round(w); i <= w; i++) t.set(cx + i, base - 23 + j, j > 19 ? STONE[i < 0 ? 3 : 1] : CREAM[i < -2 ? 4 : i < 2 ? 3 : i < 4 ? 2 : 1]); }
     t.poly([[cx - 6, base - 23], [cx, base - 32], [cx + 1, base - 32], [cx + 7, base - 23]], (i, j) => FIRE[i < cx ? 1 : 0]);
     t.rect(cx - 2, base - 7, 4, 7, WOOD[1]); t.rect(cx - 1, base - 6, 3, 6, WOOD[2]);
   });
   b.stamp((t) => {
-    for (const [a, c] of [[1, 0.45], [-0.45, 1], [-1, -0.45], [0.45, -1]]) for (let r = 2; r < 15; r++) {
-      const x = cx + a * r, y = base - 24 + c * r;
-      if (r > 4) for (let k = 1; k < 4; k++) t.set(x - c * k, y + a * k, CREAM[r % 3 ? 4 : 2]);
-      t.set(x, y, WOOD[3]);
+    const turn = 0.42 + (f / 8) * (Math.PI / 2); // quatro pás iguais: 8 quadros fecham o giro
+    for (let q = 0; q < 4; q++) {
+      const a = Math.cos(turn + (q * Math.PI) / 2) * 1.1, c = Math.sin(turn + (q * Math.PI) / 2) * 1.1;
+      for (let r = 5; r < 15; r += 0.5) for (let k = 1; k < 3.6; k += 0.5) t.set(cx + a * r - c * k, base - 24 + c * r + a * k, CREAM[Math.floor(r) % 3 ? 4 : 2]);
+      for (let r = 2; r < 15; r += 0.5) t.set(cx + a * r, base - 24 + c * r, WOOD[3]);
     }
     t.rect(cx - 1, base - 25, 2, 2, GOLD[3]);
   }, '#4a3a35');
 }
 
+const ROLL = [0, 0, 0, 1, 2, 3, 4, 5, 6, 6, 6, 5, 4, 3, 2, 1]; // vaivém do carrinho, da tora e do guindaste
 const SITES = {
-  iron(b, r, x, F) {
+  iron(b, r, x, F, f) {
     if (r > 2) mound(b, x + 37, F - 11, 13, 25, STONE, 5, RUST);
     if (r > 1) mound(b, x + 10, F - 11, 12, 21, STONE, 9, RUST);
     mound(b, x + 23, F - 8, 13 + r * 2, 20 + r * 5, STONE, 3, RUST);
-    adit(b, x + 19, F - 8, 9, 11);
+    adit(b, x + 19, F - 8, 9, 11, f);
     for (let i = 0; i < 20; i += 3) b.rect(x + 19 + i * 0.7, F - 7 + i * 0.35, 8, 1, WOOD[1]);
     for (const d of [0, 6]) b.line(x + 20 + d, F - 8, x + 34 + d, F - 1, STEEL[2]);
-    cart(b, x + 27, F - 1, RUST);
+    cart(b, x + 27 - ROLL[f], F - 1 - (ROLL[f] >> 1), RUST);
     pile(b, x + 8, F - 2, 4 + r, RUST, 7);
     if (r > 1) pile(b, x + 43, F - 7, 5, RUST, 8);
     if (r > 2) cart(b, x + 1, F - 9, RUST);
   },
-  silver(b, r, x, F) {
+  silver(b, r, x, F, f) {
     // pedreira clara em degraus, com cristais e guindaste
     const pale = ['#465068', '#61708a', '#8290a5', '#a7b4c0', '#d3dcdf'], top = 11 + r * 4;
     for (const [i, w, y, h] of [[2, 44, F - 15, top], [5 - r, 26 + r * 2, F - 9, 8 + r], [30 - r * 2, 16 + r * 2, F - 5, 7 + r]].slice(0, r > 1 ? 3 : 2)) b.stamp((t) => {
@@ -582,13 +629,22 @@ const SITES = {
     });
     b.stamp((t) => { // guindaste
       t.rect(x + 40, F - 34 - r * 2, 2, 28 + r * 2, WOOD[3]); t.line(x + 41, F - 34 - r * 2, x + 28, F - 38 - r * 2, WOOD[4]); t.line(x + 41, F - 26 - r * 2, x + 34, F - 35 - r * 2, WOOD[2]);
-      t.line(x + 29, F - 37 - r * 2, x + 29, F - 26, CREAM[1]); t.rect(x + 27, F - 26, 5, 4, ORE[3]); t.rect(x + 27, F - 23, 5, 1, ORE[1]);
+      const y = F - 26 - ROLL[f];
+      t.line(x + 29, F - 37 - r * 2, x + 29, y, CREAM[1]); t.rect(x + 27, y, 5, 4, ORE[3]); t.rect(x + 27, y + 3, 5, 1, ORE[1]);
     });
     const spots = [[10, -2, 9], [15, -1, 6], [35, -4, 7], [6, -8, 7], [20, -5, 11], [25, -2, 7], [40, -2, 9], [14, -17, 9], [22, -19, 12], [30, -16, 8], [44, -8, 8]];
-    for (const [i, j, h] of spots.slice(0, [3, 7, 11][r - 1])) gems(b, x + i, F + j, h, ORE);
+    const shown = spots.slice(0, [3, 7, 11][r - 1]);
+    for (const [i, j, h] of shown) gems(b, x + i, F + j, h, ORE);
     if (r > 1) cart(b, x + 27, F, ORE);
+    shown.forEach(([i, j, h], n) => { // brilho que passa de cristal em cristal
+      const q = (f + 14 - n * 5 + 48) % TOIL;
+      if (q > 2) return;
+      const px = x + i, py = F + j - h + 2, w = q === 1 ? 2 : 1;
+      b.rect(px - w, py, w * 2 + 1, 1, ORE[4]); b.rect(px, py - w, 1, w * 2 + 1, ORE[4]);
+    });
   },
-  timber(b, r, x, F) {
+  timber(b, r, x, F, f) {
+    const push = ROLL[f];
     // serraria aberta, com a tora na serra
     if (r > 1) trunks(b, x + 18, F - 17, r, 14);
     b.stamp((t) => {
@@ -597,15 +653,20 @@ const SITES = {
       t.rect(sx + 3, y - 10, w - 6, 9, WOOD[0]);
       for (let i = -1; i <= w; i++) for (let j = 0; j < 9 + r; j++) if (i > (8 - j) * 0.4 - 1 && i < w - (8 - j) * 0.4) t.set(sx + i, y - 19 - r + j, mat(WOOD, 'shingle', j < 1 ? 2 : j > 7 + r ? -1 : 1)(sx + i, j + 30));
     });
-    b.stamp((t) => { t.rect(x + 24, F - 13, 20, 4, WOOD[3]); t.rect(x + 24, F - 13, 20, 1, WOOD[4]); t.rect(x + 42, F - 13, 3, 4, THATCH[3]); t.rect(x + 25, F - 9, 2, 4, WOOD[1]); t.rect(x + 41, F - 9, 2, 4, WOOD[1]); });
-    b.stamp((t) => { t.ell(x + 33, F - 13, 5.4, 5.4, (i, j) => STEEL[Math.hypot(i - x - 33, j - F + 13) > 4.3 ? ((i + j) % 2 ? 1 : 3) : i + j < x + 31 + F - 13 ? 4 : 3]); t.rect(x + 33, F - 13, 2, 2, INK); });
+    b.stamp((t) => { t.rect(x + 24 - push, F - 13, 20, 4, WOOD[3]); t.rect(x + 24 - push, F - 13, 20, 1, WOOD[4]); t.rect(x + 42 - push, F - 13, 3, 4, THATCH[3]); t.rect(x + 25, F - 9, 2, 4, WOOD[1]); t.rect(x + 41, F - 9, 2, 4, WOOD[1]); });
+    b.stamp((t) => { // a serra gira: dentes alternam e o reflexo dá a volta
+      const a = (f * Math.PI) / 4 - 2.36;
+      t.ell(x + 33, F - 13, 5.4, 5.4, (i, j) => { const dx = i - x - 33, dy = j - F + 13; return STEEL[Math.hypot(dx, dy) > 4.3 ? ((i + j + f) % 2 ? 1 : 3) : dx * Math.cos(a) + dy * Math.sin(a) > 1.4 ? 4 : 2]; });
+      t.rect(x + 33, F - 13, 2, 2, INK);
+    });
+    for (let k = 0; f && k < 5; k++) { const q = (f + k * 3) % 8; b.set(x + 38 + q * 0.8 + (k % 2), F - 15 + (q * q) / 5, THATCH[k % 2 ? 4 : 3]); } // serragem
     trunks(b, x + 11, F - 2, r, 9);
     if (r > 1) trunks(b, x + 33, F - 1, r - 1, 8);
     if (r > 2) b.stamp((t) => { for (let j = 0; j < 5; j++) t.rect(x + 41, F - 2 - j * 2, 9, 2, (i, k) => (k % 2 ? THATCH[4] : THATCH[2])); });
     for (const [i, j] of [[3, -18], [14, -13], [1, -11]].slice(r > 2 ? 2 : r > 1 ? 1 : 0)) b.stamp((t) => { t.rect(x + i, F + j - 2, 5, 4, WOOD[2]); t.rect(x + i, F + j - 3, 5, 2, THATCH[3]); t.set(x + i + 2, F + j - 2, WOOD[2]); });
   },
-  fertile(b, r, x, F) {
-    windmill(b, x + (r > 1 ? 12 : 23), F - 14);
+  fertile(b, r, x, F, f) {
+    windmill(b, x + (r > 1 ? 12 : 23), F - 14, f);
     if (r > 2) b.stamp((t) => sideHouse(t, x + 25, F - 15, 21, 8, 11, mat(['#5a2420', '#7d2f28', '#9c4032', '#b5583f', '#d6825a'], 'plank', 1), mat(THATCH, 'thatch'), { lift: 2 }));
     if (r > 2) door(b, x + 33, F - 15, 5, 6);
     else if (r > 1) b.stamp((t) => { for (const i of [28, 39]) t.ell(x + i, F - 17, 5, 5, (k, j) => THATCH[clamp(4 - ((j - F + 22) >> 1) - (k > x + i + 1 ? 1 : 0), 1, 4)]); });
@@ -615,10 +676,10 @@ const SITES = {
     if (r > 1) b.stamp((t) => { for (let i = 1; i < 46; i += r > 2 ? 6 : 9) { t.rect(x + i, F - 1, 4, 2, LEAF[4]); t.rect(x + i + 1, F - 1, 2, 1, i % 2 ? FIRE[2] : CREAM[4]); } }, LEAF[0]);
   },
 };
-export function resourceSprite(kind, richness) {
-  return memo(`site${kind},${richness}`, () => {
+export function resourceSprite(kind, richness, frame = 0) {
+  return memo(`site${kind},${richness},${frame}`, () => {
     const b = new Pix(64, 72), x0 = 8, y0 = 38, F = y0 + 31;
-    SITES[kind](b, richness, x0, F);
+    SITES[kind](b, richness, x0, F, frame);
     const [ramp, k] = { iron: [RUST, 0.45], silver: [SCREE, 0], timber: [EARTH, 0], fertile: [LEAF, 0.75] }[kind];
     b.under(() => {
       for (let y = y0 - 2; y < 72; y++) for (let x = x0 - 4; x < x0 + 52; x++) {
@@ -662,8 +723,18 @@ export function treeSprite(variant, lean = 0) {
   });
 }
 
-export function dockSprite(dx, dy) {
-  return memo(`dock${dx},${dy}`, () => {
+// bote amarrado na ponta da doca: sobe e desce com a água
+function rowboat(b, x, y, f) {
+  const bob = f % TOIL < 8 ? 0 : 1, wide = bob ? 9 : 8;
+  b.rect(x - wide, y + 4, wide * 2, 1, SEA[5]);
+  b.stamp((t) => {
+    t.poly([[x - 8, y - 2 + bob], [x + 8, y - 2 + bob], [x + 5, y + 3 + bob], [x - 5, y + 3 + bob]], (i, j) => WOOD[j < y + bob - 1 ? 4 : j < y + bob + 1 ? 3 : 2]);
+    t.rect(x - 5, y - 2 + bob, 11, 1, WOOD[0]); t.rect(x - 1, y - 2 + bob, 2, 1, WOOD[4]);
+    t.line(x - 3, y - 4 + bob, x + 5, y + 1 + bob, CREAM[2]); // remo
+  });
+}
+export function dockSprite(dx, dy, frame = 0) {
+  return memo(`dock${dx},${dy},${frame}`, () => {
     const b = new Pix(80, 88), X = 40, Y = 44, L = 34;
     const post = (x, y) => { b.rect(x, y - 5, 2, 8, WOOD[3]); b.rect(x + 1, y - 5, 1, 8, WOOD[1]); b.rect(x, y - 6, 2, 1, SNOW[3]); };
     if (dx) {
@@ -673,15 +744,18 @@ export function dockSprite(dx, dy) {
       b.rect(x0, Y + 5, w, 2, WOOD[0]);
       for (let i = 2; i < w; i += 9) post(x0 + i, Y + 6);
       b.stamp((t) => barrel(t, X + dx * 24 - 2, Y + 2));
+      torch(b, X + dx * 31, Y - 2, 9, frame);
     } else {
       const y0 = dy > 0 ? Y - 5 : Y - L, h = L + 6;
       for (let j = 6; j < h; j += 9) { post(X - 7, y0 + j); post(X + 6, y0 + j); }
       b.rect(X - 5, y0, 11, h, (x, y) => ((y - y0) % 4 === 3 ? WOOD[1] : WOOD[(x === X - 5 ? 4 : 3) - (rnd((y - y0) / 4, 1) > 0.65 ? 1 : 0)]));
       b.rect(X - 5, y0 + h, 11, 2, WOOD[0]);
       b.stamp((t) => barrel(t, X + 1, Y + dy * 24 + 2));
+      torch(b, X - 4, Y + dy * 31 + 2, 9, frame);
     }
     b.outline();
     b.under(() => (dx ? b.rect(X + (dx > 0 ? 6 : -L), Y + 8, L - 5, 3, SHADOW) : b.rect(X + 7, Y + (dy > 0 ? 6 : -L + 3), 3, L - 5, SHADOW)));
+    if (dx) rowboat(b, X + dx * 26, Y + 16, frame); else rowboat(b, X + 19, Y + dy * 26, frame);
     return b.sprite(X, Y);
   });
 }

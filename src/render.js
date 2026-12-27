@@ -11,6 +11,8 @@ const DAY = 480; // segundos por ciclo de luz
 const PANEL = 70; // centraliza na área livre acima do painel
 const MINE = { iron: '#e0704a', timber: '#c98f4e', fertile: '#ffd84a', silver: '#dff4ff' };
 const VEIL = [255, 125, 0]; // opacidade da névoa: nunca visto, já visto, à vista
+const RISE = 2.4; // segundos de obra quando a cidade sobe de nível ou ganha uma casa
+const YARD = { town: [-26, 24, 4, 17], house: [0, 30, 3, 14] }; // andaime: esquerda, chão, postes e vão entre eles
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 function make(w, h, paint) {
@@ -63,6 +65,7 @@ export function createRenderer(canvas, overlay) {
   let wet = 0, gust = 0, soak = 0, damp; // 0 a 1: quanto aparece agora de chuva, vento e chão molhado
   let bits = [], ghosts = [], marks = [], stains = [];
   const RED = ['#8f1f28', '#b52a2c', '#d8413a'];
+  let works = new Map(); // cidade ou lote -> obra em andamento { level, at }
   const STAIN_LIFE = 40; // segundos até a mancha sumir
 
   const clouds = make(512, 384, (c) => {
@@ -147,12 +150,13 @@ export function createRenderer(canvas, overlay) {
     ghosts = [];
     marks = [];
     stains = [];
+    works = new Map();
     terrain = art.buildTerrain(w.map);
     damp = art.buildWet(w.map);
     wet = gust = soak = 0;
     scenery = Array.from({ length: H }, () => []);
     for (const m of art.buildMountains(w.map)) scenery[Math.floor(m.y / TILE)].push(m);
-    for (const { site, kind, rich } of w.map.isles.filter(Boolean)) scenery[site.y + 1].push({ s: art.resourceSprite(kind, rich), x: site.x * TILE, y: site.y * TILE, z: (site.y + 2) * TILE - 2 });
+    for (const { site, kind, rich } of w.map.isles.filter(Boolean)) scenery[site.y + 1].push({ s: art.resourceSprite(kind, rich), site: [kind, rich], x: site.x * TILE, y: site.y * TILE, z: (site.y + 2) * TILE - 2 });
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (w.map.tiles[idx(x, y)] !== FOREST) continue;
       const jx = Math.round((hash2(x, y, 11) - 0.5) * 7), jy = Math.round((hash2(x, y, 12) - 0.5) * 6);
@@ -197,13 +201,37 @@ export function createRenderer(canvas, overlay) {
     } else if (e.type === 'capture') {
       burst(e.x, e.y, 60, [clanOf(e.by).color, '#ffd98a', '#8b8f98', '#f1803a'], 85, 1);
       if (seen(e.x, e.y) && !calm.matches) shake = 0.45;
-    } else if (e.type === 'levelup') burst(e.x, e.y, 46, ['#ffe08a', '#fff6dc', clanOf(e.town.owner).color], 70, 1.1, 40);
-    else if (e.type === 'splash') burst(e.x, e.y, 8, ['#d9f0ee', '#7fb6bf'], 36, 0.5);
-    else if (e.type === 'house') burst(e.x, e.y, 14, ['#d9c9a4', '#a58d68'], 34, 0.7, 20);
+    } else if (e.type === 'levelup') {
+      if (!calm.matches) works.set(e.town, { level: e.town.level, at: world.time });
+      burst(e.x, e.y, 46, ['#ffe08a', '#fff6dc', clanOf(e.town.owner).color], 70, 1.1, 40);
+    } else if (e.type === 'splash') burst(e.x, e.y, 8, ['#d9f0ee', '#7fb6bf'], 36, 0.5);
+    else if (e.type === 'house') {
+      if (!calm.matches) works.set(e.plot, { at: world.time });
+      burst(e.x, e.y, 14, ['#d9c9a4', '#a58d68'], 34, 0.7, 20);
+    }
   }
   const mark = (x, y, color) => marks.push({ x, y, color, t: 0 });
 
   const put = (s, x, y) => g.drawImage(s.canvas, Math.round(x) - s.ax, Math.round(y) - s.ay);
+  // quadro do trabalho: rate quadros por segundo, com fase própria
+  const toil = (time, rate, phase) => (calm.matches ? 0 : Math.floor(time * rate + phase) % art.TOIL);
+  const progress = (work) => (work ? Math.min(1, (world.time - work.at) / RISE) : 1);
+  // obra: o desenho novo sobe do chão por trás do andaime e cobre o antigo
+  function raise({ s, old, p, x, y, yard: [side, floor, posts, gap] }) {
+    x = Math.round(x);
+    y = Math.round(y);
+    const foot = y + floor, left = x + side, wide = (posts - 1) * gap + 5;
+    const line = Math.min(y - s.ay + Math.round(s.canvas.height * (1 - p)), foot - 3); // altura da obra
+    const part = (d, from, to) => { // só as linhas do desenho entre from e to
+      const top = y - d.ay, a = Math.max(0, from - top), n = Math.min(d.canvas.height, to - top) - a;
+      if (n > 0) g.drawImage(d.canvas, 0, a, d.canvas.width, n, x - d.ax, top + a, d.canvas.width, n);
+    };
+    part(old, -Infinity, line);
+    part(s, line, Infinity);
+    for (let i = 0; i < posts; i++) { g.fillStyle = '#1d1b2c'; g.fillRect(left + i * gap, line - 4, 3, foot - line + 4); g.fillStyle = '#9a7046'; g.fillRect(left + i * gap + 1, line - 3, 1, foot - line + 3); }
+    for (let j = line; j < foot; j += 13) { g.fillStyle = '#1d1b2c'; g.fillRect(left - 2, j - 1, wide + 2, 4); g.fillStyle = '#c39a5f'; g.fillRect(left - 1, j, wide, 1); g.fillStyle = '#75503a'; g.fillRect(left - 1, j + 1, wide, 1); }
+    if (Math.random() < 0.5) bits.push({ x: left + Math.random() * wide, y: line, vx: 0, vy: 6, g: 40, t: 0, life: 0.7, c: Math.random() < 0.5 ? '#d9c9a4' : '#a58d68', s: 1 });
+  }
   function bar(x, y, w, frac, color) {
     x = Math.round(x - w / 2);
     y = Math.round(y);
@@ -321,7 +349,7 @@ export function createRenderer(canvas, overlay) {
       g.globalAlpha = 1;
     }
 
-    for (const t of allTowns) if (seen(t.dock.lx, t.dock.ly, 4)) put(art.dockSprite(t.dock.wx - t.dock.lx, t.dock.wy - t.dock.ly), t.dock.lx * TILE + 8, t.dock.ly * TILE + 8);
+    for (const t of allTowns) if (seen(t.dock.lx, t.dock.ly, 4)) put(art.dockSprite(t.dock.wx - t.dock.lx, t.dock.wy - t.dock.ly, toil(time, 8, t.id * 5)), t.dock.lx * TILE + 8, t.dock.ly * TILE + 8);
 
     stains = stains.filter((m) => world.time - m.at < STAIN_LIFE);
     for (const m of stains) {
@@ -374,12 +402,20 @@ export function createRenderer(canvas, overlay) {
     for (let y = Math.max(0, Math.floor(vy / TILE) - 1); y < Math.min(H, (vy + view.h) / TILE + 5); y++) for (const s of scenery[y]) if (s.x > vx - 72 && s.x < vx + view.w + 24) items.push(s);
     for (const t of allTowns) {
       const n = housesOf(t);
-      if (t.houses !== undefined && n > t.houses) onEvent({ type: 'house', x: t.plots[n - 1][0] + 1, y: t.plots[n - 1][1] + 1 });
+      for (let i = t.houses ?? n; i < n; i++) onEvent({ type: 'house', plot: t.plots[i], x: t.plots[i][0] + 1, y: t.plots[i][1] + 1 });
       t.houses = n;
       if (!seen(t.x, t.y, 9)) continue;
-      t.plots.forEach(([x, y], i) => items.push({ s: i < n ? art.houseSprite((i + t.id) % 4, t.level) : art.plotSprite((i + t.id) % 4), x: x * TILE, y: y * TILE, z: (y + 2) * TILE - 2, smoke: i < n && Math.random() < 0.012 }));
-      const s = art.townSprite(t.level, t.owner);
-      items.push({ s, x: t.x * TILE, y: t.y * TILE, z: (t.y + 1.5) * TILE, flash: world.time - t.hurt < 0.07 });
+      const work = works.get(real(t)), p = work?.level === t.level ? progress(work) : 1;
+      t.plots.forEach((plot, i) => {
+        const [x, y] = plot, look = (i + t.id) % 4, at = { x: x * TILE, y: y * TILE, z: (y + 2) * TILE - 2 };
+        const field = art.plotSprite(look, toil(time, look === 2 ? 3 : 8, i * 5 + t.id));
+        if (i >= n) return items.push({ s: field, ...at });
+        // casa nova sobe do lote; casa antiga é reformada junto com a cidade
+        const q = progress(works.get(plot)), old = q < 1 ? field : p < 1 && art.houseSprite(look, t.level - 1);
+        items.push({ s: art.houseSprite(look, t.level), old, p: q < 1 ? q : p, yard: YARD.house, ...at, smoke: !old && Math.random() < 0.012 });
+      });
+      const beat = calm.matches ? 0 : Math.floor(time * 6 + t.id * 1.37) % art.BEATS;
+      items.push({ s: art.townSprite(t.level, t.owner, beat), p, old: p < 1 && art.townSprite(t.level - 1, t.owner, beat), yard: YARD.town, x: t.x * TILE, y: t.y * TILE, z: (t.y + 1.5) * TILE, flash: world.time - t.hurt < 0.07 });
       if (Math.random() < 0.05) bits.push({ x: t.x * TILE, y: t.y * TILE - 22, vx: 4, vy: -11, g: 0, t: 0, life: 2.2, c: '#c9ccd2', s: 2, smoke: true });
       if (t.hp < maxHp(t) * 0.5 && Math.random() < 0.3) bits.push({ x: t.x * TILE + (Math.random() - 0.5) * 34, y: t.y * TILE - Math.random() * 14, vx: 3, vy: -20, g: 0, t: 0, life: 0.8, c: Math.random() < 0.5 ? '#ff9a3d' : '#ffd36b', s: 2 });
     }
@@ -395,7 +431,8 @@ export function createRenderer(canvas, overlay) {
       }
       if (i.u) { drawUnit(i.u, k, time); continue; }
       if (i.f) { drawFolk(i.f, k, time); continue; }
-      put(i.s, i.x, i.y);
+      if (i.site) i.s = art.resourceSprite(...i.site, toil(time, 8, i.x));
+      if (i.old) raise(i); else put(i.s, i.x, i.y);
       if (i.flash) g.drawImage(silhouette(i.s.canvas), Math.round(i.x) - i.s.ax, Math.round(i.y) - i.s.ay);
       if (i.smoke) bits.push({ x: i.x + 9, y: i.y + 2, vx: 4, vy: -9, g: 0, t: 0, life: 2.4, c: '#c9ccd2', s: 2, smoke: true });
     }
