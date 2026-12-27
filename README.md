@@ -80,6 +80,7 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Mover, atacar, embarcar, desembarcar | Botão direito no alvo |
 | Avançar atacando | `A` e clique |
 | Encadear ordens | `Shift` + botão direito |
+| Traçar a formação das tropas selecionadas | `D` e arrastar |
 | Parar | `S` |
 | Exército inteiro / capital | `F` / `H` |
 | Recolher às cidades as tropas selecionadas, ou todas (3 para Defesa, 2 para Economia, 1 para Militar) | `G` |
@@ -93,6 +94,10 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 
 Machado vence Lança, Lança vence Arco, Arco vence Machado.
 
+## Desenhar a formação
+
+Com tropas selecionadas, aperte `D` (ou **Formação** no painel) e arraste no mapa. Círculos mostram o lugar de cada uma antes de soltar. Traço comprido espalha as tropas; curto forma fileiras, com os arcos atrás. Cada tropa vai para o lugar mais perto dela, contorna pedras e volta a ele se for empurrada. Botão direito ou `Esc` cancela, e `Shift` encadeia o traço depois das ordens atuais. O traço precisa ficar na ilha onde as tropas estão; drakkars e quem está em outra ilha não entram.
+
 ## No celular
 
 `npm run celular` abre o jogo para os aparelhos da mesma rede Wi-Fi e mostra o endereço para digitar no navegador do celular. Jogue com ele deitado. O PC continua com mouse e teclado; a interface segue o último usado.
@@ -103,6 +108,7 @@ Machado vence Lança, Lança vence Arco, Arco vence Machado.
 | Tocar no mapa ou no inimigo | Mover ou atacar com as tropas selecionadas |
 | Arrastar / pinça | Câmera / zoom |
 | Segurar e arrastar | Caixa de seleção |
+| Botão **Formação** e arrastar | Traçar onde as tropas ficam; um segundo dedo cancela |
 
 Botões substituem o teclado: exército inteiro, capital, grupos (`+1` a `+3` guardam), avançar, encadear ordens, ponto de encontro da cidade e `✕` para limpar a seleção.
 
@@ -148,7 +154,7 @@ Para repetir um mapa, use `?seed=6` no endereço.
 |---|---|
 | `config.js` | Números do jogo: tropas, cidades, focos |
 | `map.js`, `path.js` | Ilhas e rotas |
-| `sim.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `rituals.js`, `ai.js` | Regras, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres, rituais e clãs de IA, sem depender do navegador |
+| `sim.js`, `formation.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `rituals.js`, `ai.js` | Regras, formações, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres, rituais e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `fog.js` | O que o jogador enxerga com a névoa |
 | `render.js`, `hud.js`, `main.js`, `touch.js` | Tela, interface, controles e gestos |

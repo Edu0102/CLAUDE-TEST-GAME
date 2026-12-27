@@ -48,7 +48,7 @@ button.off { opacity: .5; }
 
 .map { padding: 6px 6px 9px; line-height: 0; }
 #mini { width: 216px; height: 168px; cursor: pointer; }
-#panel { padding: 10px 14px 13px; min-height: 118px; width: min(720px, calc(100vw - 260px)); }
+#panel { padding: 10px 14px 13px; min-height: 118px; width: min(880px, calc(100vw - 260px)); }
 #panel h2 { margin: 0; font-size: 18px; }
 #panel p { margin: 4px 0 0; color: var(--dim); font-weight: 500; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

@@ -1072,6 +1072,7 @@ const ICONS = {
   tyr(b) { blade(b, 7, 1, 7, 10); b.rect(6, 2, 1, 8, STEEL[3]); b.rect(3, 10, 10, 2, GOLD[3]); b.rect(7, 12, 2, 3, FIRE[1]); for (const x of [3, 12]) { b.rect(x, 4, 1, 4, FIRE[2]); b.set(x, 3, FIRE[3]); } },
   thor(b) { b.rect(2, 2, 12, 6, (x, y) => STEEL[y < 4 ? 4 : x > 11 ? 1 : 2]); b.rect(7, 8, 2, 6, WOOD[4]); b.rect(8, 8, 1, 6, WOOD[2]); b.rect(6, 14, 4, 1, GOLD[3]); },
   corvo(b) { b.art(1, 1, ['........###...', '.......##o##..', '..#....######y', '..##..#######y', '.l###.######..', '.ll#########..', '..ll########..', '...lll#####...', '....######....', '..#####.y.....', '.####...y.....', '.##....yyy....'], { '#': '#3a4263', l: '#7b88b8', o: '#fff6dc', y: GOLD[3] }); },
+  formation(b) { for (const [x, y] of [[1, 10], [4, 5], [10, 5], [13, 10], [7, 3]]) { b.rect(x, y, 2, 2, CREAM[4]); b.rect(x, y + 2, 2, 3, clanRamp(0)[3]); } },
   pause(b) { for (const x of [3, 9]) { b.rect(x, 2, 4, 12, CREAM[3]); b.rect(x + 3, 2, 1, 12, CREAM[1]); } },
 };
 export function iconSprite(name) {

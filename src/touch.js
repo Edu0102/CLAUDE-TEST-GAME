@@ -1,4 +1,4 @@
-// Gestos de toque sobre o mapa: toque, arrastar (câmera), segurar e arrastar (caixa) e pinça (zoom)
+// Gestos de toque sobre o mapa: toque, arrastar (câmera ou traço), segurar e arrastar (caixa) e pinça (zoom)
 const HOLD = 350; // ms parado até virar caixa de seleção
 const SLOP = 10; // px que o dedo pode tremer sem deixar de ser um toque
 
@@ -13,12 +13,14 @@ export function onTouch(el, on) {
     at.set(e.pointerId, { x: e.clientX, y: e.clientY });
     clearTimeout(timer);
     if (at.size === 1) {
-      mode = 'tap';
       start = { x: e.clientX, y: e.clientY };
+      if (on.drawing()) { mode = 'draw'; on.drawStart(start.x, start.y); return; }
+      mode = 'tap';
       timer = setTimeout(() => { mode = 'box'; on.boxStart(start.x, start.y); }, HOLD);
       return;
     }
     if (mode === 'box') on.boxCancel();
+    if (mode === 'draw') on.drawCancel();
     mode = 'pinch';
     gap = spread();
   });
@@ -41,6 +43,7 @@ export function onTouch(el, on) {
     // tirar um dedo da pinça continua movendo a câmera, sem virar toque
     if (at.size) { mode = at.size > 1 ? 'pinch' : 'pan'; if (at.size > 1) gap = spread(); return; }
     if (mode === 'box') { if (e.type === 'pointerup') on.boxEnd(e.clientX, e.clientY); else on.boxCancel(); }
+    if (mode === 'draw') { if (e.type === 'pointerup') on.drawEnd(); else on.drawCancel(); }
     if (mode === 'tap' && e.type === 'pointerup') on.tap(e.clientX, e.clientY, e.timeStamp);
     mode = null;
   };

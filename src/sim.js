@@ -3,6 +3,7 @@ import {
 } from './config.js';
 import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
+import { lineup, lengthOf } from './formation.js';
 import { think } from './ai.js';
 import { initDiplomacy, tickDiplomacy, foe, surprise, trade, like, others, startDoom } from './diplomacy.js';
 import { initEconomy, tickEconomy, tech } from './economy.js';
@@ -185,6 +186,38 @@ export function orderMove(w, units, x, y, { attack = false, queue = false } = {}
     formation(w, group, r, c.lx, c.ly, attack, queue);
   }
   return null;
+}
+
+// Tropas em terra da ilha onde está a maior parte delas: as que seguem um traço
+export function drawable(units) {
+  const lands = [...Map.groupBy(units.filter((u) => u.type !== 'ship' && u.region > 0), (u) => u.region)];
+  return lands.sort((a, b) => b[1].length - a[1].length)[0] ?? [0, []];
+}
+
+// Formação desenhada: path é a lista de pontos [x, y] do traço. Devolve null ou um aviso para o jogador
+export function orderFormation(w, units, path, queue = false) {
+  const [region, men] = drawable(units);
+  if (!men.length) return 'Selecione tropas que estejam em terra';
+  if (lengthOf(path) < 1) return 'Arraste no mapa para traçar a formação';
+  if (path.filter(([x, y]) => landAt(w, x | 0, y | 0) === region).length * 2 < path.length) return 'Trace na ilha onde as tropas estão';
+  // machados e lanças na frente, arcos atrás
+  const line = men.toSorted((a, b) => (a.type === 'bow') - (b.type === 'bow'));
+  const ranks = lineup(w.map, region, men, path);
+  // caminhos compartilhados: um para cada 4 lugares da frente, senão seria um cálculo por tropa
+  const posts = ranks[0].filter((_, i) => i % 4 === 0);
+  for (const slots of ranks) {
+    const crew = line.splice(0, slots.length), done = new Set();
+    // cada lugar fica com quem está mais perto
+    const pairs = crew.flatMap((u) => slots.map((s) => ({ u, s, d: Math.hypot(u.x - s.x, u.y - s.y) }))).sort((a, b) => a.d - b.d);
+    for (const { u, s } of pairs) {
+      if (done.has(u) || done.has(s)) continue;
+      done.add(u).add(s);
+      const post = posts.reduce((a, b) => (Math.hypot(b.x - s.x, b.y - s.y) < Math.hypot(a.x - s.x, a.y - s.y) ? b : a));
+      give(u, { type: 'move', exact: true, attack: false, x: s.x, y: s.y, fx: post.x | 0, fy: post.y | 0 }, queue);
+    }
+  }
+  const out = units.filter((u) => u.type !== 'ship').length - men.length;
+  return out ? `${out} em outra ilha ${out === 1 ? 'ficou' : 'ficaram'} de fora` : null;
 }
 
 export function orderAttack(w, units, target, queue = false) {
@@ -456,11 +489,13 @@ function goTo(w, u, o, x, y, fx = Math.floor(x), fy = Math.floor(y)) {
   if (d < 0.12) return true;
   if (d < (u.type === 'ship' ? 4 : 2.5)) {
     if (!(d > (o.best ?? Infinity) - 0.05)) { o.best = d; o.since = w.time; }
-    else if (w.time - o.since > 0.8) return true;
+    else if (w.time - o.since > (o.exact ? 3 : 0.8)) return true;
   }
   if (d < 6 && lineClear(w.map, u.region, u.x, u.y, x, y)) { walk(w, u, x, y); return false; }
   o.field ??= fieldTo(w, u.region, fx, fy);
-  const step = nextStep(w.map, u.region, o.field, u.x | 0, u.y | 0);
+  let step = nextStep(w.map, u.region, o.field, u.x | 0, u.y | 0);
+  // na formação, o fim do caminho compartilhado pode ter uma pedra até o lugar: dali segue o próprio caminho
+  if (!step && o.exact) step = nextStep(w.map, u.region, (o.field = fieldTo(w, u.region, x | 0, y | 0)), u.x | 0, u.y | 0);
   if (!step) return true;
   walk(w, u, step[0] + 0.5, step[1] + 0.5);
   return false;
@@ -492,9 +527,11 @@ function fight(w, u, o, t) {
 }
 
 function finish(u) {
+  // em formação guarda o lugar traçado, mesmo se um colega o empurrar
+  u.home = u.order.exact && Math.hypot(u.order.x - u.x, u.order.y - u.y) < 1.5 ? { x: u.order.x, y: u.order.y } : { x: u.x, y: u.y };
+  u.firm = !!u.order.exact;
   u.order = u.queue.shift() ?? null;
   u.target = null;
-  u.home = { x: u.x, y: u.y };
 }
 
 function act(w, u) {
@@ -516,7 +553,7 @@ function act(w, u) {
       if (!fight(w, u, (u.chase ??= {}), t)) u.target = null;
     } else {
       u.target = null;
-      if (Math.hypot(u.x - u.home.x, u.y - u.home.y) > 2.2) { if (goTo(w, u, (u.back ??= {}), u.home.x, u.home.y)) u.home = { x: u.x, y: u.y }; } else u.back = null;
+      if (Math.hypot(u.x - u.home.x, u.y - u.home.y) > (u.firm ? 0.6 : 2.2)) { if (goTo(w, u, (u.back ??= {}), u.home.x, u.home.y)) u.home = { x: u.x, y: u.y }; } else u.back = null;
     }
     return;
   }
@@ -585,6 +622,8 @@ function separate(w) {
       if (a.region !== b.region) continue;
       // navio em viagem passa pelos outros, senão um parado fecha o canal
       if (r === 2 && (a.moving || b.moving)) continue;
+      // idem para quem ainda vai ao seu lugar na formação e quem já chegou, numa passagem estreita
+      if ((a.firm && !a.order && b.order?.exact) || (b.firm && !b.order && a.order?.exact)) continue;
       let dx = b.x - a.x, dy = b.y - a.y;
       if (dx > r || dx < -r || dy > r || dy < -r) continue;
       let d = Math.hypot(dx, dy);
