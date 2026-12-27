@@ -48,6 +48,7 @@ export function createHud(game, actions) {
     if (d.cancel) cancelRecruit(game.w, t, +d.cancel);
     if (d.only) actions.select(game.sel.filter((u) => u.type === d.only));
     if (d.act) actions[d.act]();
+    if (d.tip) { localStorage.setItem('semDica', '1'); update(); }
     b.blur(); // devolve o teclado ao jogo
   });
   for (const id of ['speed', 'mute', 'pause', 'idle']) $(id).onclick = () => { actions[id](); $(id).blur(); };
@@ -228,9 +229,10 @@ export function createHud(game, actions) {
     // só recria o painel quando algo estrutural muda, para não engolir cliques
     const cl = !t && !sel.length && game.clan;
     const k = cl ? ['c', cl, Math.round(w.clans[cl].honor), moodName(w.opinion[cl][0]), w.doom, ...w.rel[cl].map((r) => r && stateOf(r))].join() : t ? ['t', t.id, t.owner, t.level, t.focus, townsOf(w, 0).length, t.owner > 0 && relation(w, 0, t.owner).state, t.queue.map((q) => q.type)].join() : 'u' + sel.map((u) => u.id + ':' + (u.cargo?.length ?? 0)).join();
+    $('panel').hidden = !cl && !sel.length && localStorage.getItem('semDica') === '1';
     if (k !== key) {
       key = k;
-      $('panel').innerHTML = cl ? clanPanel(cl) : t ? townPanel(t) : sel.length ? armyPanel(sel) : `<h2>Clã do Corvo</h2><p>Clique em uma cidade para escolher o foco e recrutar, ou arraste uma caixa sobre suas tropas. <kbd>F</kbd> seleciona o exército inteiro.</p>`;
+      $('panel').innerHTML = cl ? clanPanel(cl) : t ? townPanel(t) : sel.length ? armyPanel(sel) : `<div class="row head"><h2>Clã do Corvo</h2><button data-tip="1" aria-label="Fechar dica" title="Fechar dica">✕</button></div><p>Clique em uma cidade para escolher o foco e recrutar, ou arraste uma caixa sobre suas tropas. <kbd>F</kbd> seleciona o exército inteiro.</p>`;
     }
     const set = (q, frac) => { const el = $('panel').querySelector(q); if (el) el.style.width = Math.min(100, frac * 100) + '%'; };
     if (cl) {
