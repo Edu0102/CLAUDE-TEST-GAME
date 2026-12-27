@@ -1,0 +1,1032 @@
+import { TILE, W, H, SAND, GRASS, FOREST, ROCK, clanOf } from './config.js';
+import { hash2, noise, idx, inside } from './map.js';
+import { flowField, nextStep } from './path.js';
+
+// ---------------------------------------------------------------- paleta (rampas do escuro ao claro)
+const INK = '#1d1b2c';
+const WOOD = ['#33232b', '#50352f', '#75503a', '#9a7046', '#c39a5f'];
+const THATCH = ['#5e4229', '#87602e', '#b0833a', '#d0a64f', '#ecd083'];
+const STONE = ['#363c4d', '#525c6d', '#737f8b', '#9aa5a9', '#c6cdc8'];
+const SLATE = ['#25303f', '#33445a', '#466073', '#5f7f8b', '#8aa7aa'];
+const SNOW = ['#7d9ab5', '#a5c0d2', '#cddde4', '#e6eff0', '#f8fbf7'];
+const PINE = ['#142b2f', '#1c3f3c', '#295446', '#3f6f4f', '#64905a'];
+const LEAF = ['#33513f', '#46694a', '#54784c', '#668a50', '#8aa75c'];
+const EARTH = ['#5a4336', '#765a43', '#90704f', '#a98860', '#c5a679'];
+const BEACH = ['#8f7355', '#b3946a', '#d0b585', '#e2cb9c', '#f0e0b8'];
+const CREAM = ['#8f8470', '#b8ab8e', '#dccfae', '#efe5c8', '#fbf6e2'];
+const STEEL = ['#4a5567', '#6f7d8e', '#9caab3', '#cbd5d6', '#f2f6f2'];
+const GOLD = ['#7d4f22', '#b0762a', '#dca23a', '#f3c95c', '#fdeb9e'];
+const FIRE = ['#9c2f2b', '#d4552f', '#f08a35', '#ffc24d', '#fff0a8'];
+const SEA = ['#132742', '#183553', '#1f4765', '#2a6078', '#3f808b', '#66a5a1'];
+const FOAM = '#d9ece4';
+const SKIN = ['#8a5148', '#c38467', '#ebb891'];
+const BEARD = { axe: ['#8c4526', '#c96d33', '#e8974a'], spear: ['#9a7036', '#d6a94d', '#f0d482'], bow: ['#432e2c', '#694434', '#8d6042'] };
+
+const memoAll = new Map();
+const memo = (key, make) => {
+  let s = memoAll.get(key);
+  if (!s) memoAll.set(key, (s = make()));
+  return s;
+};
+const colors = new Map();
+function rgba(c) {
+  let v = colors.get(c);
+  if (v === undefined) {
+    const n = parseInt(c.slice(1), 16);
+    v = (0xff000000 | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
+    colors.set(c, v);
+  }
+  return v;
+}
+function mix(a, b, t) {
+  const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16);
+  const ch = (s) => Math.round(((p >> s) & 255) * (1 - t) + ((q >> s) & 255) * t);
+  return '#' + ((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1);
+}
+const clanRamp = (o) => memo('clan' + o, () => {
+  const { color, dark } = clanOf(o);
+  return [mix(dark, INK, 0.45), dark, color, mix(color, '#ffe9c0', 0.3), mix(color, '#fff6dc', 0.6)];
+});
+const SHADOW = 0x55281a14;
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16 - 0.5);
+const bayer = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const newCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+
+// ---------------------------------------------------------------- tela de pixels
+class Pix {
+  constructor(w, h) { this.w = w; this.h = h; this.d = new Uint32Array(w * h); }
+  // c: cor '#rrggbb', inteiro ABGR ou função (x, y) => cor; null não pinta
+  set(x, y, c) {
+    x = Math.round(x); y = Math.round(y);
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
+    if (typeof c === 'function') c = c(x, y);
+    if (c != null) this.d[y * this.w + x] = typeof c === 'string' ? rgba(c) : c;
+  }
+  get(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? 0 : this.d[y * this.w + x]; }
+  rect(x, y, w, h, c) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, c); }
+  line(x0, y0, x1, y1, c) {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1;
+    for (let i = 0; i <= n; i++) this.set(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, c);
+  }
+  ell(cx, cy, rx, ry, c) {
+    for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+      if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) this.set(x, y, c);
+    }
+  }
+  poly(pts, c) {
+    const ys = pts.map((p) => p[1]);
+    for (let y = Math.ceil(Math.min(...ys)); y <= Math.max(...ys); y++) {
+      const xs = [];
+      for (let i = 0; i < pts.length; i++) {
+        const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % pts.length];
+        if ((y0 <= y) !== (y1 <= y)) xs.push(x0 + ((y - y0) * (x1 - x0)) / (y1 - y0));
+      }
+      xs.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < xs.length; i += 2) for (let x = Math.round(xs[i]); x <= Math.round(xs[i + 1]); x++) this.set(x, y, c);
+    }
+  }
+  art(x, y, rows, key) {
+    rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (key[r[i]]) this.set(x + i, y + j, key[r[i]]); });
+  }
+  outline(c = INK) {
+    const src = this.d.slice(), v = rgba(c), { w, h } = this;
+    const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && src[y * w + x] !== 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (!src[y * w + x] && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) this.d[y * w + x] = v;
+    }
+  }
+  // pinta só onde está vazio: sombra no chão por trás do desenho pronto
+  under(draw) {
+    const top = this.d;
+    this.d = new Uint32Array(top.length);
+    draw();
+    for (let i = 0; i < top.length; i++) if (top[i]) this.d[i] = top[i];
+  }
+  blit(o, x, y) { for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) { const v = o.get(i, j); if (v) this.set(x + i, y + j, v); } }
+  // desenha com contorno próprio, para destacar sobre algo já pintado
+  stamp(draw, c) { const t = new Pix(this.w, this.h); draw(t); t.outline(c); this.blit(t, 0, 0); }
+  flip() { for (let y = 0; y < this.h; y++) this.d.subarray(y * this.w, (y + 1) * this.w).reverse(); }
+  sprite(ax, ay) {
+    const canvas = newCanvas(this.w, this.h);
+    const img = new ImageData(new Uint8ClampedArray(this.d.buffer), this.w, this.h);
+    canvas.getContext('2d').putImageData(img, 0, 0);
+    return { canvas, ax, ay };
+  }
+}
+
+// ---------------------------------------------------------------- materiais: (x, y) => índice na rampa
+const rnd = (x, y, s = 9) => hash2(x | 0, y | 0, s);
+const TEX = {
+  flat: () => 2,
+  plank: (x, y) => (x % 3 === 0 ? 1 : 2 + (rnd(x / 3, 0) > 0.6 ? 1 : 0) - (rnd(x, y) > 0.93 ? 1 : 0)),
+  log: (x, y) => [3, 2, 1][y % 3] - (rnd(x, y / 3) > 0.94 ? 1 : 0),
+  daub: (x, y) => (rnd(x, y) > 0.86 ? 1 : rnd(x / 3, y / 2) > 0.72 ? 3 : 2),
+  brick: (x, y) => {
+    const row = (y / 4) | 0, u = x + (row % 2) * 3;
+    if (y % 4 === 3 || u % 6 === 5) return 1;
+    return 2 + (rnd(u / 6, row) > 0.62 ? 1 : 0) - (rnd(u / 6, row, 4) > 0.8 ? 1 : 0) + (y % 4 === 0 && rnd(u / 6, row) > 0.8 ? 1 : 0);
+  },
+  thatch: (x, y) => 2 + (rnd(x, y / 4) > 0.66 ? 1 : 0) - (rnd(x, y / 3, 5) > 0.74 ? 1 : 0) - (y % 6 === 5 && rnd(x, y / 6, 2) > 0.35 ? 1 : 0),
+  shingle: (x, y) => {
+    const row = (y / 3) | 0, u = x + (row % 2) * 2;
+    if (y % 3 === 2) return 1;
+    return u % 4 === 3 ? 1 : 2 + (rnd(u / 4, row) > 0.6 ? 1 : 0) - (rnd(u / 4, row, 3) > 0.82 ? 1 : 0);
+  },
+  stripe: (x) => (((x / 3) | 0) % 2 ? 2 : 4),
+};
+const mat = (ramp, tex, shift = 0) => (x, y) => ramp[clamp(TEX[tex](x, y) + shift, 0, 4)];
+
+const DRAGON = ['.hh...', 'hhhhh.', 'hehhhh', 'hhd.tt', '.hhd..', '..hh..', '..dh..'];
+function dragon(b, x, y, dir, ramp = WOOD) {
+  const key = { h: ramp[4], d: ramp[2], e: INK, t: FIRE[1] };
+  b.stamp((t) => t.art(x, y, dir > 0 ? DRAGON : DRAGON.map((r) => [...r].reverse().join('')), key));
+}
+
+function flag(b, x, y, h, ramp, len = 11, tall = 8) {
+  b.rect(x, y, 1, h, WOOD[3]);
+  b.set(x, y - 1, GOLD[3]);
+  for (let i = 0; i < len; i++) {
+    const wave = Math.round(Math.sin(i * 0.75) * 0.9);
+    const cut = i > len - 4 ? Math.abs(((tall - 1) / 2)) - (len - i) + 1 : -1;
+    for (let j = 0; j < tall; j++) {
+      if (cut > 0 && Math.abs(j - (tall - 1) / 2) < cut) continue;
+      b.set(x + 1 + i, y + 1 + j + wave, ramp[j === 0 ? 3 : i % 5 === 3 ? 1 : j === tall - 1 ? 1 : 2]);
+    }
+  }
+  b.rect(x + 4, y + 4, 2, 2, CREAM[3]);
+}
+
+function bannerCloth(b, x, y, w, h, ramp) {
+  for (let i = 0; i < w; i++) {
+    const len = h - Math.round(Math.abs(i - (w - 1) / 2) * 0.9);
+    for (let j = 0; j < len; j++) b.set(x + i, y + j, ramp[i === 0 ? 3 : i === w - 1 ? 1 : 2]);
+  }
+  b.rect(x - 1, y - 1, w + 2, 1, GOLD[2]);
+  const m = (w / 2) | 0;
+  b.line(x + m, y + 2, x + m, y + h - 4, CREAM[3]);
+  if (w > 4) { b.set(x + m - 1, y + 3, CREAM[3]); b.set(x + m + 1, y + 4, CREAM[3]); }
+}
+
+function shield(b, cx, cy, r, ramp, alt = CREAM) {
+  b.ell(cx, cy, r + 0.35, r + 0.35, WOOD[0]);
+  b.ell(cx, cy, r - 0.65, r - 0.65, (x, y) => {
+    if (r > 3 && (x === Math.round(cx) || y === Math.round(cy))) return alt[3];
+    return ramp[x + y < cx + cy - 1 ? 3 : 2];
+  });
+  b.set(cx, cy, STEEL[4]);
+  if (r > 3) { b.set(cx + 1, cy, STEEL[2]); b.set(cx, cy + 1, STEEL[2]); }
+}
+
+// casa de cumeeira horizontal; base = linha do chão
+function sideHouse(b, x, base, w, wallH, roofH, wall, roof, opt = {}) {
+  const { lift = 2, trim = WOOD, snow = 0 } = opt;
+  b.rect(x + 2, base - wallH, w - 4, wallH, wall);
+  if (opt.foot) b.rect(x + 2, base - 3, w - 4, 3, opt.foot);
+  for (const px of [x + 2, x + w - 3]) b.rect(px, base - wallH, 1, wallH, WOOD[1]);
+  const eave = base - wallH + 1;
+  b.rect(x + 2, eave, w - 4, 2, WOOD[0]);
+  for (let i = 0; i < w; i++) {
+    const u = i / (w - 1) * 2 - 1;
+    const inset = Math.min(6, w >> 2), e = Math.min(i, w - 1 - i);
+    const top = eave - (e < inset ? Math.round((roofH + lift) * (0.12 + 0.88 * e / inset)) : roofH + Math.round(lift * u * u));
+    const end = i < 1 || i > w - 2;
+    const jag = !end && rnd(i, 3, x) > 0.55 ? 1 : 0;
+    for (let y = top; y <= eave + jag; y++) {
+      const v = (y - top) / (eave - top);
+      let c = end ? trim[i < 2 ? 4 : 2] : roof(i + 40, y - top, v);
+      if (!end && y - top < (e < inset ? 3 : 2)) c = trim[y === top ? 4 : u > 0 ? 1 : 2];
+      if (y >= eave) c = trim[end ? 1 : 0];
+      if (snow && !end && v < snow * (0.7 + rnd(i / 2, 1, x) * 0.6)) c = SNOW[y - top < 3 ? 4 : rnd(i, y) > 0.7 ? 2 : 3];
+      b.set(x + i, y, c);
+    }
+  }
+}
+
+// salão com a empena de frente; depth = quanto o telhado recua para cima
+function gableHouse(b, cx, base, hw, wallH, roofH, depth, wall, roof, opt = {}) {
+  const { trim = WOOD, snow = 0 } = opt;
+  const apex = base - wallH - roofH;
+  const slope = (d) => Math.round(roofH * Math.pow(d / hw, 0.88));
+  b.rect(cx - hw + 2, base - wallH, hw * 2 - 3, wallH, wall);
+  if (opt.foot) b.rect(cx - hw + 2, base - 3, hw * 2 - 3, 3, opt.foot);
+  for (let dx = -hw; dx <= hw; dx++) {
+    const d = Math.abs(dx), yf = apex + slope(d);
+    for (let y = yf; y < base - wallH; y++) b.set(cx + dx, y, y - yf < 5 ? WOOD[0] : wall);
+    for (let y = yf - depth; y < yf; y++) {
+      const t = roof(y - yf + 90, d + 30, dx);
+      let c = t[clamp(t.i + (dx < 0 ? 1 : dx > 0 ? -1 : 2), 0, 4)];
+      if (d < 1) c = trim[4];
+      if (d === hw) c = trim[dx < 0 ? 2 : 0];
+      if (snow && d > 0 && d < hw * snow * (0.6 + rnd(y / 2, dx > 0 ? 1 : 2, cx) * 0.7)) c = SNOW[dx < 0 ? 4 : 2];
+      b.set(cx + dx, y, c);
+    }
+    b.rect(cx + dx, yf, 1, 2, trim[dx <= 0 ? 4 : 3]);
+    b.set(cx + dx, yf + 2, trim[1]);
+  }
+}
+// o telhado de empena precisa da rampa e do índice separados, para clarear um lado
+const roofOf = (ramp, tex) => (x, y) => { const t = [...ramp]; t.i = TEX[tex](x, y); return t; };
+
+function door(b, x, base, w, h, light) {
+  b.rect(x - 1, base - h - 1, w + 2, h + 1, WOOD[1]);
+  b.rect(x, base - h, w, h, light ? FIRE[2] : INK);
+  if (light) { b.rect(x, base - h, w, 2, FIRE[0]); b.rect(x, base - h, 1, h, FIRE[1]); b.rect(x + w - 1, base - h, 1, h, FIRE[1]); b.rect(x + (w >> 1) - 1, base - (h >> 1), 2, h >> 1, FIRE[3]); }
+}
+const windowLit = (b, x, y) => { b.rect(x - 1, y - 1, 4, 4, WOOD[0]); b.rect(x, y, 2, 2, FIRE[3]); b.set(x + 1, y + 1, FIRE[2]); };
+
+function palisade(b, x0, x1, base, h) {
+  for (let x = x0; x <= x1; x += 3) {
+    const k = rnd(x, 1, 7) > 0.6 ? 1 : 0;
+    b.rect(x, base - h - k + 1, 2, h + k, WOOD[3]);
+    b.rect(x + 1, base - h - k + 1, 1, h + k, WOOD[2]);
+    b.set(x, base - h - k, WOOD[4]);
+    b.rect(x + 2, base - h + 2, 1, h - 1, WOOD[0]);
+  }
+  b.rect(x0, base - (h >> 1), x1 - x0 + 2, 1, WOOD[1]);
+}
+
+function tower(b, x, base, w, h, ramp, roofH, opt = {}) {
+  const shade = (i) => (i < 2 ? 1 : i > w - 4 ? -1 : 0);
+  for (let i = 0; i < w; i++) b.rect(x + i, base - h, 1, h, mat(STONE, 'brick', shade(i)));
+  b.rect(x + (w >> 1) - 1, base - h + 9, 2, 4, INK);
+  b.rect(x - 1, base - h + 3, w + 2, 1, STONE[0]);
+  for (let i = -1; i <= w; i++) if (((i + 1) >> 1) % 2 === 0) b.rect(x + i, base - h - 2, 1, 5, STONE[i < w / 2 ? 4 : 2]);
+  else b.rect(x + i, base - h, 1, 3, STONE[i < w / 2 ? 3 : 1]);
+  if (roofH) {
+    const cx = x + (w - 1) / 2, top = base - h - roofH;
+    for (let y = 0; y < roofH; y++) {
+      const hw = (y / roofH) ** 1.15 * (w / 2 + 2) + 0.4;
+      for (let d = Math.ceil(-hw); d <= hw; d++) {
+        const u = d / hw, row = y % 4 === 3 ? -1 : 0;
+        b.set(cx + d, top + y, ramp[clamp((u < -0.35 ? 3 : u < 0.35 ? 2 : 1) + row, 0, 4)]);
+      }
+    }
+    b.rect(cx, top - 3, 1, 4, GOLD[3]);
+    if (opt.snow) for (let y = 0; y < 5; y++) for (let d = -y >> 1; d <= y >> 1; d++) if (rnd(d + 9, y, x) > 0.2) b.set(cx + d, top + y, SNOW[d < 0 ? 4 : 3]);
+  }
+}
+
+function campfire(b, x, y) {
+  for (const [i, j] of [[-3, 1], [-2, 2], [0, 3], [2, 2], [3, 1], [-2, 0], [2, 0]]) b.set(x + i, y + j, STONE[3 - (j >> 1)]);
+  b.line(x - 2, y + 1, x + 2, y + 2, WOOD[2]);
+  b.art(x - 1, y - 5, ['.y.', '.yo', 'oyo', 'oWo', 'rWr', 'rWr'], { y: FIRE[3], o: FIRE[2], r: FIRE[1], W: FIRE[4] });
+}
+function barrel(b, x, y) {
+  b.rect(x, y - 5, 4, 5, (i) => WOOD[4 - (i - x)]);
+  b.rect(x, y - 4, 4, 1, STEEL[1]); b.rect(x, y - 2, 4, 1, STEEL[0]);
+}
+function logs(b, x, y, n = 3) {
+  for (let r = 0; r < n; r++) for (let i = 0; i < n - r; i++) {
+    const px = x + i * 4 + r * 2, py = y - r * 3;
+    b.rect(px, py - 3, 4, 3, WOOD[3]); b.set(px + 1, py - 2, WOOD[4]); b.set(px + 2, py - 2, WOOD[4]);
+    b.rect(px + 3, py - 3, 1, 3, WOOD[1]);
+  }
+}
+
+// ---------------------------------------------------------------- cidades
+export function townSprite(level, owner) {
+  return memo(`town${level},${owner}`, () => {
+    const b = new Pix(80, 96), c = clanRamp(owner), X = 40, F = 87;
+    [camp, village, hall, fortress][level](b, c, X, F);
+    b.outline();
+    b.under(() => b.ell(X + 3, F - 4, 31, 7, SHADOW));
+    return b.sprite(X, F - 24);
+  });
+}
+
+function tent(b, cx, base, hw, h, depth, ramp) {
+  const cloth = (x, y) => { const t = [...(((y / 4) | 0) % 2 ? ramp : CREAM)]; t.i = x % 5 === 0 ? 1 : 2; return t; };
+  gableHouse(b, cx, base, hw, 0, h, depth, INK, cloth);
+  for (let y = 0; y < h - 4; y++) {
+    const w = Math.round((y / h) * hw * 0.8);
+    b.rect(cx - w, base - h + 5 + y, w * 2 + 1, 1, y > h - 8 ? WOOD[1] : INK);
+  }
+  b.line(cx - 2, base - h - 3, cx + 1, base - h + 1, WOOD[4]);
+  b.line(cx + 2, base - h - 3, cx - 1, base - h + 1, WOOD[3]);
+}
+
+function camp(b, c, X, F) {
+  tent(b, X - 10, F - 19, 10, 15, 10, c);
+  flag(b, X + 7, F - 54, 40, c, 14, 10);
+  tent(b, X + 15, F - 9, 9, 13, 9, c);
+  logs(b, X - 23, F - 5, 2);
+  campfire(b, X - 4, F - 8);
+  b.rect(X - 13, F - 3, 7, 2, WOOD[3]); b.rect(X - 13, F - 1, 7, 1, WOOD[1]);
+  shield(b, X + 3, F - 16, 3, c);
+}
+
+function village(b, c, X, F) {
+  flag(b, X + 17, F - 58, 40, c, 13, 10);
+  sideHouse(b, X - 23, F - 8, 46, 11, 17, mat(WOOD, 'plank', 1), mat(THATCH, 'thatch'), { lift: 4 });
+  // faixa do clã sobre o telhado
+  for (const x of [X - 16, X + 12]) b.rect(x, F - 34, 5, 16, (i, j) => c[i === x ? 3 : i === x + 4 ? 1 : j > F - 20 ? 1 : 2]);
+  door(b, X - 3, F - 8, 6, 8, true);
+  b.poly([[X - 4, F - 22], [X + 3, F - 22], [X + 6, F - 17], [X - 7, F - 17]], (x) => c[x % 4 < 2 ? 2 : 3]);
+  for (const x of [X - 16, X - 10, X + 10, X + 16]) shield(b, x, F - 12, 2.6, c);
+  dragon(b, X + 16, F - 44, 1); dragon(b, X - 22, F - 44, -1);
+  palisade(b, X - 23, X - 9, F - 1, 5);
+  palisade(b, X + 9, X + 22, F - 1, 5);
+  barrel(b, X + 5, F - 5);
+}
+
+function hall(b, c, X, F) {
+  sideHouse(b, X - 25, F - 21, 20, 8, 12, mat(WOOD, 'log'), mat(SLATE, 'shingle'), { lift: 2 });
+  sideHouse(b, X + 6, F - 21, 20, 8, 12, mat(WOOD, 'log'), mat(SLATE, 'shingle'), { lift: 2 });
+  flag(b, X - 20, F - 62, 22, c, 11, 9);
+  flag(b, X + 19, F - 62, 22, c, 11, 9);
+  gableHouse(b, X, F - 8, 18, 11, 22, 17, mat(WOOD, 'plank', 1), roofOf(SLATE, 'shingle'), { foot: mat(STONE, 'brick') });
+  // barras de empena na cor do clã
+  for (let d = 2; d <= 18; d++) {
+    const y = F - 41 + Math.round(22 * Math.pow(d / 18, 0.88));
+    b.set(X - d, y + 1, c[3]); b.set(X + d, y + 1, c[2]); b.set(X - d, y + 2, c[1]); b.set(X + d, y + 2, c[1]);
+  }
+  dragon(b, X + 1, F - 48, 1); dragon(b, X - 6, F - 48, -1);
+  door(b, X - 3, F - 8, 7, 10, true);
+  bannerCloth(b, X - 3, F - 33, 7, 12, c);
+  for (const x of [X - 13, X - 8, X + 8, X + 13]) shield(b, x, F - 14, 2.6, c);
+  palisade(b, X - 25, X - 9, F, 8);
+  palisade(b, X + 8, X + 24, F, 8);
+  for (const x of [X - 7, X + 6]) { b.rect(x, F - 12, 2, 13, WOOD[3]); b.rect(x + 1, F - 12, 1, 13, WOOD[1]); b.set(x, F - 13, FIRE[3]); b.set(x, F - 14, FIRE[2]); }
+}
+
+function fortress(b, c, X, F) {
+  tower(b, X - 23, F - 26, 10, 27, c, 14, { snow: 1 });
+  tower(b, X + 14, F - 26, 10, 27, c, 14, { snow: 1 });
+  gableHouse(b, X, F - 17, 15, 12, 20, 18, mat(STONE, 'brick', 1), roofOf(SLATE, 'shingle'));
+  for (let d = 2; d <= 15; d++) {
+    const y = F - 49 + Math.round(20 * Math.pow(d / 15, 0.88));
+    b.set(X - d, y + 1, c[3]); b.set(X + d, y + 1, c[2]);
+  }
+  dragon(b, X + 1, F - 56, 1); dragon(b, X - 6, F - 56, -1);
+  bannerCloth(b, X - 3, F - 41, 7, 14, c);
+  windowLit(b, X - 9, F - 27); windowLit(b, X + 8, F - 27);
+  // muralha da frente
+  b.rect(X - 17, F - 17, 35, 17, mat(STONE, 'brick'));
+  b.rect(X - 17, F - 17, 35, 1, STONE[4]);
+  for (let x = X - 17; x < X + 17; x += 4) { b.rect(x, F - 20, 2, 3, STONE[3]); b.set(x, F - 20, STONE[4]); }
+  b.rect(X - 17, F - 14, 35, 1, STONE[0]);
+  b.rect(X - 7, F - 21, 15, 21, mat(STONE, 'brick', 1));
+  b.rect(X - 7, F - 21, 15, 2, STONE[4]);
+  b.ell(X, F - 10, 5, 5, WOOD[0]); b.rect(X - 5, F - 10, 11, 10, WOOD[0]);
+  b.rect(X - 4, F - 11, 9, 11, mat(WOOD, 'plank'));
+  b.rect(X - 4, F - 8, 9, 1, STEEL[1]); b.rect(X - 4, F - 3, 9, 1, STEEL[1]); b.rect(X, F - 13, 1, 13, WOOD[0]);
+  shield(b, X, F - 17, 3, c);
+  tower(b, X - 26, F, 12, 27, c, 15);
+  tower(b, X + 15, F, 12, 27, c, 15);
+  bannerCloth(b, X - 23, F - 14, 5, 10, c); bannerCloth(b, X + 18, F - 14, 5, 10, c);
+}
+
+// ---------------------------------------------------------------- casas e lotes
+export function houseSprite(variant, level) {
+  return memo(`house${variant},${level}`, () => {
+    const b = new Pix(40, 48), x0 = 4, y0 = 14, F = y0 + 30, cx = x0 + 16;
+    const wall = level < 2 ? mat(CREAM, 'daub', variant % 2 ? -1 : 0) : mat(WOOD, level < 3 ? 'log' : 'plank', 1);
+    const ramp = level < 2 ? THATCH : level < 3 ? WOOD : SLATE, tex = level < 2 ? 'thatch' : 'shingle';
+    const roof = mat(ramp, tex, level === 2 ? 1 : 0), foot = level === 3 ? mat(STONE, 'brick', 1) : level === 2 ? mat(STONE, 'brick') : null;
+    const snow = level === 3 && variant % 2 ? 0.35 : 0;
+    const wH = level ? 9 : 7;
+    if (variant === 0) {
+      sideHouse(b, x0 + 1, F - 3, 28, wH, 13, wall, roof, { foot, snow });
+      door(b, x0 + 8, F - 3, 4, 6); if (level) windowLit(b, x0 + 19, F - 9);
+      barrel(b, x0 + 25, F);
+    } else if (variant === 1) {
+      gableHouse(b, cx - 1, F - 2, 11, wH, 13, 10, wall, roofOf(ramp, tex), { foot, snow });
+      door(b, cx - 3, F - 2, 5, 7, level > 0); if (level > 1) windowLit(b, cx - 2, F - 17);
+      logs(b, x0 + 23, F, 2);
+    } else if (variant === 2) {
+      sideHouse(b, x0 + 13, F - 9, 17, wH - 2, 9, wall, roof, { foot, lift: 1 });
+      sideHouse(b, x0, F - 2, 21, wH, 12, wall, roof, { foot, snow });
+      door(b, x0 + 12, F - 2, 4, 6); if (level) windowLit(b, x0 + 6, F - 8);
+    } else {
+      sideHouse(b, x0 + 1, F - 4, 21, wH, 12, wall, roof, { foot, snow });
+      door(b, x0 + 6, F - 4, 4, 6, level > 0);
+      // varal de peixe
+      b.rect(x0 + 23, F - 11, 1, 11, WOOD[3]); b.rect(x0 + 30, F - 11, 1, 11, WOOD[2]); b.rect(x0 + 22, F - 11, 10, 1, WOOD[4]);
+      for (const x of [24, 26, 28]) b.rect(x0 + x + 0, F - 9, 1, 4, STEEL[x % 4 ? 3 : 2]);
+    }
+    if (level >= 2) { // chaminé
+      const hx = variant === 1 ? x0 + 7 : x0 + 6, hy = F - (variant === 1 ? 27 : 26);
+      b.rect(hx, hy, 4, 7, mat(STONE, 'brick', 1)); b.rect(hx, hy, 4, 1, STONE[4]); b.rect(hx + 1, hy, 2, 1, INK);
+    }
+    b.outline();
+    b.under(() => b.ell(cx + 2, F - 2, 16, 4, SHADOW));
+    return b.sprite(x0, y0);
+  });
+}
+
+function fence(b, x, y, w, h) {
+  for (const yy of [y, y + h]) {
+    b.rect(x, yy, w, 1, WOOD[3]); b.rect(x, yy + 2, w, 1, WOOD[2]);
+    for (let i = 0; i <= w; i += 6) { b.rect(x + Math.min(i, w - 1), yy - 1, 1, 5, WOOD[4]); b.set(x + Math.min(i, w - 1), yy + 3, WOOD[1]); }
+  }
+  for (const xx of [x, x + w - 1]) b.rect(xx, y, 1, h, WOOD[2]);
+}
+function sheep(b, x, y, dir) {
+  const s = new Pix(9, 7);
+  s.art(0, 0, ['.WWWW...', 'WWWWWkk.', 'wWWWWkkk', 'wwWWw...', '.k..k...'], { W: CREAM[4], w: CREAM[2], k: INK });
+  if (dir < 0) s.flip();
+  b.blit(s, x, y);
+}
+
+export function plotSprite(variant) {
+  return memo('plot' + variant, () => {
+    const b = new Pix(36, 38), x0 = 2, y0 = 4;
+    const soil = (r) => (x, y) => { // borda irregular, sem cara de quadrado
+      const d = Math.min(x - x0, y - y0, x0 + 31 - x, y0 + 31 - y) - noise(x / 4, y / 4, variant) * 4;
+      return d < 0 ? null : r(x, y);
+    };
+    if (variant < 2) {
+      const furrow = (x, y) => (y - y0 + Math.round(noise(x / 9, y / 9, 31) * 2)) % 5;
+      b.rect(x0, y0, 32, 32, soil((x, y) => EARTH[[2, 2, 1, 1, 2][furrow(x, y)] + (rnd(x, y) > 0.92 ? 1 : 0)]));
+      if (variant === 0) {
+        b.stamp((t) => { // trigo em pé: topo claro, talos na sombra
+          for (let i = 3; i < 29; i++) {
+            const top = 5 + Math.round(noise(i / 2, 1, 32) * 2.5);
+            for (let j = top; j < 18; j++) t.set(x0 + i, y0 + j, THATCH[j > 15 ? 1 : clamp(4 - (((j - top) / 3) | 0) % 2 - (rnd(i, j, 33) > 0.6 ? 1 : 0), 2, 4)]);
+          }
+        }, THATCH[0]);
+      }
+      for (let j = variant ? 5 : 22; j < 28; j += 5) for (let i = 4; i < 27; i += 5) {
+        if (variant && rnd(i, j, 34) > 0.55) { b.set(x0 + i + 1, y0 + j, LEAF[4]); b.set(x0 + i + 1, y0 + j + 1, LEAF[2]); continue; }
+        if (variant) continue;
+        b.rect(x0 + i, y0 + j, 3, 3, LEAF[2]); b.rect(x0 + i, y0 + j, 2, 2, LEAF[4]); b.rect(x0 + i, y0 + j + 3, 3, 1, EARTH[0]);
+      }
+      if (variant) b.stamp((t) => { t.line(x0 + 20, y0 + 14, x0 + 25, y0 + 23, WOOD[4]); t.rect(x0 + 24, y0 + 23, 4, 2, STEEL[3]); });
+    } else if (variant === 2) {
+      const s = new Pix(36, 38);
+      s.rect(x0, y0, 32, 32, 0);
+      fence(s, x0 + 1, y0 + 4, 30, 23);
+      sheep(s, x0 + 5, y0 + 10, 1); sheep(s, x0 + 18, y0 + 15, -1); sheep(s, x0 + 8, y0 + 19, 1);
+      s.rect(x0 + 21, y0 + 9, 7, 3, THATCH[3]); s.rect(x0 + 21, y0 + 11, 7, 1, THATCH[1]);
+      s.outline();
+      b.rect(x0, y0, 32, 32, soil((x, y) => (rnd(x, y) > 0.93 ? LEAF[4] : noise(x / 5, y / 5, 3) > 0.55 ? EARTH[2] : LEAF[2])));
+      b.blit(s, 0, 0);
+    } else {
+      const s = new Pix(36, 38);
+      logs(s, x0 + 2, y0 + 17, 4); logs(s, x0 + 13, y0 + 28, 3);
+      s.rect(x0 + 5, y0 + 23, 4, 4, WOOD[3]); s.rect(x0 + 5, y0 + 23, 4, 1, WOOD[4]);
+      s.line(x0 + 7, y0 + 22, x0 + 4, y0 + 17, WOOD[4]); s.rect(x0 + 6, y0 + 20, 3, 2, STEEL[3]);
+      s.outline();
+      b.rect(x0, y0, 32, 32, soil((x, y) => (noise(x / 5, y / 5, 8) > 0.4 ? EARTH[rnd(x, y) > 0.85 ? 4 : 3] : null)));
+      b.blit(s, 0, 0);
+    }
+    return b.sprite(x0, y0);
+  });
+}
+
+// ---------------------------------------------------------------- natureza
+export function treeSprite(variant) {
+  return memo('tree' + variant, () => {
+    const b = new Pix(24, 34), cx = 11, F = 30;
+    const [h, hw, tiers, snow] = [[25, 8, 4, 0], [20, 8, 3, 0], [26, 8, 4, 1], [18, 7, 3, 1]][variant];
+    b.rect(cx, F - 4, 2, 4, WOOD[2]); b.rect(cx + 1, F - 4, 1, 4, WOOD[1]);
+    const step = (h - 3) / tiers;
+    for (let t = tiers - 1; t >= 0; t--) {
+      const top = F - h + t * step - 1, bot = F - h + (t + 1) * step + 1;
+      const wide = hw * (0.45 + 0.55 * ((t + 1) / tiers));
+      for (let y = Math.round(top); y <= bot; y++) {
+        const v = (y - top) / (bot - top), w = Math.max(0.4, wide * v);
+        for (let d = -Math.round(w); d <= Math.round(w); d++) {
+          const edge = Math.abs(d) > w - 1;
+          if (y >= bot - 1 && (d + t) % 3 === 0) continue;
+          let i = d < -w * 0.35 ? 3 : d < w * 0.3 ? 2 : 1;
+          if (v > 0.75) i--;
+          if (rnd(d + 20, y, variant) > 0.8) i++;
+          let c = PINE[clamp(i, 0, 4)];
+          if (edge && d < 0 && v < 0.8) c = PINE[4];
+          if (snow && v < 0.3 + rnd(d + 20, t, 3) * 0.4 && d < w * 0.6) c = SNOW[d < -1 ? 3 : d < 1 ? 2 : 0];
+          b.set(cx + d, y, c);
+        }
+      }
+    }
+    b.outline('#13212b');
+    b.under(() => b.ell(cx + 2, F - 1, 7, 2.6, SHADOW));
+    return b.sprite(cx, F);
+  });
+}
+
+// picos de trás para a frente: x, altura, meia largura
+const PEAKS = [
+  [[-5, 15, 8], [6, 12, 7], [1, 23, 10]],
+  [[5, 15, 8], [-4, 12, 8], [7, 7, 5]],
+  [[6, 17, 8], [-2, 21, 10], [8, 8, 5]],
+  [[-5, 11, 7], [4, 14, 9], [-8, 6, 4]],
+];
+export function rockSprite(variant) {
+  return memo('rock' + variant, () => {
+    const b = new Pix(32, 32), cx = 15, F = 28;
+    PEAKS[variant].forEach(([px, h, hw], n) => b.stamp((t) => {
+      let ridge = px, l = px, r = px;
+      for (let k = 0; k <= h; k++) {
+        const v = k / h, s = variant * 7 + n;
+        l = Math.min(l, Math.round(px - hw * v ** 0.85 + rnd(k, s, 21) * 1.8 - 0.4));
+        r = Math.max(r, Math.round(px + hw * v ** 0.85 - rnd(k, s, 22) * 1.8 + 0.4));
+        ridge += [-1, 0, 1, 1, 0][(rnd(k >> 1, s, 23) * 5) | 0] * (k % 2);
+        for (let x = l; x <= r; x++) {
+          const left = x < ridge;
+          let i = left ? 3 : 1;
+          if (x === ridge - 1) i = 4;
+          if (left && v > 0.55 && x < l + (ridge - l) * 0.45) i = 2;
+          if (!left && x > ridge + (r - ridge) * 0.6) i = 0;
+          if (rnd(x >> 1, k >> 1, s) > 0.86) i += left ? -1 : 1;
+          let c = STONE[clamp(i, 0, 4)];
+          if (h > 16 && k < h * 0.3 + rnd(x + 40, s, 24) * 5) c = SNOW[left ? 4 : 1];
+          if (v > 0.8 && rnd(x + 40, k, 25) > 0.75) c = LEAF[left ? 3 : 1];
+          t.set(cx + x, F - h + k, c);
+        }
+      }
+    }, '#262c3b'));
+    b.d.fill(0, F * b.w + b.w); // sem contorno embaixo, as fileiras se fundem em serra
+    b.under(() => b.ell(cx + 2, F, 12, 3, SHADOW));
+    return b.sprite(cx, F);
+  });
+}
+
+export function dockSprite(dx, dy) {
+  return memo(`dock${dx},${dy}`, () => {
+    const b = new Pix(80, 88), X = 40, Y = 44, L = 34;
+    const post = (x, y) => { b.rect(x, y - 5, 2, 8, WOOD[3]); b.rect(x + 1, y - 5, 1, 8, WOOD[1]); b.rect(x, y - 6, 2, 1, SNOW[3]); };
+    if (dx) {
+      const x0 = dx > 0 ? X - 5 : X - L, w = L + 6;
+      for (let i = 2; i < w; i += 9) post(x0 + i, Y - 5);
+      b.rect(x0, Y - 5, w, 10, (x, y) => ((x - x0) % 4 === 3 ? WOOD[1] : WOOD[(y === Y - 5 ? 4 : 3) - (rnd((x - x0) / 4, 1) > 0.65 ? 1 : 0)]));
+      b.rect(x0, Y + 5, w, 2, WOOD[0]);
+      for (let i = 2; i < w; i += 9) post(x0 + i, Y + 6);
+      b.stamp((t) => barrel(t, X + dx * 24 - 2, Y + 2));
+    } else {
+      const y0 = dy > 0 ? Y - 5 : Y - L, h = L + 6;
+      for (let j = 6; j < h; j += 9) { post(X - 7, y0 + j); post(X + 6, y0 + j); }
+      b.rect(X - 5, y0, 11, h, (x, y) => ((y - y0) % 4 === 3 ? WOOD[1] : WOOD[(x === X - 5 ? 4 : 3) - (rnd((y - y0) / 4, 1) > 0.65 ? 1 : 0)]));
+      b.rect(X - 5, y0 + h, 11, 2, WOOD[0]);
+      b.stamp((t) => barrel(t, X + 1, Y + dy * 24 + 2));
+    }
+    b.outline();
+    b.under(() => (dx ? b.rect(X + (dx > 0 ? 6 : -L), Y + 8, L - 5, 3, SHADOW) : b.rect(X + 7, Y + (dy > 0 ? 6 : -L + 3), 3, L - 5, SHADOW)));
+    return b.sprite(X, Y);
+  });
+}
+
+// ---------------------------------------------------------------- tropas
+const BODY = {
+  axe: ['n.......n.', 'nn.hHh.nn.', '.nhHHhhn..', '.hHHhhhk..', '.GGGGGGg..', '.bSSeSeS..', '.bBSSSSS..', '.bBBBBBB..', 'FFCbBBCFf.', 'LCCCbCCCc.', 'LCCCCCCcc.', '.WWWGWWw..', 'LCCCCCCc..'],
+  spear: ['.LLLC.....', 'LLCCk.....', '.C.hHh....', '..hHHhk...', '.hHHhhhk..', '.GGGGGGg..', '.bSSeSeS..', '.bBSSSSS..', 'cMbBBBBMm.', 'cLCbBBCCc.', 'cLCCbCCCc.', 'cWWWGWWw..', 'cLCCCCCc..'],
+  bow: ['..CC......', '.LCCCc....', '.LCCCCCc..', 'LCCCCCCcc.', 'LCcccccCc.', 'CCcSeSeS..', '.CcSSSSS..', '.ccBBBBb..', '.CCcBBcCc.', '.QCCCCCQq.', '.QQCCCQQq.', '.WWWGWWw..', '.CCCCCcc..'],
+};
+const LEGS = {
+  idle: ['..PP.Pp...', '..PP.Pp...', '..OO.OOo..'],
+  walk1: ['..PPPp....', '.PP..Pp...', '.OO...OO..'],
+  walk2: ['...PPp....', '..PpPP....', '..OO.OO...'],
+  attack: ['..PP.Pp...', '.PP...Pp..', '.OO...OO..'],
+};
+
+export function unitSprite(type, owner, frame, flip) {
+  return memo(`${type},${owner},${frame},${flip ? 1 : 0}`, () => {
+    const [b, ax, ay] = (type === 'ship' ? shipPix : manPix)(type, clanRamp(owner), frame);
+    if (flip) b.flip();
+    return b.sprite(flip ? b.w - 1 - ax : ax, ay);
+  });
+}
+
+function manPix(type, c, frame) {
+  const b = new Pix(38, 32), ax = 18, F = 28, hit = frame === 'attack';
+  const beard = BEARD[type];
+  const key = {
+    n: CREAM[3], h: STEEL[2], H: STEEL[4], k: STEEL[1], G: GOLD[3], g: GOLD[1], S: SKIN[2], e: INK, B: beard[2], b: beard[1],
+    F: '#a58a6c', f: '#735a4b', C: c[2], c: c[1], L: c[3], W: WOOD[1], w: WOOD[0], M: STEEL[2], m: STEEL[1], Q: WOOD[3], q: WOOD[1],
+    P: '#5c5468', p: '#423c51', O: WOOD[2], o: WOOD[1],
+  };
+  const bob = frame === 'walk1' ? -1 : 0, lean = hit ? 1 : 0;
+  const x = ax - 5, y = F - 16 + bob;
+  b.art(x, F - 3, LEGS[frame], key);
+  if (type === 'bow') { // aljava
+    b.rect(x - 1 + lean, y + 7, 2, 6, WOOD[3]); b.rect(x - 1 + lean, y + 5, 1, 2, CREAM[4]); b.set(x + lean, y + 6, c[3]);
+  }
+  b.art(x + lean, y, BODY[type], key);
+  const hx = ax + 5 + lean, hy = y + 10;
+  if (type === 'axe') {
+    if (hit) {
+      b.line(hx - 1, hy, hx + 6, hy - 1, WOOD[4]);
+      b.art(hx + 4, hy - 1, ['kHk', 'HHH', 'HHH', '.H.'], { H: STEEL[4], k: STEEL[2] });
+    } else {
+      b.line(hx, hy + 3, hx + 1, hy - 9, WOOD[4]);
+      b.art(hx + 1, hy - 10, ['.HH.', 'hHHH', 'hHHH', '.HH.', '..H.'], { H: STEEL[4], h: STEEL[2] });
+    }
+    shield(b, x + 1 + lean, y + 11, 3.6, c);
+  } else if (type === 'spear') {
+    if (hit) {
+      b.line(ax - 7, hy + 1, ax + 14, hy - 2, WOOD[4]);
+      b.art(ax + 13, hy - 4, ['HH..', 'HHHH', 'hh..'], { H: STEEL[4], h: STEEL[2] });
+    } else {
+      b.line(hx + 1, F - 1, hx + 1, y - 3, WOOD[4]);
+      b.art(hx, y - 8, ['.H.', '.H.', 'HHh', 'HHh', '.h.', 'LLL'], { H: STEEL[4], h: STEEL[2], L: c[3] });
+    }
+  } else {
+    const bx = hx + 1, pull = hit ? 4 : 0;
+    for (let j = -7; j <= 7; j++) b.set(bx + Math.round(4 * Math.sqrt(1 - (j / 7.4) ** 2)), hy - 1 + j, WOOD[Math.abs(j) < 2 ? 2 : 4]);
+    b.line(bx, hy - 7, bx - pull, hy - 1, CREAM[3]); b.line(bx - pull, hy - 1, bx, hy + 5, CREAM[3]);
+    if (hit) { b.line(bx - 4, hy - 1, bx + 5, hy - 1, CREAM[4]); b.set(bx + 6, hy - 1, STEEL[4]); b.set(bx + 5, hy - 2, STEEL[2]); b.set(bx + 5, hy, STEEL[2]); }
+  }
+  b.set(hx - (type === 'bow' && hit ? 3 : 0), hy, SKIN[2]);
+  b.set(hx, hy - (type === 'bow' ? 1 : 0), SKIN[2]);
+  b.outline();
+  if (hit && type === 'axe') b.under(() => { // rastro do golpe
+    for (let a = -1.35; a < 0.1; a += 0.05) for (const r of [10, 11]) b.set(ax + 3 + Math.cos(a) * r, hy + 1 + Math.sin(a) * r, r === 10 ? 0x99f2f6f2 : 0xddf2f6f2);
+  });
+  b.under(() => b.ell(ax + 0.5, F, 7, 2, SHADOW));
+  return [b, ax, F];
+}
+
+const PROW = ['...GG....', '..hhhh...', '.hhehhhh.', '.hhhhhhhH', 'dhhd..tt.', 'dhhhHH...', 'dhhd.....', 'dhhd.....'];
+function shipPix(type, c, frame) {
+  const b = new Pix(72, 64), X = 36, WL = 50;
+  const step = { idle: 0, walk1: 1, walk2: -1, attack: 0 }[frame], bob = frame === 'walk2' ? 1 : 0;
+  const G = WL - 9 + bob; // borda do casco no meio
+  const rail = (x) => { const u = (x - X) / 24; return Math.round(G - 2.5 * u * u - 9 * Math.max(0, Math.abs(u) - 0.72) ** 1.3 * 4); };
+  const keel = (x) => { const u = Math.abs(x - X) / 25; return Math.round(WL + 2 + bob - 15 * u ** 3.6); };
+  b.line(X, G - 3, X, 9 + bob, WOOD[2]); b.line(X + 1, G - 3, X + 1, 9 + bob, WOOD[1]);
+  // tripulação atrás dos escudos
+  for (let i = 0; i < 5; i++) {
+    const x = X - 15 + i * 7, y = G - 6 - (frame === 'attack' ? 2 : 0);
+    b.rect(x, y, 4, 2, STEEL[2]); b.rect(x + 1, y - 1, 2, 1, STEEL[4]); b.rect(x, y + 2, 4, 2, SKIN[2]); b.rect(x, y + 4, 4, 3, BEARD.axe[1]);
+    if (frame === 'attack') { b.line(x + 5, y - 2, x + 6, y + 1, WOOD[4]); b.line(x + 6, y + 1, x + 5, y + 4, WOOD[4]); b.rect(x + 4, y + 1, 3, 1, CREAM[4]); }
+  }
+  // vela quadrada, estufada pelo vento
+  const sx = X - 14, sw = 29, top = 13 + bob, full = 2 + step;
+  for (let i = 0; i < sw; i++) {
+    const u = i / (sw - 1) * 2 - 1, bot = top + 19 + Math.round((1 - u * u) * (2.5 + step * 0.8));
+    for (let y = top; y <= bot; y++) {
+      const v = (y - top) / 22, px = sx + i + Math.round(Math.sin(v * Math.PI) * full);
+      const band = Math.floor(i / 5) % 2 === 0;
+      let k = 3 - (v > 0.78 ? 1 : 0) - (i > sw - 6 ? 1 : 0) - (y === bot ? 1 : 0) + (v > 0.2 && v < 0.5 && i > 3 && i < 12 ? 1 : 0);
+      b.set(px, y, (band ? c : CREAM)[clamp(band ? k - 1 : k, 0, 4)]);
+    }
+  }
+  b.rect(sx - 2, top - 2, sw + 4, 2, WOOD[3]); b.rect(sx - 2, top - 2, sw + 4, 1, WOOD[4]);
+  for (let i = 0; i < 9; i++) b.rect(X - 1 - i, 5 + bob + Math.round(Math.sin(i * 0.8 + step) * 0.8), 1, i > 5 ? 2 : 4, c[i % 4 === 3 ? 1 : 3]);
+  b.set(X, 4 + bob, GOLD[3]); b.rect(X, 5 + bob, 1, 6, WOOD[3]);
+  // casco trincado
+  for (let x = X - 25; x <= X + 25; x++) for (let y = rail(x); y <= keel(x); y++) {
+    const k = y - rail(x);
+    b.set(x, y, WOOD[k === 0 ? 4 : k % 3 === 0 ? 1 : k < 3 ? 3 : y > WL - 1 ? 1 : 2]);
+  }
+  // proa e popa
+  for (let y = 0; y < 12; y++) { const s = Math.round(Math.sin(y / 11 * Math.PI) * 1.6); b.rect(X + 23 + s, G - 21 + y, 3, 1, (x) => WOOD[4 - (x - X - 23 - s)]); }
+  b.art(X + 21, G - 28, PROW, { G: GOLD[3], h: WOOD[4], H: CREAM[4], d: WOOD[2], e: FIRE[1], t: FIRE[1] });
+  for (let y = 0; y < 14; y++) { const s = Math.round(Math.sin(y / 13 * Math.PI) * 1.6); b.rect(X - 25 - s, G - 23 + y, 3, 1, (x) => WOOD[4 - (x - X + 25 + s)]); }
+  b.art(X - 26, G - 27, ['.hhh..', 'hh.hh.', 'hd..h.', '.hd...', '.hhd..'], { h: WOOD[4], d: WOOD[2] });
+  for (let i = 0; i < 6; i++) shield(b, X - 17 + i * 7, G + 1 - Math.round(((i - 2.5) / 2.5) ** 2 * 1.5), 2.9, i % 2 ? CREAM : c, i % 2 ? c : CREAM);
+  for (let i = 0; i < 6; i++) b.line(X - 14 + i * 6, G + 6, X - 17 + i * 6 + step * 4, WL + 6, WOOD[4]);
+  b.outline();
+  b.under(() => {
+    b.ell(X, WL + 3, 27, 4, SHADOW);
+    for (let x = X - 27; x < X + 28; x++) if (rnd(x + step * 3, 2) > 0.3) b.set(x, keel(clamp(x, X - 24, X + 24)) + 2 + (rnd(x, step + 5) > 0.5 ? 1 : 0), FOAM);
+  });
+  return [b, X, WL];
+}
+
+// ---------------------------------------------------------------- ícones 16x16
+const speaker = (b) => { b.rect(2, 6, 3, 5, STEEL[2]); b.poly([[5, 6], [9, 2], [9, 14], [5, 10]], (x) => STEEL[x < 7 ? 3 : 4]); };
+const blade = (b, x0, y0, x1, y1) => { b.line(x0, y0, x1, y1, STEEL[4]); b.line(x0 + 1, y0, x1 + 1, y1, STEEL[2]); };
+const ICONS = {
+  silver(b) {
+    b.ell(7.5, 8.5, 6.4, 6.4, STEEL[0]); b.ell(7.5, 7.5, 6.4, 6.4, STEEL[1]); b.ell(7.5, 7.5, 5.4, 5.4, (x, y) => STEEL[x + y < 13 ? 4 : 3]);
+    b.rect(7, 4, 1, 8, STEEL[0]); b.line(8, 4, 10, 6, STEEL[0]); b.line(8, 7, 10, 9, STEEL[0]);
+  },
+  pop(b) { b.art(3, 1, ['...hHh...', '..hHHhk..', '.hHHhhhk.', '.GGGGGGg.', '.bSSeSeS.', '.bBSSSSS.', '.bBBBBBB.', '..bBBBb..', '.CCbBCCc.', 'CCCCbCCCc', 'CCCCCCCCc', 'CCCCCCCcc'], { h: STEEL[2], H: STEEL[4], k: STEEL[1], G: GOLD[3], g: GOLD[1], S: SKIN[2], e: INK, B: BEARD.axe[2], b: BEARD.axe[1], C: SLATE[3], c: SLATE[1] }); },
+  town(b) { gableHouse(b, 7, 14, 6, 5, 6, 3, mat(CREAM, 'flat'), roofOf(THATCH, 'thatch')); b.rect(6, 10, 3, 4, WOOD[0]); },
+  eco(b) { b.art(2, 2, ['.....W.....', '..W.WyW.W..', '.WyW.o.WyW.', '..o.WyW.o..', '.WyW.o.WyW.', '..o.WyW.o..', '..oo.o.oo..', '...ooooo...', '...RRRRR...', '...yoyoy...', '..yo.o.oy..'], { W: THATCH[4], y: THATCH[3], o: THATCH[1], R: FIRE[1] }); },
+  mil(b) { blade(b, 2, 2, 11, 11); blade(b, 12, 2, 3, 11); for (const [x, y, d] of [[10, 12, 1], [4, 12, -1]]) { b.line(x - 2 * d + (d > 0 ? 0 : 0), y + 1, x + 2 * d, y - 3, GOLD[3]); b.line(x + d, y, x + 3 * d, y + 2, WOOD[3]); } },
+  def(b) { b.poly([[2, 2], [13, 2], [13, 8], [8, 14], [7, 14], [2, 8]], (x) => (x < 8 ? SLATE[4] : SLATE[2])); b.rect(7, 2, 2, 12, GOLD[3]); b.rect(2, 6, 12, 2, GOLD[2]); },
+  axe(b) { b.rect(5, 1, 1, 14, WOOD[4]); b.rect(6, 1, 1, 14, WOOD[2]); b.poly([[7, 4], [11, 1], [13, 1], [14, 6], [13, 11], [11, 11], [10, 8], [7, 7]], (x) => STEEL[x > 11 ? 4 : x > 8 ? 2 : 1]); b.rect(4, 4, 1, 4, STEEL[1]); },
+  spear(b) { b.line(2, 14, 10, 6, WOOD[4]); b.line(3, 14, 11, 6, WOOD[2]); b.poly([[14, 1], [14, 5], [11, 8], [8, 5], [11, 2]], (x, y) => STEEL[x + y > 16 ? 2 : 4]); b.line(7, 7, 9, 9, FIRE[1]); },
+  bow(b) { for (let a = -1.45; a <= 1.45; a += 0.05) { b.set(5 + Math.cos(a) * 7, 7.5 + Math.sin(a) * 6.6, WOOD[4]); b.set(4 + Math.cos(a) * 7, 7.5 + Math.sin(a) * 6.6, WOOD[2]); } b.line(5, 1, 5, 14, CREAM[3]); b.line(1, 7, 14, 7, CREAM[4]); b.rect(1, 6, 2, 3, FIRE[1]); b.rect(13, 6, 1, 3, STEEL[3]); },
+  ship(b) { b.rect(4, 2, 8, 6, (x) => (((x / 2) | 0) % 2 ? CREAM[3] : FIRE[1])); b.rect(7, 1, 1, 10, WOOD[3]); b.poly([[1, 9], [14, 9], [11, 13], [4, 13]], (x, y) => WOOD[y < 10 ? 4 : 3 - (y % 2)]); b.rect(1, 6, 2, 4, WOOD[4]); b.rect(13, 5, 2, 5, WOOD[4]); },
+  attack(b) { blade(b, 13, 1, 5, 9); b.line(12, 1, 5, 8, STEEL[3]); b.line(2, 7, 8, 13, GOLD[3]); b.line(4, 11, 1, 14, WOOD[3]); },
+  stop(b) { b.poly([[5, 1], [10, 1], [14, 5], [14, 10], [10, 14], [5, 14], [1, 10], [1, 5]], (x, y) => FIRE[x + y < 12 ? 1 : 0]); b.rect(4, 7, 8, 2, CREAM[4]); },
+  unload(b) { b.rect(7, 1, 3, 6, LEAF[4]); b.poly([[4, 6], [12, 6], [8, 11]], LEAF[4]); b.rect(1, 11, 14, 3, (x, y) => BEACH[y === 11 ? 4 : 2]); },
+  time(b) { b.rect(3, 1, 10, 2, WOOD[4]); b.rect(3, 13, 10, 2, WOOD[3]); b.poly([[4, 3], [11, 3], [8, 8], [11, 12], [4, 12], [7, 8]], SNOW[2]); b.poly([[6, 5], [10, 5], [8, 8]], THATCH[3]); b.rect(5, 11, 6, 2, THATCH[3]); b.rect(7, 8, 1, 4, THATCH[4]); },
+  sound(b) { speaker(b); for (const r of [3, 6]) for (let a = -0.8; a <= 0.8; a += 0.1) b.set(8 + Math.cos(a) * r, 8 + Math.sin(a) * r, GOLD[3]); },
+  mute(b) { speaker(b); b.line(11, 5, 14, 11, FIRE[1]); b.line(14, 5, 11, 11, FIRE[1]); },
+  pause(b) { for (const x of [3, 9]) { b.rect(x, 2, 4, 12, CREAM[3]); b.rect(x + 3, 2, 1, 12, CREAM[1]); } },
+};
+export function iconSprite(name) {
+  return memo('icon ' + name, () => {
+    const b = new Pix(16, 16);
+    ICONS[name](b);
+    b.outline();
+    return b.sprite(8, 8);
+  });
+}
+
+// ---------------------------------------------------------------- logotipo
+// cada traço: x0, y0, x1, y1 em uma grade de 36 de altura; runas evitam traços horizontais
+const STEM = [0, 0, 0, 36];
+const GLYPH = {
+  S: [22, [15, 0, 1, 12], [1, 12, 15, 23], [15, 23, 1, 36]],
+  K: [23, STEM, [16, 1, 5, 17], [5, 17, 16, 36]],
+  E: [20, STEM, [3, 0, 13, 7], [3, 14, 11, 20], [3, 29, 13, 36]],
+  R: [23, STEM, [4, 0, 15, 10], [15, 10, 4, 20], [5, 18, 16, 36]],
+  G: [23, [14, 0, 0, 11], [0, 10, 0, 26], [0, 25, 13, 36], [16, 20, 16, 36], [9, 17, 16, 23]],
+  A: [24, [9, 0, 0, 36], [9, 0, 18, 36], [5, 19, 14, 26]],
+  D: [23, STEM, [4, 0, 16, 13], [16, 12, 16, 24], [16, 23, 4, 36]],
+};
+const HEAD = [
+  '......gg.........', '....ggGGg........', '..hhhhhGG........', '.hhHHHhhhhh......', 'hhHHeWhhhhhhhh...', 'hhHHWWhhHHHHhhhh.',
+  'hhhhhhhhhhhhhnhhh', 'hhdhhhhhdddddhhh.', 'hhdhhhhd.W.W.dW..', 'hhdhhhd.tttt.....', 'hhdhhhhdW.W.tt...', '.hhdhhhhhhhhh....', '..hhddhhhhhd.....', '...hhhdddd.......'];
+
+export function logoSprite() {
+  return memo('logo', () => {
+    const word = 'SKERGARD', T = 7, gap = 4;
+    const total = [...word].reduce((s, ch) => s + GLYPH[ch][0] + gap, -gap);
+    const W0 = total + 60, H0 = 84, x0 = 30, y0 = 8;
+    const m = new Pix(W0, H0);
+    let x = x0;
+    for (const ch of word) {
+      const [w, ...strokes] = GLYPH[ch];
+      for (const [ax, ay, bx, by] of strokes) m.poly([[x + ax, y0 + ay], [x + ax + T - 1, y0 + ay], [x + bx + T - 1, y0 + by], [x + bx, y0 + by]], '#ffffff');
+      x += w + gap;
+    }
+    const b = new Pix(W0, H0), face = new Pix(W0, H0);
+    // trança: duas senoides que se alternam por cima
+    const cy = y0 + 54, k = Math.PI / 13;
+    const strand = (px, s) => {
+      const y = cy + s * Math.sin((px - x0) * k) * 5;
+      b.rect(px, Math.round(y) - 3, 1, 7, INK);
+      for (let j = -2; j <= 2; j++) b.set(px, Math.round(y) + j, (s > 0 ? GOLD : SLATE)[clamp(2 - j, 0, 4)]);
+    };
+    for (let px = x0 - 6; px < x0 + total + 6; px++) {
+      const over = Math.round(((px - x0) * k) / Math.PI) % 2 === 0 ? 1 : -1;
+      strand(px, -over); strand(px, over);
+    }
+    const hk = { h: GOLD[2], H: GOLD[3], d: GOLD[1], G: FIRE[1], g: FIRE[2], e: INK, n: INK, W: CREAM[4], t: FIRE[0] };
+    const head = new Pix(19, 16);
+    head.art(1, 1, HEAD, hk); head.outline();
+    b.blit(head, x0 + total + 1, cy - 8); head.flip(); b.blit(head, x0 - 20, cy - 8);
+    const on = (i, j) => m.get(i, j) !== 0;
+    for (let y = 0; y < H0; y++) for (let i = 0; i < W0; i++) {
+      if (!on(i, y)) continue;
+      for (let e = 1; e < 5; e++) face.set(i + (e > 2 ? 1 : 0), y + e, WOOD[e < 2 ? 2 : e < 4 ? 1 : 0]);
+    }
+    for (let y = 0; y < H0; y++) for (let i = 0; i < W0; i++) {
+      if (!on(i, y)) continue;
+      const v = (y - y0) / 36;
+      let n = Math.round(3.4 - v * 2 + bayer(i, y) * 0.8);
+      if (!on(i - 1, y) || !on(i, y - 1)) n = 4;
+      else if (!on(i + 1, y) || !on(i, y + 1)) n = 0;
+      else if (!on(i + 2, y) || !on(i, y + 2)) n = Math.max(0, n - 1);
+      else if (rnd(i, y, 77) > 0.965) n -= 1;
+      face.set(i, y, GOLD[clamp(n, 0, 4)]);
+    }
+    // neve acumulada no topo das letras
+    for (let i = 1; i < W0 - 1; i++) for (let y = 1; y < y0 + 3; y++) if (on(i, y) && !on(i, y - 1)) {
+      const drip = Math.round(noise(i / 2.3, 3, 5) * 5);
+      for (let j = -2; j < drip; j++) face.set(i, y + j, SNOW[j < 0 ? 4 : j === drip - 1 ? 1 : 3]);
+      break;
+    }
+    face.outline(); face.outline();
+    b.blit(face, 0, 0);
+    return b.sprite(W0 >> 1, H0 >> 1);
+  });
+}
+
+// ---------------------------------------------------------------- terreno
+const PW = W * TILE, PH = H * TILE;
+
+// máscara por pixel a partir dos tiles: interpola os centros e balança a borda com ruído
+function raster(test, amp, seed) {
+  const out = new Uint8Array(PW * PH);
+  const at = (x, y) => (test(clamp(x, 0, W - 1), clamp(y, 0, H - 1)) ? 1 : 0);
+  for (let cy = -1; cy < H; cy++) for (let cx = -1; cx < W; cx++) {
+    const a = at(cx, cy), b = at(cx + 1, cy), c = at(cx, cy + 1), d = at(cx + 1, cy + 1);
+    const sum = a + b + c + d;
+    if (!sum) continue;
+    for (let j = 0; j < TILE; j++) {
+      const y = cy * TILE + 8 + j;
+      if (y < 0 || y >= PH) continue;
+      const v = (j + 0.5) / TILE;
+      for (let i = 0; i < TILE; i++) {
+        const x = cx * TILE + 8 + i;
+        if (x < 0 || x >= PW) continue;
+        if (sum < 4) {
+          const u = (i + 0.5) / TILE;
+          const f = (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v;
+          if (f + (noise(x / 8, y / 8, seed) - 0.5) * amp + (noise(x / 3, y / 3, seed + 1) - 0.5) * amp * 0.45 <= 0.5) continue;
+        }
+        out[y * PW + x] = 1;
+      }
+    }
+  }
+  return out;
+}
+
+// distância (em terços de pixel) até a outra margem: marca a beira e propaga em duas varreduras 3-4
+function shoreDistance(land) {
+  const d = new Uint8Array(PW * PH).fill(255);
+  for (let p = PW; p < d.length; p++) {
+    if (land[p] !== land[p - 1]) d[p] = d[p - 1] = 3;
+    if (land[p] !== land[p - PW]) d[p] = d[p - PW] = 3;
+  }
+  for (const s of [1, -1]) {
+    const up = -s * PW;
+    let last = 255;
+    for (let p = s > 0 ? PW + 1 : d.length - PW - 2, n = d.length - 2 * PW - 2; n > 0; n--, p += s) {
+      let v = d[p];
+      const side = last + 3, row = d[p + up] + 3, l = d[p + up - 1], r = d[p + up + 1], diag = (l < r ? l : r) + 4;
+      if (side < v) v = side;
+      if (row < v) v = row;
+      if (diag < v) v = diag;
+      d[p] = last = v;
+    }
+  }
+  return d;
+}
+
+const shores = new WeakMap();
+function shoreOf(map) {
+  let s = shores.get(map);
+  if (!s) {
+    const land = raster((x, y) => map.tiles[idx(x, y)] >= SAND, 0.3, map.seed + 50);
+    shores.set(map, (s = { land, dist: shoreDistance(land) }));
+    s.foam = foamAtlas(map, s);
+  }
+  return s;
+}
+
+// chão gasto em volta das cidades e trilha até o cais
+function dirtMask(map) {
+  const dirt = new Uint8Array(PW * PH);
+  const stamp = (cx, cy, rx, ry) => {
+    for (let y = Math.max(0, Math.ceil(cy - ry)); y <= Math.min(PH - 1, cy + ry); y++) for (let x = Math.max(0, Math.ceil(cx - rx)); x <= Math.min(PW - 1, cx + rx); x++) {
+      const v = 200 * (1 - Math.hypot((x - cx) / rx, (y - cy) / ry));
+      if (v > dirt[y * PW + x]) dirt[y * PW + x] = v;
+    }
+  };
+  for (const t of map.towns) {
+    stamp(t.x * TILE + 8, t.y * TILE + 12, 62, 54);
+    if (!t.dock) continue;
+    const field = flowField(map, t.region, [[t.dock.lx, t.dock.ly]]);
+    let pts = [], p = [t.x, t.y + 2];
+    while (p) { pts.push([p[0] * TILE + 8, p[1] * TILE + 8]); p = nextStep(map, t.region, field, ...p); }
+    for (let k = 0; k < 3; k++) pts = pts.map((q, i) => (i && i < pts.length - 1 ? [0, 1].map((a) => (pts[i - 1][a] + 2 * q[a] + pts[i + 1][a]) / 4) : q));
+    for (let i = 0; i + 1 < pts.length; i++) for (let k = 0; k < 4; k++) {
+      stamp(pts[i][0] + ((pts[i + 1][0] - pts[i][0]) * k) / 4, pts[i][1] + ((pts[i + 1][1] - pts[i][1]) * k) / 4, 15, 13);
+    }
+  }
+  return dirt;
+}
+
+// ruído largo não precisa de um cálculo por pixel; o dithering esconde os degraus
+function coarse(sx, sy, seed) {
+  const w = PW >> 2, out = new Float32Array(w * (PH >> 2));
+  for (let i = 0; i < out.length; i++) {
+    // eixos inclinados: escondem a grade do ruído
+    const x = (i % w) * 4, y = ((i / w) | 0) * 4;
+    out[i] = noise((x + y * 0.45) / sx, (y - x * 0.45) / sy, seed);
+  }
+  return out;
+}
+
+const TUFTS = [['l.l', 'dld', '.d.'], ['.l.l', 'ldl.', '.dd.'], ['l..', 'dl.', '.d.']];
+const FLOWERS = [CREAM[4], GOLD[3], '#b7a2cf', '#e08a72'];
+
+export function buildTerrain(map) {
+  const { land, dist } = shoreOf(map);
+  const tile = (x, y) => map.tiles[idx(x, y)];
+  const green = raster((x, y) => tile(x, y) >= GRASS, 0.5, map.seed + 60);
+  const wood = raster((x, y) => tile(x, y) === FOREST, 0.7, map.seed + 70);
+  const crag = raster((x, y) => tile(x, y) === ROCK, 0.6, map.seed + 80);
+  const dirt = dirtMask(map);
+  const px = new Uint32Array(PW * PH);
+  const ramp = (a) => Uint32Array.from(a, rgba);
+  const sea = ramp([...SEA].reverse()), sand = ramp(BEACH), grass = ramp([LEAF[1], LEAF[2], mix(LEAF[2], LEAF[3], 0.55), LEAF[3]]);
+  const floor = ramp(['#2b4639', '#35543f', '#3f6045']), scree = ramp(['#4d5a59', '#5f6b66', '#727d72', '#89917f']), earth = ramp(EARTH);
+  const lip = ramp(['#a88a63', '#7c6350', '#4c4a50']), foam = rgba(FOAM), turf = rgba(LEAF[0]), turfLight = rgba(LEAF[4]);
+  const depth = [6, 15, 29, 47, 68];
+  const swell = coarse(26, 20, 92), abyss = coarse(70, 34, 93), meadow = coarse(34, 27, 95);
+
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+    const p = y * PW + x, q = (y >> 2) * (PW >> 2) + (x >> 2), dt = BAYER[(y & 3) * 4 + (x & 3)];
+    const d = dist[p] / 3;
+    if (!land[p]) {
+      let k = 1;
+      while (k <= 3 && (y < k || !land[p - k * PW])) k++;
+      if (k <= 3) { px[p] = lip[k - 1]; continue; }
+      if (d < 2.2 && noise(x / 5, y / 5, 91) > 0.38) { px[p] = foam; continue; }
+      const v = d >= 84 ? 84 : d + (swell[q] - 0.5) * 18 * Math.min(1, d / 14) + dt * 4;
+      let i = 0;
+      while (i < 5 && v > depth[i]) i++;
+      if (i === 5 && abyss[q] * 0.75 + swell[q] * 0.25 + dt * 0.1 > 0.56) i = 4;
+      px[p] = sea[i];
+      continue;
+    }
+    if (!green[p]) {
+      const above = y > 1 && (green[p - PW] || green[p - 2 * PW]);
+      const n = noise(x / 11, y / 8, 94) + dt * 0.25;
+      px[p] = sand[above ? 1 : d < 2.6 ? 1 : d < 5 + n * 3 ? 2 : n > 0.62 ? 4 : 3];
+      if (dirt[p] / 200 + dt * 0.3 > 0.5) px[p] = sand[2];
+      continue;
+    }
+    if (y + 1 < PH && !green[p + PW]) { px[p] = turf; continue; }
+    const n = meadow[q] * 0.62 + noise(x / 9, y / 7, 96) * 0.38;
+    const worn = dirt[p] && dirt[p] / 200 + (noise(x / 7, y / 6, 97) - 0.5) * 0.42;
+    if (crag[p]) px[p] = scree[clamp(Math.floor(n * 4 + dt * 0.9), 0, 3)];
+    else if (worn > 0.24) px[p] = earth[worn < 0.3 ? 1 : clamp(Math.floor(1.3 + n * 2.6 + dt * 0.7), 2, 3)];
+    else if (wood[p]) px[p] = floor[clamp(Math.floor(n * 3 + dt * 0.8), 0, 2)];
+    else if (worn > 0.17 && dt > 0) px[p] = earth[2];
+    else px[p] = y && !green[p - PW] ? turfLight : grass[clamp(Math.floor((n - 0.22) * 6.6 + dt * 0.7), 0, 3)];
+  }
+
+  // detalhes soltos: tufos, flores, seixos, conchas
+  const put = (x, y, c) => { if (x >= 0 && y >= 0 && x < PW && y < PH) px[y * PW + x] = c; };
+  const stone = ramp(STONE), blade = ramp([LEAF[0], LEAF[4], PINE[2], LEAF[2]]), blooms = ramp(FLOWERS);
+  for (let gy = 1; gy < PH / 9 - 1; gy++) for (let gx = 1; gx < PW / 9 - 1; gx++) {
+    const r = hash2(gx, gy, 98), x = gx * 9 + ((hash2(gx, gy, 99) * 7) | 0), y = gy * 9 + ((hash2(gx, gy, 100) * 7) | 0), p = y * PW + x;
+    if (!land[p] || dist[p] < 15) continue;
+    if (!green[p]) {
+      if (r > 0.9) { put(x, y, stone[3]); put(x + 1, y, stone[2]); put(x, y + 1, sand[1]); put(x + 1, y + 1, sand[1]); }
+      else if (r > 0.84) { put(x, y, foam); put(x + 1, y, sand[1]); }
+      continue;
+    }
+    if (dirt[p] > 50 || crag[p]) {
+      if (r > 0.78) { put(x, y, stone[4]); put(x + 1, y, stone[2]); put(x, y + 1, stone[1]); put(x + 1, y + 1, stone[0]); }
+    } else if (r < 0.34) {
+      const dark = wood[p];
+      TUFTS[(r * 50 | 0) % 3].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') put(x + i, y + j, blade[ch === 'l' ? (dark ? 3 : 1) : (dark ? 2 : 0)]); }));
+    } else if (r > 0.95 || (r > 0.8 && noise(x / 40, y / 40, 101) > 0.68)) {
+      const c = blooms[(hash2(gx, gy, 102) * 4) | 0];
+      put(x, y, c); put(x, y + 1, blade[0]); put(x + 3, y + 1, c); put(x + 3, y + 2, blade[0]);
+      if (r > 0.9) { put(x + 1, y - 2, c); put(x + 1, y - 1, blade[0]); }
+    }
+  }
+  const canvas = newCanvas(PW, PH);
+  canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer), PW, PH), 0, 0);
+  return canvas;
+}
+
+// ---------------------------------------------------------------- água animada
+const FRAMES = 8, COLS = 128;
+
+// ondas que chegam à praia, pré-desenhadas só nos tiles de costa
+function foamAtlas(map, { land, dist }) {
+  const slot = new Int32Array(W * H).fill(-1);
+  let count = 0;
+  for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
+    let near = false;
+    for (let j = 0; j < TILE && !near; j += 3) for (let i = 0; i < TILE; i += 3) {
+      const p = (ty * TILE + j) * PW + tx * TILE + i;
+      if (!land[p] && dist[p] < 42) { near = true; break; }
+    }
+    if (near) slot[idx(tx, ty)] = count++;
+  }
+  const rows = Math.ceil(count / COLS), w = COLS * TILE, h = rows * FRAMES * TILE;
+  const px = new Uint32Array(w * h), body = rgba(FOAM) & 0xffffff;
+  for (let t = 0; t < slot.length; t++) {
+    if (slot[t] < 0) continue;
+    for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) {
+      const x = (t % W) * TILE + i, y = ((t / W) | 0) * TILE + j, p = y * PW + x, d = dist[p] / 3;
+      if (land[p] || d > 13) continue;
+      const gate = noise(x / 6, y / 6, 110), phase = noise(x / 38, y / 38, 111) * 2.5;
+      for (let f = 0; f < FRAMES; f++) {
+        const s = (f / FRAMES + phase) % 1, front = 12 - s * 10;
+        const a = Math.abs(d - front) < 0.8 && gate > 0.4 ? 0.25 + s * 0.6 : s > 0.75 && d < 3 && gate > 0.3 ? 0.5 : 0;
+        if (!a) continue;
+        const row = f * rows + ((slot[t] / COLS) | 0);
+        px[(row * TILE + j) * w + (slot[t] % COLS) * TILE + i] = ((Math.round(a * 255) << 24) | body) >>> 0;
+      }
+    }
+  }
+  const canvas = newCanvas(w, Math.max(h, 1));
+  if (h) canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer), w, h), 0, 0);
+  return { slot, canvas, rows };
+}
+
+export function drawWater(ctx, map, view, time) {
+  const { land, dist, foam } = shoreOf(map);
+  const x0 = Math.max(0, Math.floor(view.x / TILE)), x1 = Math.min(W - 1, Math.floor((view.x + view.w) / TILE));
+  const y0 = Math.max(0, Math.floor(view.y / TILE)), y1 = Math.min(H - 1, Math.floor((view.y + view.h) / TILE));
+  const f = Math.floor(time * 3.2) % FRAMES;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const s = foam.slot[idx(x, y)];
+    if (s < 0) continue;
+    let n = 1;
+    while (x + n <= x1 && foam.slot[idx(x + n, y)] === s + n && (s + n) % COLS) n++;
+    ctx.drawImage(foam.canvas, (s % COLS) * TILE, (f * foam.rows + ((s / COLS) | 0)) * TILE, n * TILE, TILE, x * TILE, y * TILE, n * TILE, TILE);
+    x += n - 1;
+  }
+  const CW = 26, CH = 14;
+  for (const deep of [true, false]) {
+    ctx.fillStyle = deep ? '#2b5c7a' : '#8cc4bb';
+    for (let cy = Math.floor(view.y / CH); cy * CH < view.y + view.h; cy++) for (let cx = Math.floor(view.x / CW); cx * CW < view.x + view.w; cx++) {
+      const r = hash2(cx, cy, 120), s = Math.sin(time * 1.1 + r * 40);
+      if (s < 0.1) continue;
+      const x = cx * CW + ((r * 97) % 1) * 18 | 0, y = cy * CH + ((r * 53) % 1) * 10 | 0;
+      if (x < 0 || y < 0 || x + 8 >= PW || y >= PH) continue;
+      const p = y * PW + x;
+      if (land[p] || land[p + 7] || dist[p] < 30 || dist[p + 7] < 30 || (dist[p] > 95) !== deep) continue;
+      const len = s > 0.6 ? 4 : 2;
+      ctx.fillRect(x + 4 - len, y, len, 1);
+      ctx.fillRect(x + 4, y + 1, len, 1);
+    }
+  }
+}

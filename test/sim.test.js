@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, UNITS } from '../src/config.js';
 import {
-  createWorld, tick, spawn, orderMove, orderAttack, orderBoard, orderStop, recruit, cancelRecruit, setFocus, maxHp, townsOf,
+  createWorld, tick, spawn, orderMove, orderAttack, orderBoard, orderStop, recruit, cancelRecruit, setFocus, maxHp, townsOf, popCap, popUsed,
 } from '../src/sim.js';
 
 // mundo sem IA e sem tropas, para testar uma regra por vez
@@ -115,4 +115,22 @@ test('ordens em fila são cumpridas e parar esvazia a fila', () => {
   orderMove(w, [u], t.tx, t.ty + 2, { queue: true });
   orderStop([u]);
   assert.deepEqual([u.order, u.queue.length], [null, 0]);
+});
+
+test('tropas mandadas a uma cidade enfrentam os guardas antes', () => {
+  const w = quiet(), t = w.towns.find((v) => v.owner === -1);
+  t.cd = 1e9;
+  const guard = at(w, 'spear', -1, t);
+  orderAttack(w, [at(w, 'axe', 0, t, 2), at(w, 'axe', 0, t, 3)], t);
+  assert.ok(run(w, 20, () => guard.hp <= 0));
+  assert.equal(t.owner, -1);
+  assert.ok(run(w, 60, () => t.owner === 0), 'depois tomam a cidade');
+});
+
+test('exército cheio ainda consegue construir drakkar', () => {
+  const w = quiet(), t = townsOf(w, 0)[0];
+  while (popUsed(w, 0) < popCap(w, 0)) at(w, 'axe', 0, t);
+  w.clans[0].silver = 1000;
+  assert.match(recruit(w, t, 'axe'), /espaço/);
+  assert.equal(recruit(w, t, 'ship'), null);
 });

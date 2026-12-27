@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Skergard: folha de arte</title>
+<style>
+  body { margin: 0; padding: 12px; background: #46694a; color: #f0e0b8; font: 12px monospace; }
+  canvas { image-rendering: pixelated; vertical-align: bottom; flex-shrink: 0; }
+  section { display: none; flex-wrap: wrap; gap: 8px; align-items: end; }
+  section.on { display: flex; }
+  nav a { color: #fdeb9e; margin-right: 10px; }
+</style>
+<nav></nav>
+<pre id="info"></pre>
+<main></main>
+<script type="module">
+  import * as S from '../src/sprites.js';
+  import { makeMap, hash2, idx } from '../src/map.js';
+  import { TILE, W, H, FOREST, ROCK } from '../src/config.js';
+
+  // ?v=mapa&seed=7&x=30&y=20&z=2 abre direto uma seção; x e y em tiles
+  const q = new URLSearchParams(location.search);
+  const main = document.querySelector('main'), info = document.querySelector('#info');
+  const frames = ['idle', 'walk1', 'walk2', 'attack'], owners = [0, 1, 2, 3, -1];
+  const big = (z, s) => { const c = s.canvas.cloneNode(); c.getContext('2d').drawImage(s.canvas, 0, 0); c.style.width = c.width * z + 'px'; return c; };
+  const range = (n) => [...Array(n).keys()];
+  const views = {
+    tropas: () => ['axe', 'spear', 'bow'].flatMap((t) => [...frames.map((f) => big(6, S.unitSprite(t, 0, f))), big(6, S.unitSprite(t, 1, 'idle', true)), ...owners.map((o) => big(2, S.unitSprite(t, o, 'idle')))]),
+    navios: () => [...frames.map((f) => big(4, S.unitSprite('ship', 0, f))), ...owners.map((o) => big(3, S.unitSprite('ship', o, 'idle', o % 2)))],
+    cidades: () => [...range(4).map((l) => big(4, S.townSprite(l, 0))), ...owners.slice(1).flatMap((o) => range(4).map((l) => big(2, S.townSprite(l, o))))],
+    casas: () => [...range(4).flatMap((l) => range(4).map((v) => big(3, S.houseSprite(v, l)))), ...range(4).map((v) => big(4, S.plotSprite(v)))],
+    natureza: () => [...range(4).map((v) => big(5, S.treeSprite(v))), ...range(4).map((v) => big(5, S.rockSprite(v))), ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map((d) => big(3, S.dockSprite(...d)))],
+    icones: () => ['silver', 'pop', 'town', 'eco', 'mil', 'def', 'axe', 'spear', 'bow', 'ship', 'attack', 'stop', 'unload', 'time', 'sound', 'mute', 'pause'].map((n) => big(6, S.iconSprite(n))),
+    logo: () => [big(3, S.logoSprite())],
+    mapa: scene,
+  };
+
+  function scene() {
+    const map = makeMap(+(q.get('seed') ?? 7)), z = +(q.get('z') ?? 2);
+    let t = performance.now();
+    const ground = S.buildTerrain(map);
+    info.textContent = `buildTerrain ${(performance.now() - t).toFixed(0)} ms`;
+    const c = Object.assign(document.createElement('canvas'), { width: 700, height: 450 });
+    c.style.width = 700 * z + 'px';
+    if (q.has('tudo')) { c.width = W * TILE / 2; c.height = H * TILE / 2; c.style.width = ''; c.getContext('2d').drawImage(ground, 0, 0, c.width, c.height); return [c]; }
+    const t0 = map.towns[+(q.get('t') ?? 0)];
+    const view = { x: (+(q.get('x') ?? t0.x - 21)) * TILE, y: (+(q.get('y') ?? t0.y - 13)) * TILE, w: 700, h: 450 };
+    const things = [];
+    const add = (s, x, y, z = y) => things.push({ s, x, y, z });
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const k = map.tiles[idx(x, y)], v = (hash2(x, y, 5) * 4) | 0;
+      if (k === FOREST) add(S.treeSprite(v), x * TILE + 8 + hash2(x, y, 6) * 6 - 3, y * TILE + 14);
+      if (k === ROCK) add(S.rockSprite(v), x * TILE + 8, y * TILE + 16);
+    }
+    map.towns.forEach((t, i) => {
+      const level = i % 2 ? (i >> 1) % 4 : 3 - (i >> 1) % 4, X = t.x * TILE + 8, Y = t.y * TILE + 8;
+      add(S.townSprite(level, t.owner), X, Y, Y + 24);
+      t.plots.forEach(([x, y], n) => (n < 2 + level * 2 ? add(S.houseSprite(n % 4, level), x * TILE, y * TILE, y * TILE + 32) : add(S.plotSprite(n % 4), x * TILE, y * TILE, 0)));
+      const d = t.dock;
+      add(S.dockSprite(d.wx - d.lx, d.wy - d.ly), d.lx * TILE + 8, d.ly * TILE + 8, 1);
+      add(S.unitSprite('ship', t.owner, 'walk1', i % 2), (d.wx + (d.wx - d.lx) * 3) * TILE, (d.wy + (d.wy - d.ly) * 3 + 2) * TILE);
+      for (let n = 0; n < 9; n++) add(S.unitSprite(['axe', 'spear', 'bow'][n % 3], n > 5 ? 1 : t.owner, frames[n % 4], n > 5), X - 50 + (n % 3) * 18 + (n > 5 ? 54 : 0), Y + 42 + ((n / 3) | 0) * 9);
+    });
+    things.sort((a, b) => a.z - b.z);
+    const g = c.getContext('2d');
+    const spent = [];
+    const draw = (now) => {
+      g.setTransform(1, 0, 0, 1, -view.x, -view.y);
+      g.drawImage(ground, 0, 0);
+      const a = performance.now();
+      S.drawWater(g, map, view, now / 1000);
+      spent.push(performance.now() - a);
+      for (const { s, x, y } of things) g.drawImage(s.canvas, Math.round(x - s.ax), Math.round(y - s.ay));
+      window.waterMs = spent.reduce((p, n) => p + n, 0) / spent.length;
+      requestAnimationFrame(draw);
+    };
+    draw(0);
+    window.redraw = draw;
+    return [c];
+  }
+
+  const now = q.get('v') ?? 'mapa';
+  document.querySelector('nav').innerHTML = Object.keys(views).map((v) => `<a href="?v=${v}">${v}</a>`).join('');
+  const s = document.createElement('section');
+  s.className = 'on';
+  main.append(s);
+  s.append(...views[now]());
+</script>

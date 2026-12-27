@@ -1,0 +1,139 @@
+import { CLANS, UNITS, LEVELS, FOCUS, SHIP_MAX, clanOf } from './config.js';
+import { maxHp, popCap, popUsed, fleetSize, income, costOf, townsOf, recruit, cancelRecruit, setFocus } from './sim.js';
+import { iconSprite, logoSprite } from './sprites.js';
+
+const $ = (id) => document.getElementById(id);
+const url = {};
+const icon = (n) => (url[n] ??= iconSprite(n).canvas.toDataURL());
+const img = (n) => `<i data-icon style="background-image:url(${icon(n)})"></i>`;
+const KEYS = { axe: 'Q', spear: 'W', bow: 'E', ship: 'R' };
+export const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+export function createHud(game, actions) {
+  for (const el of document.querySelectorAll('i[data-icon]')) el.style.backgroundImage = `url(${icon(el.dataset.icon)})`;
+  $('logo').innerHTML = `<img alt="Skergard" src="${logoSprite().canvas.toDataURL()}">`;
+  let key = '';
+
+  function toast(text, { x, y, color, life = 6500 } = {}) {
+    const el = document.createElement('button');
+    el.className = 'toast' + (x === undefined ? '' : ' go');
+    el.textContent = text;
+    el.tabIndex = -1;
+    if (color) el.style.setProperty('--c', color);
+    if (x !== undefined) el.onclick = () => actions.look(x, y);
+    // avisos repetidos não empilham
+    for (const old of $('toasts').children) if (old.textContent === text) old.remove();
+    $('toasts').append(el);
+    while ($('toasts').children.length > 6) $('toasts').firstChild.remove();
+    setTimeout(() => el.remove(), life);
+  }
+
+  const say = (err) => { if (err) { toast(err, { color: '#ff8a72', life: 3500 }); game.sound.play('error'); } };
+  const hire = (type) => {
+    const t = game.sel[0];
+    if (t?.kind !== 'town' || t.owner !== 0) return;
+    const err = recruit(game.w, t, type);
+    if (err) say(err); else game.sound.play('select');
+  };
+
+  $('panel').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const t = game.sel[0], d = b.dataset;
+    if (d.hire) hire(d.hire);
+    if (d.focus) { setFocus(t, d.focus); game.sound.play('build'); }
+    if (d.cancel) cancelRecruit(game.w, t, +d.cancel);
+    if (d.only) actions.select(game.sel.filter((u) => u.type === d.only));
+    if (d.act) actions[d.act]();
+    b.blur(); // devolve o teclado ao jogo
+  });
+  for (const id of ['speed', 'mute', 'pause', 'idle']) $(id).onclick = () => { actions[id](); $(id).blur(); };
+
+  function townPanel(t) {
+    const mine = t.owner === 0, L = LEVELS[t.level];
+    const next = LEVELS[t.level + 1];
+    const queue = t.queue.length
+      ? t.queue.map((q, i) => `<button data-cancel="${i}" title="Cancelar ${UNITS[q.type].name} e receber a prata de volta">${img(q.type)}</button>`).join('') + '<div class="meter" style="--fill:#7fb6ff"><div data-train></div></div>'
+      : '<small>Botão direito no mapa define onde as novas tropas se reúnem</small>';
+    return `<div class="town"><div><h2>${t.name}</h2><small>${L.name} · ${mine ? `+${(L.silver * FOCUS[t.focus].silver).toFixed(1)} prata/s · abriga ${L.pop}` : clanOf(t.owner).name}</small></div>
+      <div class="meters"><span>Vida</span><div class="meter" style="--fill:#7ddc6a"><div data-hp></div></div><span data-hpt></span>
+      ${mine ? `<span>${next ? 'Rumo a ' + next.name : 'Nível máximo'}</span><div class="meter" style="--fill:#f0c463"><div data-grow></div></div><span data-growt></span>` : ''}</div></div>
+      ${mine ? `<div class="row"><div class="row" role="group" aria-label="Foco da cidade">${Object.entries(FOCUS).map(([k, f]) => `<button class="cmd ${t.focus === k ? 'on' : ''}" data-focus="${k}" title="Foco: ${f.hint}" aria-pressed="${t.focus === k}">${img(k)}${f.name}</button>`).join('')}</div><div class="row queue">${queue}</div></div>
+      <div class="row hire">${Object.entries(UNITS).map(([k, u]) => `<button class="cmd" data-hire="${k}" title="${u.beats ? 'Vence ' + UNITS[u.beats].name : 'Leva ' + u.cap + ' tropas entre ilhas'}">${img(k)}<span>${u.name}<small>${costOf(t, k)} prata</small></span><kbd>${KEYS[k]}</kbd></button>`).join('')}</div>`
+      : '<p>Zere a vida da cidade para conquistá-la.</p>'}`;
+  }
+
+  function armyPanel(sel) {
+    const by = Map.groupBy(sel, (u) => u.type);
+    const cargo = sel.reduce((s, u) => s + (u.cargo?.length ?? 0), 0);
+    const only = by.size === 1 ? UNITS[sel[0].type] : null;
+    return `<div class="row head"><h2>${sel.length === 1 ? only.name : only ? `${sel.length} ${only.plural}` : `${sel.length} tropas`}</h2><small data-army></small></div>
+      <div class="row">${[...by].map(([k, us]) => `<button class="cmd" data-only="${k}" title="Selecionar só ${UNITS[k].plural}">${img(k)}<span>${us.length}<small>${UNITS[k].name}</small></span></button>`).join('')}
+      <button class="cmd" data-act="attack">${img('attack')}Avançar<kbd>A</kbd></button><button class="cmd" data-act="stop">${img('stop')}Parar<kbd>S</kbd></button></div>
+      <p>${cargo ? `${cargo} a bordo. Botão direito em uma ilha para desembarcar.` : only?.beats ? `Vence ${UNITS[only.beats].name}. Botão direito em outra ilha chama um drakkar livre.` : by.has('ship') && by.size === 1 ? 'Selecione tropas e clique com o direito no navio para embarcar.' : 'Botão direito move ou ataca. Segure Shift para encadear ordens.'}</p>`;
+  }
+
+  function update() {
+    const { w, sel } = game;
+    const used = popUsed(w, 0), cap = popCap(w, 0);
+    $('silver').textContent = Math.floor(w.clans[0].silver);
+    $('income').textContent = `+${income(w, 0).toFixed(1)}/s`;
+    $('pop').textContent = `${used}/${cap}`;
+    $('pop').className = used >= cap ? 'full' : '';
+    $('clock').textContent = clock(w.time);
+    $('speed').textContent = game.speed + 'x';
+    $('mute').innerHTML = img(game.sound.muted ? 'mute' : 'sound');
+    $('clans').innerHTML = CLANS.map((c, i) => `<div class="clan ${w.clans[i].alive ? '' : 'dead'}" style="--c:${c.color}" title="${c.name}: ${townsOf(w, i).length} cidades"><span>${i ? c.name : 'Você'}</span><b>${townsOf(w, i).length}</b></div>`).join('');
+    const idle = actions.idleTroops().length;
+    $('idle').hidden = !idle;
+    $('idle').innerHTML = `${img('pop')}${idle} paradas longe de casa <kbd>.</kbd>`;
+
+    const t = sel[0]?.kind === 'town' ? sel[0] : null;
+    // só recria o painel quando algo estrutural muda, para não engolir cliques
+    const k = t ? ['t', t.id, t.owner, t.level, t.focus, t.queue.map((q) => q.type)].join() : 'u' + sel.map((u) => u.id + ':' + (u.cargo?.length ?? 0)).join();
+    if (k !== key) {
+      key = k;
+      $('panel').innerHTML = t ? townPanel(t) : sel.length ? armyPanel(sel) : `<h2>Clã do Corvo</h2><p>Clique em uma cidade para escolher o foco e recrutar, ou arraste uma caixa sobre suas tropas. <kbd>F</kbd> seleciona o exército inteiro.</p>`;
+    }
+    const set = (q, frac) => { const el = $('panel').querySelector(q); if (el) el.style.width = Math.min(100, frac * 100) + '%'; };
+    if (t) {
+      set('[data-hp]', t.hp / maxHp(t));
+      $('panel').querySelector('[data-hpt]').textContent = `${Math.ceil(t.hp)}/${Math.round(maxHp(t))}`;
+      if (t.owner === 0) {
+        const L = LEVELS[t.level], left = (L.grow - t.grow) / FOCUS[t.focus].grow;
+        set('[data-grow]', t.level < 3 ? t.grow / L.grow : 1);
+        $('panel').querySelector('[data-growt]').textContent = t.level < 3 ? (w.time - t.lastHit < 8 && t.lastHit > 0 ? 'sob ataque' : clock(left)) : '';
+        set('[data-train]', t.progress);
+        for (const b of $('panel').querySelectorAll('[data-hire]')) b.classList.toggle('off', w.clans[0].silver < costOf(t, b.dataset.hire) || (b.dataset.hire === 'ship' ? fleetSize(w, 0) >= SHIP_MAX : used >= cap));
+      }
+    } else if (sel.length) {
+      const hp = sel.reduce((s, u) => s + u.hp, 0) / sel.reduce((s, u) => s + u.maxHp, 0);
+      $('panel').querySelector('[data-army]').textContent = `${Math.round(hp * 100)}% de vida`;
+    }
+  }
+
+  const HELP = `<dl><dt>Arrastar</dt><dd>Selecionar tropas</dd><dt>Botão direito</dt><dd>Mover, atacar, embarcar</dd>
+    <dt>A + clique</dt><dd>Avançar atacando</dd><dt>Shift</dt><dd>Encadear ordens</dd>
+    <dt>Q W E R</dt><dd>Recrutar na cidade</dd><dt>Shift + 1-9</dt><dd>Criar grupo (1-9 chama)</dd>
+    <dt>F · H · .</dt><dd>Exército · capital · paradas</dd><dt>Espaço</dt><dd>Ir ao último alerta</dd>
+    <dt>Setas ou borda</dt><dd>Mover a câmera</dd><dt>Roda</dt><dd>Zoom</dd></dl>`;
+
+  function show(html, onGo) {
+    $('screen').hidden = false;
+    $('card').innerHTML = html;
+    const b = $('card').querySelector('.big');
+    b.onclick = onGo;
+    b.focus();
+  }
+  const title = (go) => show(`<p>Quatro clãs disputam o arquipélago. Suas cidades crescem sozinhas; você escolhe o foco delas, recruta e comanda cada tropa. Vence o último clã de pé.</p>
+    <p>${img('axe')} vence ${img('spear')} vence ${img('bow')} vence ${img('axe')}</p>${HELP}<button class="big">Zarpar</button>`, go);
+  const pause = (go) => show(`<h1>Pausado</h1>${HELP}<button class="big">Continuar</button>`, go);
+  const end = (won, go) => show(`<h1>${won ? 'O arquipélago é seu' : 'Seu clã caiu'}</h1><p>${won ? `Todos os clãs caíram em ${clock(game.w.time)}.` : `Você resistiu por ${clock(game.w.time)}.`}</p>
+    <table><thead><tr><th>Clã</th><th>Cidades</th><th>Conquistas</th><th>Inimigos mortos</th><th>Perdas</th></tr></thead><tbody>${CLANS.map((c, i) => {
+      const s = game.w.clans[i].stats;
+      return `<tr><td><span class="clan" style="--c:${c.color}">${i ? c.name : 'Você'}</span></td><td>${townsOf(game.w, i).length}</td><td>${s.captured}</td><td>${s.kills}</td><td>${s.lost}</td></tr>`;
+    }).join('')}</tbody></table><button class="big">Nova partida</button>`, go);
+  const hide = () => { $('screen').hidden = true; $('logo').hidden = true; $('top').hidden = $('bottom').hidden = false; };
+
+  return { toast, say, hire, update, title, pause, end, hide, reset: () => { key = ''; $('toasts').innerHTML = ''; } };
+}

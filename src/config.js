@@ -32,10 +32,11 @@ export const LEVELS = [
   { name: 'Cidade', hp: 950, dmg: 12, pop: 16, silver: 2.2, grow: 340 },
   { name: 'Fortaleza', hp: 1500, dmg: 16, pop: 20, silver: 3, grow: Infinity },
 ];
-export const POP_MAX = 60;
+export const POP_MAX = 100;
 // Ragnarök: a partir daqui as muralhas enfraquecem, para toda partida ter fim
 export const RAGNAROK = 15 * 60;
 export const QUEUE_MAX = 5;
+export const SHIP_MAX = 6; // fora do limite de tropas: exército cheio não pode ficar preso na ilha
 
 export const FOCUS = {
   eco: { name: 'Economia', hint: 'Mais prata e crescimento mais rápido', silver: 1.5, grow: 1.5, train: 1, cost: 1, dmg: 1, hp: 1, repair: 1 },

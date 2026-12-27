@@ -1,5 +1,5 @@
 import {
-  DT, W, H, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, FOCUS, RAGNAROK,
+  DT, W, H, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, FOCUS, RAGNAROK,
 } from './config.js';
 import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
@@ -8,6 +8,7 @@ import { think } from './ai.js';
 const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
 const TOWN_RANGE = 6.5;
 const REPAIR_DELAY = 8;
+const GUARD_RANGE = 4;
 const BOARD_WAIT = 40;
 
 export function createWorld(seed) {
@@ -47,8 +48,10 @@ export function spawn(w, type, owner, x, y) {
 export const maxHp = (t) => (t.kind === 'town' ? LEVELS[t.level].hp * FOCUS[t.focus].hp : t.maxHp);
 export const townsOf = (w, o) => w.towns.filter((t) => t.owner === o);
 export const popCap = (w, o) => Math.min(POP_MAX, 4 + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].pop, 0));
-export const popUsed = (w, o) => w.units.reduce((s, u) => s + (u.owner === o ? 1 + (u.cargo?.length ?? 0) : 0), 0)
-  + townsOf(w, o).reduce((s, t) => s + t.queue.length, 0);
+export const popUsed = (w, o) => w.units.reduce((s, u) => s + (u.owner === o ? u.cargo?.length ?? 1 : 0), 0)
+  + townsOf(w, o).reduce((s, t) => s + t.queue.filter((q) => q.type !== 'ship').length, 0);
+export const fleetSize = (w, o) => w.units.filter((u) => u.owner === o && u.type === 'ship').length
+  + townsOf(w, o).reduce((s, t) => s + t.queue.filter((q) => q.type === 'ship').length, 0);
 export const income = (w, o) => 1 + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].silver * FOCUS[t.focus].silver, 0);
 export const costOf = (town, type) => Math.round(UNITS[type].cost * FOCUS[town.focus].cost);
 export const alive = (e) => e.hp > 0 && !e.aboard;
@@ -193,7 +196,7 @@ export function ferry(w, troops, region, x, y, target) {
 export function recruit(w, town, type) {
   const clan = w.clans[town.owner], cost = costOf(town, type);
   if (town.queue.length >= QUEUE_MAX) return 'Fila de recrutamento cheia';
-  if (popUsed(w, town.owner) >= popCap(w, town.owner)) return 'Sem espaço: suas cidades precisam crescer';
+  if (type === 'ship') { if (fleetSize(w, town.owner) >= SHIP_MAX) return `Limite de ${SHIP_MAX} drakkars`; } else if (popUsed(w, town.owner) >= popCap(w, town.owner)) return 'Sem espaço: suas cidades precisam crescer';
   if (clan.silver < cost) return 'Prata insuficiente';
   clan.silver -= cost;
   town.queue.push({ type, cost });
@@ -381,14 +384,24 @@ function act(w, u) {
     if (t && fight(w, u, (u.chase ??= {}), t)) { o.field = null; o.best = undefined; return; }
     if (goTo(w, u, o, o.x, o.y, o.fx, o.fy)) finish(u);
   } else if (o.type === 'attack') {
-    if (!hostile(u, o.target) || !fight(w, u, o, o.target)) finish(u);
+    if (!hostile(u, o.target)) return finish(u);
+    // cercando uma cidade, primeiro os guardas que estão em cima
+    if (o.target.kind === 'town' && u.region > 0) {
+      if (!hostile(u, u.target) || gap(u, u.target) > GUARD_RANGE + 1) u.target = null;
+      if (!u.target && w.time >= u.scan) {
+        u.scan = w.time + 0.35;
+        u.target = nearestEnemy(w, u, GUARD_RANGE, (e, d) => e.kind !== 'town' && (e.region === u.region || d <= s.range));
+      }
+      if (u.target && fight(w, u, (u.chase ??= {}), u.target)) { o.field = null; return; }
+    }
+    if (!fight(w, u, o, o.target)) finish(u);
   } else if (o.type === 'board') {
     const ship = o.ship;
     if (ship.hp <= 0 || ship.cargo.length >= UNITS.ship.cap || (ship.order?.pair !== o.pair && gap(u, ship) > 3)) return finish(u);
     // a praia lota: quem chegou o mais perto que dá também sobe
     const reach = goTo(w, u, o, o.pair.lx + 0.5, o.pair.ly + 0.5) ? 7 : 3.2;
     if (Math.hypot(u.x - ship.x, u.y - ship.y) < reach) {
-      u.aboard = true;
+      u.aboard = ship;
       u.order = null;
       u.queue = [];
       ship.cargo.push(u);
@@ -412,7 +425,7 @@ function land(w, ship, o) {
   ship.cargo = [];
   const at = spots(w.map, o.region, o.pair.lx, o.pair.ly, crew.length);
   crew.forEach((u, i) => {
-    Object.assign(u, { aboard: false, region: o.region, x: at[i][0] + 0.5, y: at[i][1] + 0.5, order: null, queue: [], target: null });
+    Object.assign(u, { aboard: null, region: o.region, x: at[i][0] + 0.5, y: at[i][1] + 0.5, order: null, queue: [], target: null });
     u.home = { x: u.x, y: u.y };
     w.units.push(u);
   });
@@ -462,7 +475,7 @@ function tickTown(w, t) {
   if (t.cd <= 0) {
     t.cd = 0.3;
     const e = nearestEnemy(w, t, TOWN_RANGE, () => true);
-    if (e) { t.cd = 1.1; shoot(w, t, e, L.dmg * F.dmg); }
+    if (e) { t.cd = 1.1; shoot(w, t, e, L.dmg * F.dmg * (clan ? 1 : 0.6)); }
   }
   const q = t.queue[0];
   if (!q) return;
