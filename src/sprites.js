@@ -1054,6 +1054,10 @@ const ICONS = {
     const aro = (cx, ramp, a0, a1) => b.stamp((t) => { for (let a = a0; a < a1; a += 0.08) for (const r of [3.4, 4.3]) t.set(cx + Math.cos(a) * r, 7.5 + Math.sin(a) * r * 1.15, ramp[a % 6.28 > 3.1 || r < 4 ? 3 : 2]); });
     aro(5, GOLD, 0, 6.3); aro(10, STEEL, 0, 6.3); aro(5, GOLD, -1.1, 0);
   },
+  ally(b) { // dois machados cruzados sobre o escudo dourado
+    b.ell(7.5, 7.5, 7, 7, GOLD[1]); b.ell(7.5, 7.5, 5.8, 5.8, '#3f78c4');
+    b.stamp((t) => { for (const s of [1, -1]) { const X = (v) => (s > 0 ? v : 15 - v); t.line(X(3), 13, X(12), 4, WOOD[4]); t.poly([[X(9), 3], [X(12), 1], [X(14), 4], [X(12), 7]], GOLD[s > 0 ? 4 : 3]); } });
+  },
   honor(b) {
     for (const s of [1, -1]) for (let i = 0; i < 7; i++) { const a = 1.35 - i * 0.42, x = 7.5 + s * Math.cos(a) * 6, y = 7.5 + Math.sin(a) * 6; b.rect(x - 0.5, y - 0.5, 2, 2, GOLD[s < 0 ? 3 : 2]); b.set(x + s, y - 1, GOLD[4]); }
     b.stamp((t) => { t.ell(7.5, 7.5, 3.6, 3.6, (x, y) => GOLD[x + y < 14 ? 4 : 2]); t.rect(7, 5, 2, 5, FIRE[0]); t.set(9, 6, FIRE[0]); t.set(6, 8, FIRE[0]); });

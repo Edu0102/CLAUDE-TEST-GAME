@@ -156,7 +156,7 @@ function command(x, y, queue, attack) {
   let err, color = '#a9f08a';
   if (t && t.owner > 0 && !foe(w, 0, t.owner) && !attack) {
     // clique distraído não pode começar uma guerra
-    return hud.say(`${relation(w, 0, t.owner).state === 'pact' ? 'Vocês têm um pacto' : 'Vocês não estão em guerra'} com o ${clanOf(t.owner).name}. ${game.touch ? 'Use Avançar e toque' : 'Use A e clique'} para atacar sem aviso`);
+    return hud.say(`${relation(w, 0, t.owner).ally ? 'Vocês são aliados' : relation(w, 0, t.owner).state === 'pact' ? 'Vocês têm um pacto' : 'Vocês não estão em guerra'} com o ${clanOf(t.owner).name}. ${game.touch ? 'Use Avançar e toque' : 'Use A e clique'} para atacar sem aviso`);
   }
   if (t && t.owner !== 0 && t.hp > 0) { err = orderAttack(w, units, t, queue); color = '#ff7a5c'; }
   else if (t?.type === 'ship' && units.some((u) => u.type !== 'ship')) err = orderBoard(w, units, t);
@@ -375,6 +375,8 @@ const NEWS = {
   betray: (e) => (e.b === 0 ? `${who(e.a)} rompeu o pacto com você` : `${who(e.a)} rompeu o pacto com o ${who(e.b)} e perdeu honra`),
   peace: (e) => `${pair(e)} fizeram as pazes`,
   pact: (e) => `${pair(e)} firmaram um pacto`,
+  ally: (e) => `${pair(e)} agora são aliados: a guerra de um é a do outro`,
+  join: (e) => (e.a === 0 ? `Você entra na guerra contra o ${who(e.b)} em 20 segundos, ao lado do ${who(e.ally)}` : `${who(e.a)} entra na guerra contra ${e.b === 0 ? 'você' : `o ${who(e.b)}`} em 20 segundos, ao lado ${e.ally === 0 ? 'de você' : `do ${who(e.ally)}`}`),
   refuse: (e) => (e.a === 0 ? `${who(e.b)} recusou sua proposta` : null),
   tribute: (e) => (e.b === 0 ? `${who(e.a)} enviou tributo a você` : e.a === 0 ? `${who(e.b)} recebeu seu tributo` : null),
   offer: (e) => (e.b === 0 ? '' : null),
@@ -441,7 +443,7 @@ function onEvent(e) {
   } else if (NEWS[e.type]) {
     const text = NEWS[e.type](e);
     if (text) hud.toast(text, { color: clanOf(e.a || e.b).color, life: 9000 });
-    if (e.a === 0 || e.b === 0) sound.play({ declare: 'horn', war: 'horn', surprise: 'horn', betray: 'lost', refuse: 'error', peace: 'capture', pact: 'capture', offer: 'select', tribute: 'build', trade: 'build' }[e.type] ?? 'order');
+    if (e.a === 0 || e.b === 0) sound.play({ declare: 'horn', war: 'horn', surprise: 'horn', betray: 'lost', refuse: 'error', peace: 'capture', pact: 'capture', ally: 'capture', join: 'horn', offer: 'select', tribute: 'build', trade: 'build' }[e.type] ?? 'order');
   } else if (e.type === 'ragnarok') {
     hud.toast(e.final ? 'Ragnarök: todos os pactos caíram, todos estão em guerra, as muralhas enfraquecem e o limite de tropas encolhe aos poucos' : 'Ragnarök: todos em guerra desde já. Faça as pazes com os três clãs para encerrá-lo', { life: 12000 });
     sound.play('horn');

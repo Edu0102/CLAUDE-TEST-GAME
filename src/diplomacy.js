@@ -1,13 +1,14 @@
 import { NEUTRAL, RAGNAROK } from './config.js';
 
 // Relação entre dois clãs: 'neutral' | 'war' | 'pact'. warAt marca guerra declarada que ainda vai começar.
+// ally: o pacto é uma aliança, e cada um entra nas guerras do outro
 export const WARN = 20, TRIBUTE = 100, OFFER_TIME = 30, SURPRISE = 25, BETRAY = 40, DISHONOR = 25;
 const CLANS4 = [0, 1, 2, 3];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function initDiplomacy(w) {
   w.rel = CLANS4.map(() => CLANS4.map(() => null));
-  for (const a of CLANS4) for (const b of CLANS4) if (a < b) w.rel[a][b] = w.rel[b][a] = { state: 'neutral', since: 0, warAt: null };
+  for (const a of CLANS4) for (const b of CLANS4) if (a < b) w.rel[a][b] = w.rel[b][a] = { state: 'neutral', since: 0, warAt: null, ally: false };
   w.opinion = CLANS4.map(() => [0, 0, 0, 0]);
   w.offers = [];
   for (const c of w.clans) c.honor = 50;
@@ -28,6 +29,7 @@ export const foe = (w, a, b) => a !== b && (a === NEUTRAL || b === NEUTRAL || w.
 export const others = (w, o) => CLANS4.filter((c) => c !== o && w.clans[c].alive);
 export const wars = (w, o) => others(w, o).filter((c) => w.rel[o][c].state === 'war' || w.rel[o][c].warAt !== null);
 export const pacts = (w, o) => others(w, o).filter((c) => w.rel[o][c].state === 'pact');
+export const allyOf = (w, o) => pacts(w, o).find((c) => w.rel[o][c].ally);
 // comércio: rende mais com quem tem honra
 export const trade = (w, o) => pacts(w, o).reduce((s, c) => s + 0.4 + w.clans[c].honor / 100, 0);
 
@@ -35,8 +37,34 @@ export const like = (w, who, about, by) => { w.opinion[who][about] = clamp(w.opi
 export const addHonor = (w, o, by) => { w.clans[o].honor = clamp(w.clans[o].honor + by, 0, 100); };
 const say = (w, type, data) => w.events.push({ type, ...data });
 
+// Quem disparou na frente dos outros vivos, ou undefined. A fama corre: vale mesmo com névoa
+const LEAD = 1.35;
+export function leader(w) {
+  const alive = CLANS4.filter((c) => w.clans[c].alive);
+  if (alive.length < 3 || w.time < 300) return undefined;
+  const power = (o) => w.units.reduce((s, u) => s + (u.owner === o ? u.cargo?.length || 1 : 0), 0) + w.towns.filter((t) => t.owner === o).length * 4;
+  const list = alive.map((o) => ({ o, p: power(o) })).sort((a, b) => b.p - a.p);
+  return list[0].p * (alive.length - 1) > LEAD * list.slice(1).reduce((s, c) => s + c.p, 0) ? list[0].o : undefined;
+}
+
+// `me` entra na guerra do aliado contra c, com o mesmo aviso de sempre. Quem tem pacto com c fica de fora
+function join(w, me, ally, c) {
+  const r = w.rel[me][c];
+  if (me === c || !w.clans[c].alive || r.state !== 'neutral' || r.warAt !== null) return;
+  Object.assign(r, { warAt: w.time + WARN, by: me });
+  say(w, 'join', { a: me, b: c, ally });
+}
+
+// o que impede a aliança entre os dois, ou null
+function clash(w, a, b) {
+  if (allyOf(w, a) !== undefined) return 'Você já tem um aliado';
+  if (allyOf(w, b) !== undefined) return 'Eles já têm um aliado';
+  if (pacts(w, a).some((c) => wars(w, b).includes(c))) return 'Você tem pacto com um inimigo deles';
+  return pacts(w, b).some((c) => wars(w, a).includes(c)) ? 'Eles têm pacto com um inimigo seu' : null;
+}
+
 function set(w, a, b, state) {
-  Object.assign(w.rel[a][b], { state, since: w.time, warAt: null });
+  Object.assign(w.rel[a][b], { state, since: w.time, warAt: null, ally: false });
   w.offers = w.offers.filter((f) => !(f.from === a && f.to === b) && !(f.from === b && f.to === a));
 }
 
@@ -47,6 +75,7 @@ function startWar(w, a, b) {
   for (const c of others(w, a)) if (c !== b) like(w, c, a, w.rel[c][b].state === 'pact' ? -25 : w.rel[c][b].state === 'war' ? 20 : 0);
   if (w.clans[b].honor < DISHONOR) addHonor(w, a, 6);
   say(w, 'war', { a, b });
+  for (const [x, y] of [[a, b], [b, a]]) { const ally = allyOf(w, x); if (ally !== undefined) join(w, ally, x, y); }
 }
 
 function breakPact(w, a, b) {
@@ -103,16 +132,29 @@ export function willing(w, me, from, kind) {
     // no Ragnarök o cansaço pouco pesa: a paz custa tributo e fica mais cara conforme a honra cai
     return op * 0.5 + (w.doom ? Math.min(tired, 10) - 40 : tired) - 25 + (honor - 50) * 0.4 + (size(from) - size(me)) * 9 + (wars(w, me).length - 1) * 18;
   }
+  if (kind === 'ally') {
+    if (honor < DISHONOR + 5 || clash(w, me, from)) return -100;
+    const top = leader(w), threat = top !== undefined && top !== me && top !== from;
+    // cada guerra nova pesa, menos a que é contra quem ameaça todo mundo
+    const burden = wars(w, from).filter((c) => c !== top && !wars(w, me).includes(c)).length;
+    return op + (honor - 50) * 0.6 - 30 + (shared ? 30 : 0) + (threat ? 35 : 0) - burden * 15;
+  }
   return honor < DISHONOR + 5 ? -100 : op + (honor - 50) * 0.6 - 18 + (shared ? 30 : 0);
 }
 
-export function propose(w, from, to, human = false) {
+// want: 'ally' pede aliança; sem ele, paz para quem está em guerra e pacto para os outros
+export function propose(w, from, to, human = false, want) {
   const r = relation(w, from, to);
   if (w.final) return 'No Ragnarök não há acordos';
-  if (r.state === 'pact') return 'Vocês já têm um pacto';
+  if (r.state === 'pact' && want !== 'ally') return 'Vocês já têm um pacto';
+  if (want === 'ally') {
+    if (r.state === 'war') return 'Façam as pazes primeiro';
+    const no = clash(w, from, to);
+    if (no) return no;
+  }
   if (r.warAt !== null) return 'A guerra já foi declarada';
   if (w.time < (r.askAt ?? 0)) return 'Eles ainda pensam na última proposta';
-  const kind = r.state === 'war' ? 'peace' : 'pact';
+  const kind = want ?? (r.state === 'war' ? 'peace' : 'pact');
   r.askAt = w.time + OFFER_TIME;
   if (human) {
     w.offers.push({ from, to, kind, until: w.time + OFFER_TIME });
@@ -124,16 +166,22 @@ export function propose(w, from, to, human = false) {
 
 function agree(w, a, b, kind) {
   set(w, a, b, kind === 'peace' ? 'neutral' : 'pact');
+  w.rel[a][b].ally = kind === 'ally';
   like(w, a, b, 15);
   like(w, b, a, 15);
   say(w, kind, { a, b });
+  if (kind === 'ally') for (const [x, y] of [[a, b], [b, a]]) for (const c of wars(w, x)) join(w, y, x, c);
 }
 
+// Devolve null ou um aviso, se a aliança ficou impossível desde a proposta
 export function answer(w, offer, yes) {
-  if (!w.offers.includes(offer)) return;
+  if (!w.offers.includes(offer)) return null;
   w.offers = w.offers.filter((f) => f !== offer);
+  const no = yes && offer.kind === 'ally' ? clash(w, offer.to, offer.from) : null;
+  if (no) return no;
   if (yes) agree(w, offer.from, offer.to, offer.kind);
   else { like(w, offer.from, offer.to, -8); say(w, 'refuse', { a: offer.from, b: offer.to, kind: offer.kind }); }
+  return null;
 }
 
 export function tickDiplomacy(w, dt) {

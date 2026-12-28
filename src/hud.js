@@ -1,6 +1,6 @@
 import { CLANS, HOUSES, UNITS, LEVELS, FOCUS, SHIP_MAX, RESOURCES, MODES, STOCKS, GOODS, RESEARCH, TECH_MAX, clanOf } from './config.js';
 import { maxHp, popCap, popUsed, fleetSize, income, costOf, townIncome, growth, townsOf, planTraining, train, recruit, cancelRecruit, setFocus } from './sim.js';
-import { relation, declareWar, propose, sendTribute, answer, foe, unsettled, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
+import { wars, relation, declareWar, propose, sendTribute, answer, foe, unsettled, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
 import { have, yieldOf, research, researchCost, missing, refuses, priceToBuy, priceToSell, buy, sell, answerTrade } from './economy.js';
 import { jobs } from './folk.js';
 import { ALTAR, statsOf, build, towersOf, nextTower } from './towers.js';
@@ -50,7 +50,7 @@ export function createHud(game, actions) {
     const b = e.target.closest('button');
     if (!b) return;
     const t = game.sel[0], d = b.dataset;
-    if (d.deal) say({ war: declareWar, talk: propose, gift: sendTribute }[d.deal](game.w, 0, game.clan));
+    if (d.deal) say({ war: declareWar, talk: propose, ally: (w, a, b) => propose(w, a, b, false, 'ally'), gift: sendTribute }[d.deal](game.w, 0, game.clan));
     if (d.hire) hire(d.hire);
     if (d.focus) { setFocus(t, d.focus); game.sound.play('build'); }
     if (d.cancel) cancelRecruit(game.w, t, +d.cancel);
@@ -108,13 +108,16 @@ export function createHud(game, actions) {
     const b = e.target.closest('button');
     if (!b) return;
     const f = game.w.offers.find((x) => x.from === +b.dataset.from && x.kind === b.dataset.kind && x.to === 0), yes = b.dataset.yes === '1';
-    if (f?.kind === 'trade') say(answerTrade(game.w, f, yes)); else answer(game.w, f, yes);
+    if (f?.kind === 'trade') say(answerTrade(game.w, f, yes)); else if (f) say(answer(game.w, f, yes));
   });
 
   const honorName = (h) => (h >= 75 ? 'Honrado' : h >= 40 ? 'Respeitado' : h >= 25 ? 'Suspeito' : 'Desonrado');
   const moodName = (o) => (o >= 40 ? 'gosta de você' : o >= 10 ? 'simpatiza com você' : o > -10 ? 'é indiferente a você' : o > -40 ? 'desconfia de você' : 'odeia você');
-  const stateOf = (r) => (r.state === 'war' ? 'Em guerra' : r.warAt !== null ? 'Guerra a caminho' : r.state === 'pact' ? 'Pacto' : 'Neutro');
-  const stateIcon = (r) => (r.state === 'war' || r.warAt !== null ? 'war' : r.state);
+  const stateOf = (r) => (r.state === 'war' ? 'Em guerra' : r.warAt !== null ? 'Guerra a caminho' : r.ally ? 'Aliança' : r.state === 'pact' ? 'Pacto' : 'Neutro');
+  const stateIcon = (r) => (r.state === 'war' || r.warAt !== null ? 'war' : r.ally ? 'ally' : r.state);
+
+  // contra quem o jogador entraria em guerra ao aceitar
+  const allyWars = (o) => { const list = wars(game.w, o).filter((c) => c && relation(game.w, 0, c).state === 'neutral'); return list.length ? `. Você entra contra ${list.map((c) => `o ${clanOf(c).name}`).join(' e ')}` : ''; };
 
   function clanPanel(i) {
     const { w } = game, c = w.clans[i], r = relation(w, 0, i);
@@ -123,8 +126,9 @@ export function createHud(game, actions) {
     return `<div class="row head"><h2><span class="clan" style="--c:${clanOf(i).color}">${clanOf(i).name}</span></h2><span class="row">${img(stateIcon(r))}<b>${stateOf(r)}</b><small data-soon></small></span></div>
       <p>${img('honor')} ${honorName(c.honor)} (${Math.round(c.honor)}) · ${moodName(w.opinion[i][0])}${deals ? ' · ' + deals : ''}</p>
       ${w.final ? '<p>Ragnarök: acabou o tempo dos acordos.</p>' : `<div class="row hire">
-        <button class="cmd" data-deal="war" ${war || soon ? 'disabled' : ''} title="A guerra começa em 20 segundos">${img('war')}<span>Declarar guerra<small>${r.state === 'pact' ? `rompe o pacto: -${BETRAY} de honra` : 'aviso de 20 s, sem custo'}</small></span></button>
+        <button class="cmd" data-deal="war" ${war || soon ? 'disabled' : ''} title="A guerra começa em 20 segundos">${img('war')}<span>Declarar guerra<small>${r.state === 'pact' ? `rompe ${r.ally ? 'a aliança' : 'o pacto'}: -${BETRAY} de honra` : 'aviso de 20 s, sem custo'}</small></span></button>
         <button class="cmd" data-deal="talk" ${r.state === 'pact' || soon ? 'disabled' : ''}>${img('pact')}<span>${war ? 'Propor paz' : 'Propor pacto'}<small>${war ? 'volta a neutro' : 'comércio e não agressão'}</small></span></button>
+        ${war ? '' : `<button class="cmd" data-deal="ally" ${r.ally || soon ? 'disabled' : ''} title="Cada um entra nas guerras do outro, 20 segundos depois. Só um aliado por clã">${img('ally')}<span>Propor aliança<small>um na guerra do outro</small></span></button>`}
         <button class="cmd" data-deal="gift">${img('tribute')}<span>Enviar tributo<small>${TRIBUTE} prata, melhora a opinião</small></span></button></div>`}`;
   }
 
@@ -143,14 +147,14 @@ export function createHud(game, actions) {
       <p>Divide 3:2:1 entre cidades com foco Militar, Defesa e Economia.</p>`;
   }
 
-  const TONE = { war: 'var(--bad)', pact: '#6fb4ff', neutral: 'var(--dim)' };
+  const TONE = { war: 'var(--bad)', pact: '#6fb4ff', ally: 'var(--gold)', neutral: 'var(--dim)' };
   function clansSheet() {
     const { w } = game, up = (i) => w.clans[i].alive;
     const short = (i) => (i ? CLANS[i].name.replace(/^Clã d[oa] /, '') : 'Você');
     const cell = (i, j) => {
       if (i === j || !up(i) || !up(j)) return '<td>–</td>';
       const r = relation(w, i, j);
-      return `<td style="color:${TONE[stateIcon(r)]}" title="${short(i)} e ${short(j)}: ${stateOf(r).toLowerCase()}">${img(stateIcon(r))}<span>${{ war: 'Guerra', pact: 'Pacto', neutral: 'Neutro' }[stateIcon(r)]}</span><small data-pair="${i}${j}"></small></td>`;
+      return `<td style="color:${TONE[stateIcon(r)]}" title="${short(i)} e ${short(j)}: ${stateOf(r).toLowerCase()}">${img(stateIcon(r))}<span>${{ war: 'Guerra', pact: 'Pacto', ally: 'Aliança', neutral: 'Neutro' }[stateIcon(r)]}</span><small data-pair="${i}${j}"></small></td>`;
     };
     return `${sheetHead('Relações entre os clãs')}
       <table><thead><tr><th>Clã</th>${CLANS.map((c, j) => `<th><span class="clan ${up(j) ? '' : 'dead'}" style="--c:${c.color}">${short(j)}</span></th>`).join('')}<th>Honra</th><th>O que acha de você</th></tr></thead><tbody>${CLANS.map((c, i) => `<tr class="${up(i) ? '' : 'dead'}"><th>${i ? `<button class="clan" data-clan="${i}" style="--c:${c.color}" ${up(i) ? 'title="Abrir o painel do clã"' : 'disabled'}>${short(i)}</button>` : `<span class="clan" style="--c:${c.color}">Você</span>`}</th>${CLANS.map((_, j) => cell(i, j)).join('')}<td title="${honorName(w.clans[i].honor)}">${Math.round(w.clans[i].honor)}</td><td>${!i ? '–' : up(i) ? moodName(w.opinion[i][0]).replace(' você', '').replace(/ (de|com|a)$/, '') : 'caiu'}</td></tr>`).join('')}</tbody></table>
@@ -328,7 +332,7 @@ export function createHud(game, actions) {
     const ok = offers.map((f) => f.from + f.kind).join();
     if (ok !== offerKey) {
       offerKey = ok;
-      $('offers').innerHTML = offers.map((f) => `<div class="plate offer" style="--c:${clanOf(f.from).color}"><p>${f.kind === 'trade' ? good(f.k) : img(f.kind === 'peace' ? 'neutral' : 'pact')}<b>${clanOf(f.from).name}</b> ${f.kind === 'trade' ? `quer comprar ${f.n} de ${GOODS[f.k].toLowerCase()} por ${f.m} de prata` : f.kind === 'peace' ? 'pede paz' : 'propõe um pacto: comércio e não agressão'}</p><div class="row"><button class="on" data-yes="1" data-kind="${f.kind}" data-from="${f.from}">Aceitar</button><button data-yes="0" data-kind="${f.kind}" data-from="${f.from}">Recusar</button><small data-left></small></div></div>`).join('');
+      $('offers').innerHTML = offers.map((f) => `<div class="plate offer" style="--c:${clanOf(f.from).color}"><p>${f.kind === 'trade' ? good(f.k) : img(f.kind === 'peace' ? 'neutral' : f.kind)}<b>${clanOf(f.from).name}</b> ${f.kind === 'trade' ? `quer comprar ${f.n} de ${GOODS[f.k].toLowerCase()} por ${f.m} de prata` : f.kind === 'peace' ? 'pede paz' : f.kind === 'ally' ? `propõe uma aliança: cada um entra nas guerras do outro${allyWars(f.from)}` : 'propõe um pacto: comércio e não agressão'}</p><div class="row"><button class="on" data-yes="1" data-kind="${f.kind}" data-from="${f.from}">Aceitar</button><button data-yes="0" data-kind="${f.kind}" data-from="${f.from}">Recusar</button><small data-left></small></div></div>`).join('');
     }
     $('offers').querySelectorAll('[data-left]').forEach((el, i) => { el.textContent = `${Math.ceil(offers[i].until - w.time)} s`; });
     const idle = actions.idleTroops().length;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, RAGNAROK } from '../src/config.js';
 import { createWorld, setMode, siege, tick, spawn, orderAttack, townsOf, income } from '../src/sim.js';
-import { foe, declareWar, surprise, propose, answer, sendTribute, willing, unsettled, WARN } from '../src/diplomacy.js';
+import { foe, declareWar, surprise, propose, answer, sendTribute, willing, unsettled, allyOf, leader, WARN } from '../src/diplomacy.js';
 
 function calm(seed = 1) {
   const w = createWorld(seed);
@@ -125,4 +125,63 @@ test('no Difícil só os rivais ganham vantagem', () => {
   const got = w.clans.map((c, i) => (c.silver - s[i]) / income(w, i));
   assert.ok(Math.abs(got[0] - 1) < 0.06 && got[1] > 1.3);
   assert.ok(!foe(w, 0, 1));
+});
+
+test('aliança: cada um entra nas guerras do outro, com aviso; quem tem pacto com os dois fica de fora', () => {
+  const w = calm();
+  w.opinion[1][0] = 80;
+  declareWar(w, 0, 2);
+  run(w, WARN + 1);
+  assert.equal(propose(w, 0, 1, false, 'ally'), null);
+  assert.equal(allyOf(w, 0), 1);
+  assert.equal(foe(w, 1, 2), false, 'primeiro o aviso');
+  run(w, WARN + 1);
+  assert.equal(foe(w, 1, 2), true);
+  assert.equal(w.clans[1].honor > 49, true, 'entrar pelo aliado não custa honra');
+  // guerra nova contra o aliado também chama o jogador
+  declareWar(w, 3, 1);
+  run(w, 2 * WARN + 2);
+  assert.equal(foe(w, 0, 3), true);
+  assert.match(propose(w, 2, 0, false, 'ally'), /pazes/);
+});
+
+test('aliança recusada quando há pacto com o inimigo do outro ou outro aliado', () => {
+  const w = calm();
+  w.opinion[1][0] = w.opinion[2][0] = w.opinion[3][0] = 90;
+  assert.equal(propose(w, 0, 2), null);
+  declareWar(w, 1, 2);
+  run(w, WARN + 1);
+  assert.match(propose(w, 0, 1, false, 'ally'), /pacto com um inimigo/);
+  assert.equal(propose(w, 0, 3, false, 'ally'), null);
+  assert.equal(allyOf(w, 0), 3);
+  assert.match(propose(w, 0, 2, false, 'ally'), /já tem um aliado/);
+  // romper custa honra e desfaz a aliança
+  const { honor } = w.clans[0];
+  declareWar(w, 0, 3);
+  assert.equal(allyOf(w, 0), undefined);
+  assert.ok(w.clans[0].honor < honor - 30);
+});
+
+test('proposta de aliança que ficou impossível avisa em vez de valer', () => {
+  const w = calm();
+  assert.equal(propose(w, 1, 0, true, 'ally'), null);
+  const [offer] = w.offers;
+  w.opinion[2][0] = 90;
+  propose(w, 0, 2, false, 'ally');
+  assert.match(answer(w, offer, true), /aliado/);
+  assert.equal(allyOf(w, 0), 2);
+});
+
+test('quem dispara na frente vira alvo: os rivais param de brigar entre si e vão contra ele', () => {
+  const w = createWorld(1);
+  w.time = 500;
+  w.clans[0].style = null;
+  w.units = w.units.filter((u) => u.owner !== 2);
+  const t = townsOf(w, 2)[0];
+  for (let i = 0; i < 90; i++) Object.assign(spawn(w, 'axe', 2, t.x, t.y + 3), { cd: 1e9 });
+  assert.equal(leader(w), 2);
+  for (const o of [1, 3]) for (let i = 0; i < 8; i++) spawn(w, 'axe', o, townsOf(w, o)[0].x, townsOf(w, o)[0].y + 3);
+  let hit = false;
+  for (let i = 0; i < 20 * 60 && !hit; i++) { tick(w); hit = w.events.some((e) => ['declare', 'join'].includes(e.type) && e.b === 2); w.events.length = 0; }
+  assert.ok(hit, 'ninguém enfrentou o líder em 1 minuto');
 });
