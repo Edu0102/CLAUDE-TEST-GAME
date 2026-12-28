@@ -24,6 +24,19 @@ Opcional no menu e sempre ligada no Viking. Você só vê o que está perto das 
 
 Quando o Ragnarök definitivo começa, todos os menus e painéis ficam vermelhos até o fim da partida.
 
+## Clãs
+
+Você escolhe o clã na tela inicial; os outros três viram rivais. Todos têm as mesmas tropas e construções. O que muda:
+
+| Clã | Como joga |
+|---|---|
+| Corvo | Rápido: leva até 10 tropas para uma cidade sua em qualquer ilha |
+| Lobo | Caça em bando: deixa os inimigos mais lentos |
+| Urso | Resistente: as tropas sofrem menos dano |
+| Serpente | Devoto: começa com o altar pronto, junta 50% mais Fé e solta névoa venenosa |
+
+Como rivais, o Lobo é agressivo, o Urso expansionista e a Serpente defensiva. O Corvo assume o temperamento do clã que você escolheu, e voa para socorrer cidades atacadas.
+
 ## Torres
 
 Cada cidade tem 2 lugares para uma torre arqueira, marcados no mapa por uma base de pedra. Selecione a base, ou use o botão **Torres** no painel da cidade. A torre atira sozinha uma flecha a cada 1,1 s e enxerga longe na névoa.
@@ -55,9 +68,9 @@ Cada clã tem ainda um ritual só seu:
 
 | Clã | Ritual | Fé | Efeito |
 |---|---|---|---|
-| Corvo (você) | Asas do Corvo | 60 | Leva até 10 tropas selecionadas, juntas, para uma cidade sua. Selecione as tropas, escolha o ritual e aponte a cidade, no mapa ou no minimapa |
+| Corvo | Asas do Corvo | 60 | Leva até 10 tropas selecionadas, juntas, para uma cidade sua. Selecione as tropas, escolha o ritual e aponte a cidade, no mapa ou no minimapa |
 | Lobo | Uivo de Fenrir | 50 | Inimigos na área 30% mais lentos por 15 s |
-| Urso | Pele de Urso | 50 | Tropas dele na área sofrem 30% menos dano por 15 s |
+| Urso | Pele de Urso | 50 | Suas tropas na área sofrem 30% menos dano por 15 s |
 | Serpente | Sopro de Jörmungandr | 60 | Névoa venenosa: 3 de dano por segundo nos inimigos dentro dela, por 12 s |
 
 A Serpente começa a partida com o altar pronto e junta 50% mais Fé.
@@ -80,6 +93,7 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Mover, atacar, embarcar, desembarcar | Botão direito no alvo |
 | Avançar atacando | `A` e clique |
 | Encadear ordens | `Shift` + botão direito |
+| Traçar a formação das tropas selecionadas | `D` e arrastar |
 | Parar | `S` |
 | Exército inteiro / capital | `F` / `H` |
 | Recolher às cidades as tropas selecionadas, ou todas (3 para Defesa, 2 para Economia, 1 para Militar) | `G` |
@@ -93,6 +107,10 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 
 Machado vence Lança, Lança vence Arco, Arco vence Machado.
 
+## Desenhar a formação
+
+Com tropas selecionadas, aperte `D` (ou **Formação** no painel) e arraste no mapa. Círculos mostram o lugar de cada uma antes de soltar. Traço comprido espalha as tropas; curto forma fileiras, com os arcos atrás. Cada tropa vai para o lugar mais perto dela, contorna pedras e volta a ele se for empurrada. Botão direito ou `Esc` cancela, e `Shift` encadeia o traço depois das ordens atuais. O traço precisa ficar na ilha onde as tropas estão; drakkars e quem está em outra ilha não entram.
+
 ## No celular
 
 `npm run celular` abre o jogo para os aparelhos da mesma rede Wi-Fi e mostra o endereço para digitar no navegador do celular. Jogue com ele deitado. O PC continua com mouse e teclado; a interface segue o último usado.
@@ -103,6 +121,7 @@ Machado vence Lança, Lança vence Arco, Arco vence Machado.
 | Tocar no mapa ou no inimigo | Mover ou atacar com as tropas selecionadas |
 | Arrastar / pinça | Câmera / zoom |
 | Segurar e arrastar | Caixa de seleção |
+| Botão **Formação** e arrastar | Traçar onde as tropas ficam; um segundo dedo cancela |
 
 Botões substituem o teclado: exército inteiro, capital, grupos (`+1` a `+3` guardam), avançar, encadear ordens, ponto de encontro da cidade e `✕` para limpar a seleção.
 
@@ -128,10 +147,12 @@ Cada cidade de clã tem de 3 a 6 cidadãos, conforme o nível, que andam sozinho
 
 ## Guerra e honra
 
-Os clãs começam neutros. O painel `C` mostra todas as guerras e pactos. Clique em um clã, ali ou no topo da tela, para declarar guerra, propor paz ou pacto e enviar tributo.
+Os clãs começam neutros. O painel `C` mostra todas as guerras e pactos. Clique em um clã, ali ou no topo da tela, para declarar guerra, propor paz, pacto ou aliança e enviar tributo.
 
 - Declarar guerra dá 20 segundos de aviso e não custa honra.
 - Atacar sem aviso (`A` e clique no alvo) custa 25 de honra; romper um pacto custa 40.
+- **Aliança** é um pacto em que cada um entra nas guerras do outro: quando um está em guerra, o aliado entra 20 segundos depois, com aviso a todos. Cada clã tem um aliado por vez. Quem tem pacto com o inimigo do outro não pode se aliar, e quem firmou pacto com os dois lados fica de fora. Romper custa o mesmo que um pacto, e o Ragnarök desfaz todas.
+- Quando um clã dispara na frente (35% acima da média dos outros), os rivais tendem a fazer as pazes entre si, buscar aliados e declarar guerra a ele. Vale também para você.
 - Pactos rendem prata. Com honra baixa, ninguém aceita pacto e os clãs se voltam contra você.
 
 ## Travessia e fim de jogo
@@ -148,7 +169,7 @@ Para repetir um mapa, use `?seed=6` no endereço.
 |---|---|
 | `config.js` | Números do jogo: tropas, cidades, focos |
 | `map.js`, `path.js` | Ilhas e rotas |
-| `sim.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `rituals.js`, `ai.js` | Regras, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres, rituais e clãs de IA, sem depender do navegador |
+| `sim.js`, `formation.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `rituals.js`, `ai.js` | Regras, formações, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres, rituais e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `fog.js` | O que o jogador enxerga com a névoa |
 | `render.js`, `hud.js`, `main.js`, `touch.js` | Tela, interface, controles e gestos |

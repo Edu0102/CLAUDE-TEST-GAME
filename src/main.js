@@ -1,8 +1,9 @@
 import { WEATHER } from './weather.js';
-import { DT, TILE, W, H, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH } from './config.js';
+import { DT, TILE, W, H, CLANS, playAs, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH } from './config.js';
 import {
-  createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall,
-} from './sim.js';
+  createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall, drawable, orderFormation } from './sim.js';
+import { lengthOf, lineup } from './formation.js';
+import { clearSprites } from './sprites.js';
 import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
@@ -26,8 +27,8 @@ const troopsSel = () => game.sel.filter((e) => e.kind === 'unit');
 // ---------- ações ----------
 const actions = {
   look: (x, y) => r.center(x, y),
-  select(list) { game.sel = list; game.clan = null; game.attack = game.chain = false; game.rite = null; canvas.classList.remove('attack'); },
-  attack() { if (!troopsSel().length) return; game.attack = true; canvas.classList.add('attack'); },
+  select(list) { game.sel = list; game.clan = null; game.attack = game.chain = game.drawing = false; game.rite = game.path = null; canvas.classList.remove('attack'); },
+  attack() { if (!troopsSel().length) return; game.drawing = false; game.attack = true; canvas.classList.add('attack'); },
   // com uma cidade selecionada, o próximo toque marca o ponto de encontro
   rally() { game.attack = true; canvas.classList.add('attack'); },
   chain() { game.chain = !game.chain; hud.update(); },
@@ -53,6 +54,14 @@ const actions = {
     if (game.sel.length === group.length && group.every((u) => game.sel.includes(u))) r.center(group[0].x, group[0].y);
     actions.select(group);
   },
+  // o próximo arrastar no mapa vira a formação das tropas selecionadas
+  draw() {
+    if (!drawable(troopsSel())[1].length) return hud.say('Selecione tropas que estejam em terra');
+    actions.dropRite();
+    Object.assign(game, { attack: false, drawing: true, view: null });
+    canvas.classList.add('attack');
+    hud.toast(`Formação: arraste no mapa para traçar${game.touch ? '' : '. Botão direito cancela'}`, { life: 4000 });
+  },
   stop() { orderStop(troopsSel()); game.sound.play('order'); },
   view(v) { actions.dropRite(); game.view = game.view === v ? null : v; hud.update(); game.sound.play('select'); },
   // Thor sai do altar na hora; os outros esperam o lugar no mapa
@@ -62,7 +71,7 @@ const actions = {
     if (id === 'corvo' && !crewAt()) return hud.say('Selecione antes as tropas que vão voar');
     game.view = null;
     if (sky) { cast(game.w, 0, id, 0, 0, sky); const { x, y } = altarOf(game.w, 0); return r.center(x, y); }
-    game.attack = false;
+    game.attack = game.drawing = false;
     game.rite = id;
     canvas.classList.add('attack');
     hud.toast(`${RITES[id].name}: ${game.touch ? 'toque' : 'clique'} ${id === 'corvo' ? 'na cidade sua de destino' : 'no lugar'}${game.touch ? '' : '. Botão direito cancela'}`, { color: RITES[id].color, life: 4000 });
@@ -147,7 +156,7 @@ function command(x, y, queue, attack) {
   let err, color = '#a9f08a';
   if (t && t.owner > 0 && !foe(w, 0, t.owner) && !attack) {
     // clique distraído não pode começar uma guerra
-    return hud.say(`${relation(w, 0, t.owner).state === 'pact' ? 'Vocês têm um pacto' : 'Vocês não estão em guerra'} com o ${clanOf(t.owner).name}. ${game.touch ? 'Use Avançar e toque' : 'Use A e clique'} para atacar sem aviso`);
+    return hud.say(`${relation(w, 0, t.owner).ally ? 'Vocês são aliados' : relation(w, 0, t.owner).state === 'pact' ? 'Vocês têm um pacto' : 'Vocês não estão em guerra'} com o ${clanOf(t.owner).name}. ${game.touch ? 'Use Avançar e toque' : 'Use A e clique'} para atacar sem aviso`);
   }
   if (t && t.owner !== 0 && t.hp > 0) { err = orderAttack(w, units, t, queue); color = '#ff7a5c'; }
   else if (t?.type === 'ship' && units.some((u) => u.type !== 'ship')) err = orderBoard(w, units, t);
@@ -178,6 +187,23 @@ function castAt(x, y) {
   if (err) hud.say(err);
 }
 
+// ---------- formação desenhada ----------
+const drawStart = (sx, sy) => { game.path = [r.toTile(sx, sy)]; };
+function drawMove(sx, sy) {
+  const p = r.toTile(sx, sy), last = game.path.at(-1);
+  if (Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.4) game.path.push(p);
+}
+const drawCancel = () => { game.path = null; };
+function drawEnd(queue) {
+  const { path } = game;
+  game.path = null;
+  if (!path) return;
+  const err = orderFormation(game.w, troopsSel(), path, queue);
+  if (err) hud.say(err); else game.sound.play('order');
+  // só um toque, sem arrastar, ou encadeando: continua no modo de desenho
+  if (lengthOf(path) >= 1 && !queue) actions.select(game.sel);
+}
+
 // ---------- mouse ----------
 const tileAt = (e) => r.toTile(e.clientX, e.clientY);
 let pan = null, lastClick = { t: 0, id: 0 };
@@ -190,6 +216,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const [x, y] = tileAt(e);
   if (e.button === 1) { e.preventDefault(); pan = { x: e.clientX, y: e.clientY }; }
   if (game.rite && e.button !== 1) { if (e.button) actions.dropRite(); else castAt(x, y); return; }
+  if (game.drawing && e.button !== 1) { if (e.button) actions.select(game.sel); else drawStart(e.clientX, e.clientY); return; }
   if (e.button === 2) { if (game.attack) actions.select(game.sel); else command(x, y, e.shiftKey, false); }
   if (e.button === 0) {
     if (game.attack) { command(x, y, e.shiftKey, true); if (!e.shiftKey) actions.select(game.sel); } else game.drag = { x0: x, y0: y, x1: x, y1: y, sx: e.clientX, sy: e.clientY, live: false };
@@ -203,10 +230,11 @@ addEventListener('pointermove', (e) => {
     pan = { x: e.clientX, y: e.clientY };
     r.clamp();
   }
+  if (game.path) drawMove(e.clientX, e.clientY);
   if (game.drag && Math.hypot(e.clientX - game.drag.sx, e.clientY - game.drag.sy) > 5) game.drag.live = true;
 });
 document.documentElement.addEventListener('pointerleave', () => { mouse.in = false; });
-addEventListener('pointercancel', () => { pan = null; game.drag = null; });
+addEventListener('pointercancel', () => { pan = null; game.drag = null; game.path = null; });
 // seleciona o que está na caixa que começou em d e terminou em x, y
 function boxSelect(d, x, y, keep = []) {
   const [x0, x1] = [Math.min(d.x0, x), Math.max(d.x0, x)], [y0, y1] = [Math.min(d.y0, y), Math.max(d.y0, y)];
@@ -228,6 +256,7 @@ function pickSelect(t, stamp, keep = [], add = false) {
 canvas.addEventListener('pointerup', (e) => {
   if (e.pointerType === 'touch') return;
   if (e.button === 1) pan = null;
+  if (game.path && e.button === 0) return drawEnd(e.shiftKey);
   if (e.button !== 0 || !game.drag) return;
   const d = game.drag;
   game.drag = null;
@@ -245,6 +274,10 @@ setTouch(game.touch);
 addEventListener('pointerdown', (e) => setTouch(e.pointerType === 'touch'), true);
 onTouch(canvas, {
   ready: live,
+  drawing: () => game.drawing,
+  drawStart,
+  drawCancel,
+  drawEnd: () => drawEnd(game.chain),
   pan(dx, dy) { r.view.x -= dx / r.view.zoom; r.view.y -= dy / r.view.zoom; r.clamp(); },
   zoom: (d, x, y) => r.zoomTo(r.view.zoom + d / 2, x, y),
   boxStart(sx, sy) {
@@ -302,6 +335,7 @@ addEventListener('keydown', (e) => {
   const hire = { KeyQ: 'axe', KeyW: 'spear', KeyE: 'bow', KeyR: 'ship' }[e.code];
   if (hire) return hud.hire(hire);
   if (e.code === 'KeyA') actions.attack();
+  else if (e.code === 'KeyD') actions.draw();
   else if (e.code === 'KeyS') actions.stop();
   else if (e.code === 'KeyG') actions.recall();
   else if (e.code === 'KeyT') actions.view('train');
@@ -316,8 +350,8 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     if (alerts.length) r.center(...alerts[alertAt++ % alerts.length]);
   } else if (e.key === 'Escape' && game.rite) actions.dropRite();
-  else if (e.key === 'Escape' && game.view && !game.attack) actions.view(null);
-  else if (e.key === 'Escape') actions.select(game.attack ? game.sel : []);
+  else if (e.key === 'Escape' && game.view && !game.attack && !game.drawing) actions.view(null);
+  else if (e.key === 'Escape') actions.select(game.attack || game.drawing ? game.sel : []);
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.key === 'Shift') game.showOrders = false; });
 addEventListener('blur', () => { keys.clear(); mouse.in = false; game.showOrders = false; });
@@ -341,6 +375,8 @@ const NEWS = {
   betray: (e) => (e.b === 0 ? `${who(e.a)} rompeu o pacto com você` : `${who(e.a)} rompeu o pacto com o ${who(e.b)} e perdeu honra`),
   peace: (e) => `${pair(e)} fizeram as pazes`,
   pact: (e) => `${pair(e)} firmaram um pacto`,
+  ally: (e) => `${pair(e)} agora são aliados: a guerra de um é a do outro`,
+  join: (e) => (e.a === 0 ? `Você entra na guerra contra o ${who(e.b)} em 20 segundos, ao lado do ${who(e.ally)}` : `${who(e.a)} entra na guerra contra ${e.b === 0 ? 'você' : `o ${who(e.b)}`} em 20 segundos, ao lado ${e.ally === 0 ? 'de você' : `do ${who(e.ally)}`}`),
   refuse: (e) => (e.a === 0 ? `${who(e.b)} recusou sua proposta` : null),
   tribute: (e) => (e.b === 0 ? `${who(e.a)} enviou tributo a você` : e.a === 0 ? `${who(e.b)} recebeu seu tributo` : null),
   offer: (e) => (e.b === 0 ? '' : null),
@@ -407,7 +443,7 @@ function onEvent(e) {
   } else if (NEWS[e.type]) {
     const text = NEWS[e.type](e);
     if (text) hud.toast(text, { color: clanOf(e.a || e.b).color, life: 9000 });
-    if (e.a === 0 || e.b === 0) sound.play({ declare: 'horn', war: 'horn', surprise: 'horn', betray: 'lost', refuse: 'error', peace: 'capture', pact: 'capture', offer: 'select', tribute: 'build', trade: 'build' }[e.type] ?? 'order');
+    if (e.a === 0 || e.b === 0) sound.play({ declare: 'horn', war: 'horn', surprise: 'horn', betray: 'lost', refuse: 'error', peace: 'capture', pact: 'capture', ally: 'capture', join: 'horn', offer: 'select', tribute: 'build', trade: 'build' }[e.type] ?? 'order');
   } else if (e.type === 'ragnarok') {
     hud.toast(e.final ? 'Ragnarök: todos os pactos caíram, todos estão em guerra, as muralhas enfraquecem e o limite de tropas encolhe aos poucos' : 'Ragnarök: todos em guerra desde já. Faça as pazes com os três clãs para encerrá-lo', { life: 12000 });
     sound.play('horn');
@@ -422,7 +458,7 @@ function onEvent(e) {
 // ---------- partida ----------
 function newWorld(seed) {
   game.w = createWorld(seed);
-  Object.assign(game, { sel: [], clan: null, view: null, groups: {}, over: false, paused: false, attack: false, rite: null, drag: null });
+  Object.assign(game, { sel: [], clan: null, view: null, groups: {}, over: false, paused: false, attack: false, rite: null, drag: null, drawing: false, path: null });
   for (const u of [...game.w.units, ...game.w.folk]) { u.px = u.x; u.py = u.y; }
   alerts = [];
   pings = [];
@@ -436,7 +472,13 @@ function newWorld(seed) {
   r.center(home.x, home.y);
 }
 const anySeed = () => (Math.random() * 1e9) | 0;
-function start(mode, fog) {
+function start(mode, fog, house = CLANS[0].id) {
+  if (house !== CLANS[0].id) {
+    playAs(house);
+    clearSprites();
+    hud.paint();
+    newWorld(game.w.seed);
+  }
   setMode(game.w, mode, fog);
   if (fog) r.setFog(game.fog = game.w.fog[0]);
   game.started = true;
@@ -481,7 +523,7 @@ function frame(now) {
     game.sound.setMood(game.w.time - battle < 6 ? 'battle' : 'calm');
 
     const pace = (dt * 900) / r.view.zoom;
-    const edge = mouse.in && !pan && !game.drag?.live;
+    const edge = mouse.in && !pan && !game.path && !game.drag?.live;
     const dx = keys.has('ArrowRight') || (edge && mouse.x > innerWidth - 4) ? 1 : keys.has('ArrowLeft') || (edge && mouse.x < 4) ? -1 : 0;
     const dy = keys.has('ArrowDown') || (edge && mouse.y > innerHeight - 4) ? 1 : keys.has('ArrowUp') || (edge && mouse.y < 4) ? -1 : 0;
     if (dx || dy) { r.view.x += dx * pace; r.view.y += dy * pace; r.clamp(); }
@@ -494,7 +536,8 @@ function frame(now) {
   }
   const at = game.rite && mouse.in && mouse.over ? r.toTile(mouse.x, mouse.y) : null;
   const aim = game.rite === 'corvo' ? crewAt() : at && { x: at[0], y: at[1] };
-  r.draw({ ...game, aim, showOrders: game.showOrders || game.chain, drag: game.drag?.live ? game.drag : null }, playing ? acc / DT : 1, dt, now / 1000);
+  const [land, men] = game.path ? drawable(troopsSel()) : [0, []];
+  r.draw({ ...game, aim, slots: men.length && game.path.length > 1 ? lineup(game.w.map, land, men, game.path).flat() : [], showOrders: game.showOrders || game.chain, drag: game.drag?.live ? game.drag : null }, playing ? acc / DT : 1, dt, now / 1000);
   hudT -= dt;
   if (hudT <= 0 && game.started) {
     hudT = 0.12;

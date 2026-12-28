@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { onTouch } from '../src/touch.js';
 
-function pad(t) {
+function pad(t, drawing = false) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const el = new EventTarget(), log = [];
   onTouch(el, {
     ready: () => true,
-    ...Object.fromEntries(['tap', 'pan', 'zoom', 'boxStart', 'boxEnd', 'boxCancel'].map((k) => [k, (...a) => log.push([k, ...a.slice(0, 2)])])),
+    drawing: () => drawing,
+    ...Object.fromEntries(['tap', 'pan', 'zoom', 'boxStart', 'boxEnd', 'boxCancel', 'drawStart', 'drawEnd', 'drawCancel'].map((k) => [k, (...a) => log.push([k, ...a.slice(0, 2)])])),
   });
   const send = (type, id, x, y, pointerType = 'touch') => el.dispatchEvent(Object.assign(new Event('pointer' + type), { pointerId: id, clientX: x, clientY: y, pointerType }));
   return { log, send, names: () => log.map((l) => l[0]) };
@@ -47,4 +48,13 @@ test('pinça dá zoom, e soltar um dedo não vira toque', (t) => {
   send('up', 2, 180, 100); send('up', 1, 100, 100);
   t.mock.timers.tick(1000);
   assert.ok(!names().includes('tap') && !names().includes('boxStart'));
+});
+
+test('no modo de formação o dedo traça em vez de mover a câmera; o segundo dedo cancela', (t) => {
+  const { send, names, log } = pad(t, true);
+  send('down', 1, 50, 50); send('move', 1, 90, 50); t.mock.timers.tick(1000); send('up', 1, 90, 50);
+  assert.deepEqual(names(), ['drawStart', 'drawEnd']);
+  log.length = 0;
+  send('down', 1, 50, 50); send('down', 2, 150, 50); send('up', 2, 150, 50); send('up', 1, 50, 50);
+  assert.deepEqual(names(), ['drawStart', 'drawCancel']);
 });

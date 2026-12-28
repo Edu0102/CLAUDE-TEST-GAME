@@ -459,6 +459,11 @@ export function createRenderer(canvas, overlay) {
       g.restore();
       if (!calm.matches && Math.random() < 0.3) { const a = Math.random() * 6.28, d = Math.random() * R; bits.push({ x: m.x * TILE + Math.cos(a) * d, y: m.y * TILE + Math.sin(a) * d, vx: 0, vy: -10, g: 0, t: 0, life: 1, c: Math.random() < 0.5 ? color : '#7fcf6a', s: 2 }); }
     }
+    if (state.path?.length > 1) {
+      g.fillStyle = '#fff0b8';
+      state.path.forEach(([x, y], i) => { if (i % 2) g.fillRect(Math.round(x * TILE), Math.round(y * TILE), 2, 2); });
+      for (const { x, y } of state.slots) g.drawImage(ring(6, '#a9f08a'), Math.round(x * TILE) - 6, Math.round(y * TILE) - 3);
+    }
     if (state.aim) circle(state.aim.x, state.aim.y, RITES[state.rite].radius, RITES[state.rite].color);
     for (const u of allUnits) {
       const c = u.mend > world.time ? RITES.freyr.color : u.fury > world.time ? RITES.tyr.color : u.skin > world.time ? RITES.urso.color : u.slow > world.time ? RITES.lobo.color : null;

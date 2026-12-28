@@ -1,10 +1,10 @@
-import { W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES } from './config.js';
+import { CLANS, W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES } from './config.js';
 import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf } from './sim.js';
-import { foe, others, wars, pacts, relation, declareWar, propose, willing, DISHONOR } from './diplomacy.js';
+import { foe, others, wars, pacts, allyOf, leader, relation, declareWar, propose, willing, DISHONOR } from './diplomacy.js';
 import { visible } from './stealth.js';
 import { manage, missing, refuses, priceToBuy, buy, have } from './economy.js';
 import { build, nextTower, towersOf, ALTAR } from './towers.js';
-import { RITES, FAITH, ritesOf, altarOf, barred, cast, offerFood } from './rituals.js';
+import { RITES, FAITH, altarOf, barred, cast, offerFood } from './rituals.js';
 
 // ecoUntil: nível até o qual a cidade fica em economia
 // warAt: quando começa a pensar em guerra; wars: quantas aguenta ao mesmo tempo
@@ -110,7 +110,14 @@ function worship(w, me, towns, troops, foes, raids, plan) {
   if (have(w, me, 'fertile') >= 60 && clan.faith < FAITH.max - FAITH.offer) offerFood(w, me);
   if (w.time < clan.riteAt) return;
   const near = (list, c, r) => list.filter((u) => dist(u, c) <= r);
-  const own = ritesOf(me).find((id) => RITES[id].clan === me);
+  const own = CLANS[me].id;
+  // o Corvo voa para a cidade atacada com o bando parado mais numeroso que está longe dela
+  if (own === 'corvo' && raids.length && !barred(w, me, own)) {
+    const [town] = raids.toSorted((a, b) => b[1].length - a[1].length)[0];
+    const idle = troops.filter((u) => !u.order && dist(u, town) > 20), pals = (u) => near(idle, u, RITES.corvo.radius).length;
+    const lead = idle.toSorted((a, b) => pals(b) - pals(a))[0];
+    if (lead && pals(lead) >= 5) { cast(w, me, own, lead.x, lead.y, town); return; }
+  }
   // quem ataca as cidades da Serpente respira veneno; ela guarda a Fé para isso
   if (own === 'serpente' && raids.length) {
     const crowd = (f) => near(foes, f, RITES.serpente.radius).length;
@@ -150,20 +157,27 @@ function politics(w, me, st) {
   const mine = power(me), at = wars(w, me);
   const { rush } = MODES[w.mode];
   const human = (c) => !w.clans[c].style;
+  // com um clã disparado na frente, os outros param de brigar entre si e se voltam contra ele
+  const top = leader(w), threat = top !== undefined && top !== me;
   clan.ambush = null;
 
   for (const c of at) {
     const r = relation(w, me, c);
-    if (r.state === 'war' && w.time - r.since > 90 && (mine < power(c) * 0.8 || at.length > 1) && (!w.doom || willing(w, me, c, 'peace') > 0)) { propose(w, me, c, human(c)); break; }
+    if (r.state === 'war' && w.time - r.since > 90 && (mine < power(c) * 0.8 || at.length > 1 || (threat && c !== top)) && (!w.doom || willing(w, me, c, 'peace') > 0)) { propose(w, me, c, human(c)); break; }
   }
 
+  if (allyOf(w, me) === undefined && (threat || at.length)) {
+    const wish = (c) => willing(w, me, c, 'ally');
+    const mate = others(w, me).filter((c) => !at.includes(c) && c !== top).toSorted((a, b) => wish(b) - wish(a))[0];
+    if (mate !== undefined && wish(mate) > 0) propose(w, me, mate, human(mate), 'ally');
+  }
   const calm = others(w, me).filter((c) => relation(w, me, c).state === 'neutral' && !at.includes(c));
   const outlaw = calm.find((c) => w.clans[c].honor < DISHONOR);
   const limit = (w.time < 600 * rush ? 1 : st.wars) + (outlaw === undefined ? 0 : 1);
   const armed = popUsed(w, me) >= popCap(w, me) * 0.6;
   if (w.time > st.warAt * rush && armed && at.length < limit) {
     // não chuta quem já está em guerra, a não ser um desonrado
-    const score = (c) => power(c) / mine + w.opinion[me][c] / 50 + (c === outlaw ? -1.5 : wars(w, c).length * 0.6);
+    const score = (c) => power(c) / mine + w.opinion[me][c] / 50 + (c === outlaw ? -1.5 : wars(w, c).length * 0.6) - (threat && c === top ? 2.5 : 0);
     const prey = calm.filter((c) => !fog || met(c)).toSorted((a, b) => score(a) - score(b))[0];
     // depois de 10 minutos ninguém mais fica só olhando
     if (prey !== undefined && (score(prey) < 1.2 || (!at.length && w.time > 600 * rush))) {

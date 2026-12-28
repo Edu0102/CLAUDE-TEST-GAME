@@ -24,6 +24,7 @@ const SKIN = ['#8a5148', '#c38467', '#ebb891'];
 const BEARD = { axe: ['#8c4526', '#c96d33', '#e8974a'], spear: ['#9a7036', '#d6a94d', '#f0d482'], bow: ['#432e2c', '#694434', '#8d6042'] };
 
 const memoAll = new Map();
+export const clearSprites = () => memoAll.clear(); // as cores dos clãs mudaram
 const memo = (key, make) => {
   let s = memoAll.get(key);
   if (!s) memoAll.set(key, (s = make()));
@@ -1053,6 +1054,10 @@ const ICONS = {
     const aro = (cx, ramp, a0, a1) => b.stamp((t) => { for (let a = a0; a < a1; a += 0.08) for (const r of [3.4, 4.3]) t.set(cx + Math.cos(a) * r, 7.5 + Math.sin(a) * r * 1.15, ramp[a % 6.28 > 3.1 || r < 4 ? 3 : 2]); });
     aro(5, GOLD, 0, 6.3); aro(10, STEEL, 0, 6.3); aro(5, GOLD, -1.1, 0);
   },
+  ally(b) { // dois machados cruzados sobre o escudo dourado
+    b.ell(7.5, 7.5, 7, 7, GOLD[1]); b.ell(7.5, 7.5, 5.8, 5.8, '#3f78c4');
+    b.stamp((t) => { for (const s of [1, -1]) { const X = (v) => (s > 0 ? v : 15 - v); t.line(X(3), 13, X(12), 4, WOOD[4]); t.poly([[X(9), 3], [X(12), 1], [X(14), 4], [X(12), 7]], GOLD[s > 0 ? 4 : 3]); } });
+  },
   honor(b) {
     for (const s of [1, -1]) for (let i = 0; i < 7; i++) { const a = 1.35 - i * 0.42, x = 7.5 + s * Math.cos(a) * 6, y = 7.5 + Math.sin(a) * 6; b.rect(x - 0.5, y - 0.5, 2, 2, GOLD[s < 0 ? 3 : 2]); b.set(x + s, y - 1, GOLD[4]); }
     b.stamp((t) => { t.ell(7.5, 7.5, 3.6, 3.6, (x, y) => GOLD[x + y < 14 ? 4 : 2]); t.rect(7, 5, 2, 5, FIRE[0]); t.set(9, 6, FIRE[0]); t.set(6, 8, FIRE[0]); });
@@ -1072,6 +1077,10 @@ const ICONS = {
   tyr(b) { blade(b, 7, 1, 7, 10); b.rect(6, 2, 1, 8, STEEL[3]); b.rect(3, 10, 10, 2, GOLD[3]); b.rect(7, 12, 2, 3, FIRE[1]); for (const x of [3, 12]) { b.rect(x, 4, 1, 4, FIRE[2]); b.set(x, 3, FIRE[3]); } },
   thor(b) { b.rect(2, 2, 12, 6, (x, y) => STEEL[y < 4 ? 4 : x > 11 ? 1 : 2]); b.rect(7, 8, 2, 6, WOOD[4]); b.rect(8, 8, 1, 6, WOOD[2]); b.rect(6, 14, 4, 1, GOLD[3]); },
   corvo(b) { b.art(1, 1, ['........###...', '.......##o##..', '..#....######y', '..##..#######y', '.l###.######..', '.ll#########..', '..ll########..', '...lll#####...', '....######....', '..#####.y.....', '.####...y.....', '.##....yyy....'], { '#': '#3a4263', l: '#7b88b8', o: '#fff6dc', y: GOLD[3] }); },
+  lobo(b) { b.art(2, 2, ['#.........#.', '##.......##.', '#l#.....#l#.', '#ll#####ll#.', '#lllllllll#.', '#lyylllyyl#.', '.#lllllll#..', '..#lwwwl#...', '...#wnw#....', '....#w#.....', '.....#......'], { '#': STEEL[1], l: STEEL[3], w: CREAM[4], y: GOLD[4], n: INK }); },
+  urso(b) { b.art(2, 2, ['.##......##.', '#ll######ll#', '#llllllllll#', '.#llllllll#.', '.#lollllol#.', '.#llcccclL#.', '.#lcccnccl#.', '..#ccnnnc#..', '..#lcccccl#.', '...######...'], { '#': WOOD[1], l: WOOD[3], L: WOOD[3], c: CREAM[3], o: INK, n: INK }); },
+  serpente(b) { b.art(2, 1, ['....#####...', '...#lllll#..', '..#lyllyl#..', '..#llllll#..', '...#lll##...', '...rr#ll#...', '....##ll#...', '..##lll#....', '.#lll##.....', '.#ll#.......', '.#lll#####..', '..#llllllll#', '...#######..'], { '#': '#2f5a35', l: '#7fcf6a', y: GOLD[4], r: FIRE[1] }); },
+  formation(b) { for (const [x, y] of [[1, 10], [4, 5], [10, 5], [13, 10], [7, 3]]) { b.rect(x, y, 2, 2, CREAM[4]); b.rect(x, y + 2, 2, 3, clanRamp(0)[3]); } },
   pause(b) { for (const x of [3, 9]) { b.rect(x, 2, 4, 12, CREAM[3]); b.rect(x + 3, 2, 1, 12, CREAM[1]); } },
 };
 export function iconSprite(name) {
