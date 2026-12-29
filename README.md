@@ -159,8 +159,8 @@ Duas tropas ficam fora desse triângulo e precisam ser liberadas no painel `X`, 
 
 | Tropa | Pesquisa | Custo | Como luta |
 |---|---|---|---|
-| Machado dinamarquês | 150 prata, 40 ferro, 20 madeira | 75 prata | Vence qualquer tropa corpo a corpo uma contra uma. Sem escudo: flechas o ferem 75% mais |
-| Escudo grande | 120 prata, 40 madeira, 20 comida | 55 prata | Muita vida e pouco dano; flechas o ferem 60% menos. Fica à frente na formação |
+| Machado dinamarquês | 150 prata, 40 ferro, 20 madeira | 85 prata | Vence qualquer tropa corpo a corpo uma contra uma. Sem escudo: flechas o ferem 75% mais |
+| Escudo grande | 120 prata, 40 madeira, 20 comida | 60 prata | Muita vida e pouco dano; flechas o ferem 60% menos. Fica à frente na formação |
 
 "Flechas" são as de arcos, cidades, torres e drakkars.
 
@@ -229,7 +229,7 @@ O botão **Configurações** fica na tela inicial e no menu de pausa (`P`). As e
 
 ## Desenvolver
 
-`npm test` roda os testes. `node tools/simular.mjs 1 2 3` joga partidas só de IAs e mostra quem vence, para ajustar o equilíbrio; `MODO=viking` antes do comando muda a dificuldade. `/tools/arte.html` mostra todos os desenhos.
+`npm test` roda os testes. `node tools/simular.mjs 1 2 3` joga partidas só de IAs e mostra quem vence, para ajustar o equilíbrio; `MODO=viking` antes do comando muda a dificuldade. `node tools/duelo.mjs` põe misturas de tropas para lutar com a mesma prata e mostra quem leva vantagem. `/tools/arte.html` mostra todos os desenhos.
 
 | Arquivo em `src/` | Papel |
 |---|---|
