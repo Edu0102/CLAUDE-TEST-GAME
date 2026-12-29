@@ -9,6 +9,7 @@ import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
 import { onTouch } from './touch.js';
+import { testar } from './testar.js';
 import { visible } from './stealth.js';
 import { foe, relation } from './diplomacy.js';
 import { RITES, barred, cast, altarOf } from './rituals.js';
@@ -660,3 +661,4 @@ newWorld(asked || anySeed());
 shape = shapeOf(game.w);
 title();
 requestAnimationFrame(frame);
+testar(game, hud); // só para testar: não vai para a main
