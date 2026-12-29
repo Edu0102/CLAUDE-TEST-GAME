@@ -20,7 +20,7 @@ const RISE = 2.4; // segundos de obra quando a cidade sobe de nível ou ganha um
 const YARD = { town: [-26, 24, 4, 17], house: [0, 30, 3, 14], tower: [-17, 12, 3, 15] };
 const HIGH = [10, 74, 80, 84]; // altura da barra de vida em cada nível de torre // andaime: esquerda, chão, postes e vão entre eles
 // pés das labaredas em cada construção, da primeira a pegar fogo à última
-const FLAMES = { town: [[-12, 2], [11, -4], [-2, -12], [20, 8], [-22, 10]], tower: [[-5, 6], [5, -8], [0, -24]], altar: [[-8, 0], [8, 0], [0, -12]], house: [[0, 0]] };
+const FLAMES = { town: [[-12, 2], [11, -4], [-2, -12], [20, 8], [-22, 10]], tower: [[-5, 6], [5, -8], [0, -24]], altar: [[-8, 0], [8, 0], [0, -12]], house: [[0, 0]], man: [[0, -2]] };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 function make(w, h, paint) {
@@ -220,6 +220,7 @@ export function createRenderer(canvas, overlay) {
       burst(e.x, e.y, 46, ['#ffe08a', '#fff6dc', clanOf(e.town.owner).color], 70, 1.1, 40);
     } else if (e.type === 'rank') burst(e.x, e.y - 0.8, 8, ['#ffd36b', '#fff6dc'], 26, 0.6);
     else if (e.type === 'tower') burst(e.x, e.y, 26, ['#ffe08a', '#fff6dc', clanOf(e.tower.owner).color], 60, 0.9, 40);
+    else if (e.type === 'panic') burst(e.x, e.y, 10, ['#ffc24d', '#f08a35', '#d4552f'], 36, 0.6, 20);
     else if (e.type === 'blaze') burst(e.x, e.y, 24, ['#ffc24d', '#f08a35', '#d4552f'], 50, 0.8, 30);
     else if (e.type === 'razed') {
       burst(e.x, e.y, 50, ['#9a7046', '#50352f', '#8b8f98', '#c39a5f'], 70, 1);
@@ -267,7 +268,7 @@ export function createRenderer(canvas, overlay) {
 
   // fogo à vista: o que o jogador só lembra não aparece queimando
   const ablaze = (t) => t.fire > 0 && !t.real;
-  const blazes = new WeakMap(); // cidade, torre ou lote -> labaredas
+  const blazes = new WeakMap(); // cidade, torre, lote ou tropa -> labaredas
   // labaredas da construção em x, y do mapa, em pixels; part de 0 a 1. A fumaça e as brasas saem da ponta e o vento as leva
   function flames(items, key, feet, x, y, z, part, dt, big = true) {
     let f = blazes.get(key);
@@ -555,7 +556,11 @@ export function createRenderer(canvas, overlay) {
       if (!t.real) flames(items, t, FLAMES[t.altar ? 'altar' : 'tower'], t.x * TILE, t.y * TILE, (t.y + 0.8) * TILE + 0.1, t.fire / FIRE.max, dt);
       if (t.hp && t.hp < maxHp(t) * 0.5 && !t.work && Math.random() < 0.2) bits.push({ x: t.x * TILE + (Math.random() - 0.5) * 18, y: t.y * TILE - 20 - Math.random() * 14, vx: 3, vy: -20, g: 0, t: 0, life: 0.8, c: Math.random() < 0.5 ? '#ff9a3d' : '#ffd36b', s: 2 });
     }
-    for (const u of allUnits) if (seen(u.x, u.y, 3)) items.push({ u, z: u.y * TILE });
+    for (const u of allUnits) {
+      if (!seen(u.x, u.y, 3)) continue;
+      items.push({ u, z: u.y * TILE });
+      if (u.blaze > 0 || blazes.has(u)) flames(items, u, FLAMES.man, (u.px + (u.x - u.px) * k) * TILE, (u.py + (u.y - u.py) * k) * TILE, u.y * TILE + 0.1, u.blaze > 0 ? 1 : 0, dt, false);
+    }
     for (const f of world.folk) if (!f.aboard && seen(f.x, f.y, 3) && (!fog || fog.shows(f))) items.push({ f, z: f.y * TILE });
     items.sort((a, b) => (a.z ?? a.y) - (b.z ?? b.y));
     const sway = (i) => Math.round(gust * (calm.matches ? 2 : 2 + 1.6 * Math.sin(time * 3.2 - i.x * 0.03 + i.y * 0.02)));

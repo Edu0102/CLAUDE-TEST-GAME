@@ -451,6 +451,11 @@ function onEvent(e) {
     if (t.owner !== 0 || quietFor < 15) return;
     lastHurt[slot] = w.time;
     alertAtPlace(`${t.kind === 'town' ? t.name : `${t.altar ? 'Altar' : 'Torre'} de ${t.town.name}`} em chamas: leve tropas para apagar`, e.x, e.y, '#ff9a3d');
+  } else if (e.type === 'panic') {
+    local('blaze', 0.4);
+    if (e.unit.owner !== 0 || w.time - (lastHurt.panic ?? -99) < 15) return;
+    lastHurt.panic = w.time;
+    alertAtPlace('Tropas em chamas entraram em pânico: afaste as outras do fogo', e.x, e.y, '#ff9a3d');
   } else if (e.type === 'levelup' && e.town.owner === 0) {
     hud.toast(`${e.town.name} cresceu: agora é ${LEVELS[e.town.level].name}`, { x: e.x, y: e.y, color: '#f0c463' });
     sound.play('levelup');
