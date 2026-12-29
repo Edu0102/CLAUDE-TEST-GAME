@@ -49,6 +49,17 @@ Cada cidade tem 2 lugares para uma torre arqueira, marcados no mapa por uma base
 
 Só há uma obra por vez em cada cidade; durante a melhoria a torre continua atirando. Ela pode ser destruída, e refazer custa o preço inteiro. Fora de combate, conserta-se sozinha. Quem toma a cidade fica com as torres um nível abaixo, e as de nível 1 caem. Paliçadas a reforçam, flechas a ferem menos e ela não vê tropas escondidas. Os rivais também constroem; aldeias livres, não.
 
+## Fogo
+
+Com arcos selecionados, `I` (ou **Fogo** no painel) liga as flechas incendiárias. Contra cidades, torres e altares, cada uma gasta 2 de madeira e põe a construção em chamas; contra tropas, ou sem madeira, a flecha sai comum. Depois de bem acesa a construção, os arcos só gastam madeira para manter o fogo.
+
+- **Dano:** 10 por segundo, menos o que as Paliçadas seguram. Em chamas, a construção não se conserta e a cidade não cresce. Bem aceso, o fogo dura 20 segundos.
+- **Apagar:** cada tropa do dono a até 3 tiles, e que não esteja lutando, apaga mais depressa. Quatro cortam o tempo a um terço.
+- **Chuva:** apaga tudo em 2 segundos, e nenhuma flecha sai em chamas.
+- **Ventania:** o fogo não se apaga sozinho e, a cada 5 segundos, passa a outra construção da mesma cidade.
+
+O fogo derruba torres, mas não toma cidades: para em 10% da vida delas. Quem toma a cidade a recebe já apagada. Os rivais usam fogo quando têm 60 de madeira ou mais, e mandam tropas paradas apagar o deles.
+
 ## Veteranos
 
 Cada tropa ganha experiência. As divisas douradas sobre ela mostram o nível:
@@ -95,8 +106,8 @@ Um círculo aparece no chão 3 s antes do efeito, à vista de quem enxerga o lug
 
 O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que duram de 45 a 75. Vale para todos os clãs; o ícone ao lado do relógio mostra o tempo atual.
 
-- **Chuva:** tropas em terra andam 20% mais devagar e a produção de comida sobe 50%. Drakkars não mudam. Os pingos abrem ondas na água, e o chão escurece e forma poças que secam em cerca de 35 segundos (só visual).
-- **Ventania:** a floresta não esconde mais ninguém (os picos, sim) e os arqueiros erram 1 em cada 4 flechas. Cidades e drakkars atiram normalmente.
+- **Chuva:** tropas em terra andam 20% mais devagar e a produção de comida sobe 50%. Drakkars não mudam. Os pingos abrem ondas na água, e o chão escurece e forma poças que secam em cerca de 35 segundos (só visual). O [fogo](#fogo) se apaga.
+- **Ventania:** a floresta não esconde mais ninguém (os picos, sim) e os arqueiros erram 1 em cada 4 flechas. Cidades e drakkars atiram normalmente. O fogo se espalha.
 
 ## Controles
 
@@ -109,6 +120,7 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Encadear ordens | `Shift` + botão direito |
 | Traçar a formação das tropas selecionadas | `D` e arrastar |
 | Parar | `S` |
+| Ligar ou desligar as flechas incendiárias dos arcos selecionados | `I` |
 | Exército inteiro / capital | `F` / `H` |
 | Recolher às cidades as tropas selecionadas, ou todas (3 para Defesa, 2 para Economia, 1 para Militar) | `G` |
 | Recrutar na cidade selecionada: machado, lança, arco, machado dinamarquês, escudo grande, drakkar | `Q` `W` `E` `Z` `N` `R` |
@@ -202,7 +214,7 @@ O botão **Configurações** fica na tela inicial e no menu de pausa (`P`). As e
 |---|---|
 | `config.js` | Números do jogo: tropas, cidades, focos |
 | `map.js`, `path.js` | Ilhas e rotas |
-| `sim.js`, `formation.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `rituals.js`, `ai.js` | Regras, formações, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres, rituais e clãs de IA, sem depender do navegador |
+| `sim.js`, `formation.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `fire.js`, `rituals.js`, `ai.js` | Regras, formações, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres, fogo, rituais e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `mascote-viking.js` | Mascote da tela de vitória |
 | `fog.js` | O que o jogador enxerga com a névoa |

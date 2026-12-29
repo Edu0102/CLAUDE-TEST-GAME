@@ -12,6 +12,7 @@ import { initStealth, tickStealth, visible } from './stealth.js';
 import { WEATHER, setWeather, tickWeather } from './weather.js';
 import { createFog } from './fog.js';
 import { initRites, tickRites, addFaith, fury, drag, hide, FAITH } from './rituals.js';
+import { kindle, ignite, tickFire } from './fire.js';
 import { credit, prowess, tickDrill } from './veterans.js';
 import { statsOf, initTowers, towerHp, tickWorks, raze, inherit } from './towers.js';
 
@@ -32,7 +33,7 @@ export function createWorld(seed) {
     const level = t.owner === NEUTRAL && i % 3 === 0 ? 1 : 0;
     return {
       ...t, id: w.nextId++, kind: 'town', tx: t.x, ty: t.y, x: t.x + 0.5, y: t.y + 0.5,
-      level, grow: 0, focus: 'eco', hp: LEVELS[level].hp, queue: [], progress: 0, rally: null, cd: 0, lastHit: -99,
+      level, grow: 0, focus: 'eco', hp: LEVELS[level].hp, queue: [], progress: 0, rally: null, cd: 0, lastHit: -99, fire: 0,
     };
   });
   for (const t of w.towns) {
@@ -409,7 +410,7 @@ function kill(w, u, by) {
 
 function capture(w, t, by) {
   const from = t.owner;
-  Object.assign(t, { owner: by, level: Math.max(0, t.level - 1), grow: 0, queue: [], progress: 0, rally: null, focus: 'eco' });
+  Object.assign(t, { owner: by, level: Math.max(0, t.level - 1), grow: 0, queue: [], progress: 0, rally: null, focus: 'eco', fire: 0 });
   t.hp = maxHp(t) * 0.45;
   inherit(w, t, by, from);
   updateBonus(w);
@@ -430,10 +431,10 @@ function capture(w, t, by) {
   if (left.length === 1) w.winner = left[0];
 }
 
-function shoot(w, from, target, dmg) {
+function shoot(w, from, target, dmg, lit = false) {
   const d = Math.hypot(target.x - from.x, target.y - from.y);
   dmg *= UNITS[target.type]?.pierced ?? 1;
-  w.arrows.push({ x0: from.x, y0: from.y, x: from.x, y: from.y, target, dmg, from: { owner: from.owner, unit: from }, t: 0, dur: Math.max(0.12, d / 13) });
+  w.arrows.push({ x0: from.x, y0: from.y, x: from.x, y: from.y, target, dmg, lit, from: { owner: from.owner, unit: from }, t: 0, dur: Math.max(0.12, d / 13) });
   w.events.push({ type: 'arrow', x: from.x, y: from.y });
 }
 
@@ -447,7 +448,7 @@ function strike(w, u, t) {
   if (built(t) && s.range > 2) dmg *= 0.6;
   // no vento a flecha do arqueiro pode cair ao lado: mira um ponto do chão, que não sofre dano
   const miss = u.type === 'bow' && w.rng() < (WEATHER[w.weather.type].miss ?? 0);
-  if (s.range > 2) shoot(w, u, miss ? { x: t.x + 1.5, y: t.y + 0.4 } : t, dmg);
+  if (s.range > 2) shoot(w, u, miss ? { x: t.x + 1.5, y: t.y + 0.4 } : t, dmg, built(t) && kindle(w, u, t));
   else damage(w, t, dmg, u);
 }
 
@@ -724,9 +725,13 @@ export function tick(w) {
     const k = Math.min(1, a.t / a.dur);
     a.x = a.x0 + (a.target.x - a.x0) * k;
     a.y = a.y0 + (a.target.y - a.y0) * k;
-    if (k === 1 && alive(a.target) && foe(w, a.from.owner, a.target.owner)) damage(w, a.target, a.dmg, a.from);
+    if (k < 1 || !alive(a.target) || !foe(w, a.from.owner, a.target.owner)) continue;
+    // acende antes de ferir: a flecha que toma a cidade não a deixa queimando para o novo dono
+    if (a.lit) ignite(w, a.target, a.from.owner);
+    damage(w, a.target, a.dmg, a.from);
   }
   w.arrows = w.arrows.filter((a) => a.t < a.dur);
+  tickFire(w);
   w.units = w.units.filter(alive);
   w.folk = w.folk.filter((f) => f.hp > 0);
   if (w.fog && Math.round(w.time / DT) % 4 === 0) w.fog.forEach((f, o) => { if (w.clans[o].alive) f.update(); });
