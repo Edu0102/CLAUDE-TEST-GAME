@@ -186,8 +186,6 @@ Mandar tropas para outra ilha chama sozinho um drakkar livre: elas embarcam, atr
 
 Para repetir um mapa, use `?seed=6` no endereço.
 
-Para testar tropas, use `?teste` no endereço: dois botões criam 5 machados dinamarqueses ou 5 escudos grandes na cidade selecionada, sem custo nem pesquisa.
-
 ## Configurações
 
 O botão **Configurações** fica na tela inicial e no menu de pausa (`P`). As escolhas ficam guardadas no aparelho.
