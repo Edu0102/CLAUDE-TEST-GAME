@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, spawn, tick, townsOf, orderAttack, orderMove } from '../src/sim.js';
+import { pack, unpack } from '../src/partida.js';
 import { orderRaid, flee, raiders, housesOf, standing, burden, PLUNDER } from '../src/plunder.js';
 
 // dois clãs em guerra, sem mais ninguém pensando; a cidade do rival é uma Vila com casas
@@ -106,4 +107,14 @@ test('só se pilha clã em guerra, com tropas e drakkar', () => {
   assert.match(orderRaid(w, [ship], prey), /Selecione/);
   w.units = crew;
   assert.match(orderRaid(w, crew, prey), /drakkar/);
+});
+
+test('partida salva no meio da pilhagem segue igual: o bando ainda foge com a prata', () => {
+  const { w, prey, crew } = setup();
+  orderRaid(w, crew, prey);
+  until(w, () => crew.some((u) => u.loot));
+  const { w: again } = unpack(structuredClone(pack({ w })));
+  for (const v of [w, again]) until(v, () => v.clans[0].silver > 0);
+  assert.equal(again.clans[0].silver, w.clans[0].silver);
+  assert.equal(again.time, w.time);
 });
