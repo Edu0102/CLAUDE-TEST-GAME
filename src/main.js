@@ -12,7 +12,6 @@ import { onTouch } from './touch.js';
 import { visible } from './stealth.js';
 import { foe, relation } from './diplomacy.js';
 import { RITES, barred, cast, altarOf } from './rituals.js';
-import { testar } from './testar.js'; // só durante o teste
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -605,4 +604,3 @@ r.resize();
 newWorld(asked || anySeed());
 hud.title(start);
 requestAnimationFrame(frame);
-testar(game, r, actions, hud); // só durante o teste
