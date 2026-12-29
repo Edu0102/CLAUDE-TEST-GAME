@@ -446,7 +446,7 @@ function capture(w, t, by) {
 function shoot(w, from, target, dmg, lit = false) {
   const d = Math.hypot(target.x - from.x, target.y - from.y);
   dmg *= UNITS[target.type]?.pierced ?? 1;
-  w.arrows.push({ x0: from.x, y0: from.y, x: from.x, y: from.y, target, dmg, lit, from: { owner: from.owner, unit: from }, t: 0, dur: Math.max(0.12, d / 13) });
+  w.arrows.push({ x0: from.x, y0: from.y, x: from.x, y: from.y, target, dmg, lit, from: { owner: from.owner, unit: from }, t: 0, dur: Math.max(0.12, d / (from.type === 'ull' ? 20 : 13)) });
   w.events.push({ type: 'arrow', x: from.x, y: from.y });
 }
 
@@ -454,6 +454,7 @@ function strike(w, u, t) {
   const s = UNITS[u.type];
   u.cd = s.cd;
   u.struck = w.time;
+  if (s.draw) u.drawn = 0;
   u.hidden = false; // atacou, apareceu
   u.flip = t.x < u.x;
   let dmg = s.dmg * (s.beats === t.type ? BONUS : 1) * (1 + (w.clans[u.owner]?.bonus.iron ?? 0) * RESOURCES.iron.dmg) * (1 + tech(w, u.owner, 'blades')) * fury(w, u) * prowess(u);
@@ -523,7 +524,11 @@ export function goTo(w, u, o, x, y, fx = Math.floor(x), fy = Math.floor(y)) {
 function fight(w, u, o, t) {
   const s = UNITS[u.type], d = gap(u, t);
   if (d <= s.range) {
-    if (u.cd <= 0) strike(w, u, t);
+    if (s.draw) {
+      u.flip = t.x < u.x;
+      if (u.cd <= s.draw) Object.assign(u, { drawn: (u.drawn ?? 0) + DT, aimed: w.time });
+    }
+    if (u.cd <= 0 && !(u.drawn < s.draw)) strike(w, u, t);
     return true;
   }
   if (t.region !== u.region) {
@@ -729,6 +734,7 @@ export function tick(w) {
     u.moving = false;
     u.cd -= DT;
     if (!panic(w, u, fires)) act(w, u);
+    if (u.drawn > 0 && u.aimed !== w.time) u.drawn = Math.max(0, u.drawn - 2 * DT); // sem alvo, afrouxa o arco
     heal(w, u);
   }
   tickDrill(w);

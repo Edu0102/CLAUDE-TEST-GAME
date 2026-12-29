@@ -68,4 +68,13 @@ test('mandado atacar a areia da ilha vizinha, atira da própria praia sem pedir 
   assert.equal(ull.region, w.map.region[p.ly * W + p.lx]);
 });
 
+test('puxa o arco antes de soltar, também no primeiro tiro', () => {
+  const { w, p, q, put } = shores(), ull = put('ull', 0, p);
+  put('shield', 1, q);
+  run(w, 3, () => w.arrows.length);
+  assert.ok(ull.struck >= UNITS.ull.draw - DT && ull.drawn === 0, ull.struck);
+  run(w, UNITS.ull.cd - UNITS.ull.draw / 2);
+  assert.ok(ull.drawn > 0, 'puxa de novo enquanto recarrega');
+});
+
 test('com névoa, enxerga até onde atira', () => assert.ok(UNITS.ull.sight > UNITS.ull.range));

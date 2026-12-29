@@ -939,7 +939,7 @@ export function stainSprite(big, look) {
 }
 
 function manPix(type, c, frame) {
-  const b = new Pix(38, 32), ax = 18, F = 28, hit = frame === 'attack';
+  const b = new Pix(38, 32), ax = 18, F = 28, hit = frame === 'attack', aiming = hit || frame === 'draw1' || frame === 'draw2' || frame === 'loose';
   const beard = BEARD[type];
   const key = {
     n: CREAM[3], h: STEEL[2], H: STEEL[4], k: STEEL[1], G: GOLD[3], g: GOLD[1], S: SKIN[2], e: INK, B: beard[2], b: beard[1],
@@ -948,7 +948,7 @@ function manPix(type, c, frame) {
   };
   const bob = frame === 'walk1' ? -1 : 0, lean = hit ? 1 : 0;
   const x = ax - 5, y = F - 16 + bob;
-  b.art(x, F - 3, LEGS[frame], key);
+  b.art(x, F - 3, LEGS[aiming ? 'attack' : frame], key);
   if (type === 'bow' || type === 'ull') { // aljava
     b.rect(x - 1 + lean, y + 7, 2, 6, WOOD[3]); b.rect(x - 1 + lean, y + 5, 1, 2, CREAM[4]); b.set(x + lean, y + 6, c[3]);
   }
@@ -984,12 +984,22 @@ function manPix(type, c, frame) {
       b.line(hx + 1, F - 1, hx + 1, y - 3, WOOD[4]);
       b.art(hx, y - 8, ['.H.', '.H.', 'HHh', 'HHh', '.h.', 'LLL'], { H: STEEL[4], h: STEEL[2], L: c[3] });
     }
-  } else if (type === 'ull') { // arco de teixo maior que ele
-    const bx = hx + 1, my = hy - 4, pull = hit ? 6 : 0;
-    for (let j = -11; j <= 11; j++) { const o = bx + Math.round(5 * Math.sqrt(1 - (j / 11.4) ** 2)); b.set(o, my + j, WOOD[Math.abs(j) < 2 ? 1 : 4]); b.set(o - 1, my + j, WOOD[Math.abs(j) < 2 ? 1 : 2]); }
-    b.line(bx, my - 11, bx - pull, my, CREAM[3]); b.line(bx - pull, my, bx, my + 11, CREAM[3]);
-    if (hit) { b.line(bx - 6, my, bx + 8, my, CREAM[4]); b.art(bx + 8, my - 1, ['H.', 'HH', 'H.'], { H: STEEL[4] }); b.set(bx - 6, my, SKIN[2]); }
-    b.set(bx + 4, my, SKIN[2]); b.set(bx + 4, my + 1, SKIN[1]);
+  } else if (type === 'ull') { // arco de teixo maior que ele; puxado, as pontas vergam e a corda vai até o queixo
+    const [pull, bend, tall] = { draw1: [4, 6, 11], draw2: [9, 8, 10], attack: [14, 10, 9] }[frame] ?? [0, 5, 11];
+    const aim = pull > 0 || frame === 'loose', grip = ax + (aim ? 12 : 11) + lean, my = y + 6, tip = grip - bend, nock = tip - Math.max(0, pull - bend + 5);
+    if (aim) { // braço da frente esticado, cotovelo de trás para fora
+      b.rect(ax + 3, my + 1, grip - ax - 3, 2, c[2]); b.rect(ax + 3, my + 2, grip - ax - 3, 1, c[1]);
+      if (pull > 5 || frame === 'loose') { b.rect(ax - 8, my, 7, 3, c[2]); b.rect(ax - 8, my + 2, 7, 1, c[1]); }
+    }
+    const limb = (j) => Math.round(grip - bend * (j / tall) ** 2);
+    for (let j = -tall; j < tall; j++) for (const [o, k] of [[0, 4], [-1, 2]]) b.line(limb(j) + o, my + j, limb(j + 1) + o, my + j + 1, WOOD[Math.abs(j) < 2 ? 1 : k]);
+    b.line(tip, my - tall, nock, my, CREAM[3]); b.line(nock, my, tip, my + tall, CREAM[3]);
+    if (pull) { // flecha comprida
+      b.line(nock, my, grip + 3, my, CREAM[4]); b.rect(nock + 1, my - 1, 3, 1, c[3]); b.rect(nock + 1, my + 1, 3, 1, c[3]);
+      b.art(grip + 3, my - 1, ['H..', 'HHH', 'H..'], { H: STEEL[4] });
+      b.rect(nock - 1, my, 2, 2, SKIN[2]);
+    } else if (aim) b.rect(ax - 2, my, 2, 2, SKIN[2]);
+    b.rect(grip - 1, my + (pull ? 1 : 0), 2, 2, SKIN[2]);
   } else {
     const bx = hx + 1, pull = hit ? 4 : 0;
     for (let j = -7; j <= 7; j++) b.set(bx + Math.round(4 * Math.sqrt(1 - (j / 7.4) ** 2)), hy - 1 + j, WOOD[Math.abs(j) < 2 ? 2 : 4]);

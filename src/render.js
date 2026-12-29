@@ -313,7 +313,8 @@ export function createRenderer(canvas, overlay) {
     g.globalAlpha = u.hidden && u.owner === 0 ? 0.55 : 1; // sua tropa escondida fica translúcida
     const x = (u.px + (u.x - u.px) * k) * TILE, y = (u.py + (u.y - u.py) * k) * TILE;
     const ship = u.type === 'ship';
-    const frame = world.time - u.struck < 0.28 ? 'attack' : u.moving ? (Math.floor(time * (ship ? 3 : 6.5) + u.id * 0.37) % 2 ? 'walk1' : 'walk2') : 'idle';
+    const pull = u.moving ? 0 : (u.drawn ?? 0) / UNITS[u.type].draw;
+    const frame = pull > 0 ? (pull > 0.6 ? 'attack' : pull > 0.3 ? 'draw2' : 'draw1') : world.time - u.struck < 0.28 ? (u.type === 'ull' ? 'loose' : 'attack') : u.moving ? (Math.floor(time * (ship ? 3 : 6.5) + u.id * 0.37) % 2 ? 'walk1' : 'walk2') : 'idle';
     const s = art.unitSprite(u.type, u.owner, frame, u.flip);
     const bob = ship ? Math.round(Math.sin(time * 1.8 + u.id)) : 0;
     put(s, x, y + bob);
@@ -590,9 +591,18 @@ export function createRenderer(canvas, overlay) {
 
     for (const a of world.arrows) {
       if (fog && !fog.sees(a.x, a.y)) continue;
-      const d = Math.hypot(a.target.x - a.x0, a.target.y - a.y0), lift = (q) => Math.sin(Math.min(1, q) * Math.PI) * d * 2.4;
+      const big = a.from.unit.type === 'ull';
+      const d = Math.hypot(a.target.x - a.x0, a.target.y - a.y0), lift = (q) => Math.sin(Math.min(1, q) * Math.PI) * d * (big ? 0.4 : 2.4);
       const q = a.t / a.dur, dx = (a.target.x - a.x0) / d || 0, dy = (a.target.y - a.y0) / d || 0;
       const slope = (lift(q + 0.05) - lift(q)) / Math.max(0.05 * d * TILE, 0.1);
+      if (big) { // quase um virote: haste grossa, penas na cor do clã e ponta larga
+        const n = Math.hypot(dx, dy - slope) || 1, ux = dx / n, uy = (dy - slope) / n, X = a.x * TILE, Y = a.y * TILE - 10 - lift(q);
+        const dot = (i, side, c) => { g.fillStyle = c; g.fillRect(Math.round(X + ux * i - uy * side), Math.round(Y + uy * i + ux * side), 1, 1); };
+        for (let i = -9; i < 7; i += 0.5) { dot(i, 0, '#c39a5f'); dot(i, 1, '#50352f'); }
+        for (let i = -9; i < -4; i += 0.5) for (const side of [-1, 2]) dot(i, side, clanOf(a.from.owner).color);
+        for (let i = 6; i < 11; i += 0.5) for (let side = -2; side <= 3; side += 0.5) if (Math.abs(side - 0.5) <= (11 - i) / 2) dot(i, side, '#f2f6f2');
+        continue;
+      }
       for (let i = 0; i < 6; i++) { g.fillStyle = i > 4 ? (a.lit ? '#ffc24d' : '#e9eef2') : a.lit && i > 2 ? '#f08a35' : '#5a4030'; g.fillRect(Math.round(a.x * TILE + dx * i), Math.round(a.y * TILE - 8 - lift(q) + (dy - slope) * i), 1, 1); }
       if (a.lit && !calm.matches) bits.push({ x: a.x * TILE, y: a.y * TILE - 8 - lift(q), vx: 0, vy: -6, g: 0, t: 0, life: 0.35, c: Math.random() < 0.5 ? '#ffc24d' : '#d4552f', s: 1 });
     }
