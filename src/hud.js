@@ -130,10 +130,10 @@ export function createHud(game, actions) {
     return `<div class="row head"><h2><span class="clan" style="--c:${clanOf(i).color}">${clanOf(i).name}</span></h2><span class="row">${img(stateIcon(r))}<b>${stateOf(r)}</b><small data-soon></small></span></div>
       <p>${img('honor')} ${honorName(c.honor)} (${Math.round(c.honor)}) · ${moodName(w.opinion[i][0])}${deals ? ' · ' + deals : ''}</p>
       ${w.final ? '<p>Ragnarök: acabou o tempo dos acordos.</p>' : `<div class="row hire">
-        <button class="cmd" data-deal="war" ${war || soon ? 'disabled' : ''} title="A guerra começa em 20 segundos">${img('war')}<span>Declarar guerra<small>${r.state === 'pact' ? `rompe ${r.ally ? 'a aliança' : 'o pacto'}: -${BETRAY} de honra` : 'aviso de 20 s, sem custo'}</small></span></button>
-        <button class="cmd" data-deal="talk" ${r.state === 'pact' || soon ? 'disabled' : ''}>${img('pact')}<span>${war ? 'Propor paz' : 'Propor pacto'}<small>${war ? 'volta a neutro' : 'comércio e não agressão'}</small></span></button>
+        <button class="cmd" data-deal="war" ${war || soon ? 'disabled' : ''} title="A guerra começa em 20 segundos">${img('war')}<span>Declarar guerra<small>${r.state === 'pact' ? `rompe ${r.ally ? 'a aliança' : 'o pacto'}: -${BETRAY} de honra` : 'aviso de 20 s'}</small></span></button>
+        <button class="cmd" data-deal="talk" ${r.state === 'pact' || soon ? 'disabled' : ''} title="${war ? 'Encerra a guerra' : 'Comércio e não agressão'}">${img('pact')}<span>${war ? 'Propor paz' : 'Propor pacto'}<small>${war ? 'volta a neutro' : 'abre o comércio'}</small></span></button>
         ${war ? '' : `<button class="cmd" data-deal="ally" ${r.ally || soon ? 'disabled' : ''} title="Cada um entra nas guerras do outro, 20 segundos depois. Só um aliado por clã">${img('ally')}<span>Propor aliança<small>um na guerra do outro</small></span></button>`}
-        <button class="cmd" data-deal="gift">${img('tribute')}<span>Enviar tributo<small>${TRIBUTE} prata, melhora a opinião</small></span></button></div>`}`;
+        <button class="cmd" data-deal="gift" title="Melhora a opinião do clã sobre você">${img('tribute')}<span>Enviar tributo<small>${TRIBUTE} prata</small></span></button></div>`}`;
   }
 
   const sheetHead = (t) => `<div class="row head"><h2>${t}</h2><button data-close="1" aria-label="Fechar" title="Fechar (Esc)">✕</button></div>`;
@@ -142,13 +142,12 @@ export function createHud(game, actions) {
     const { w } = game, isles = Map.groupBy(townsOf(w, 0), (t) => t.region);
     return `${sheetHead('Treinar o clã')}
       <div class="row pick" role="group" aria-label="Tropa">${Object.entries(UNITS).map(([k, u]) => `<button class="cmd ${order.type === k ? 'on' : ''}" data-type="${k}" aria-pressed="${order.type === k}">${img(k)}${u.name}</button>`).join('')}</div>
-      <div class="row pick"><button data-step="-1" aria-label="Menos uma">−</button><b data-count></b><button data-step="1" aria-label="Mais uma">+</button>${[5, 10, 20, 40].map((n) => `<button data-n="${n}">${n}</button>`).join('')}<button class="on go" data-go="1"></button></div>
+      <div class="row pick"><button data-step="-1" aria-label="Menos uma">−</button><b data-count></b><button data-step="1" aria-label="Mais uma">+</button>${[5, 10, 20, 40].map((n) => `<button data-n="${n}">${n}</button>`).join('')}<button class="on go" data-go="1" title="Divide 3:2:1 entre cidades com foco Militar, Defesa e Economia"></button></div>
       <p data-why></p>
       ${[...isles].map(([region, towns]) => {
         const is = w.map.isles[region];
-        return `<h3>${img(RESOURCES[is.kind].icon)}Ilha de ${RESOURCES[is.kind].name} ${stars(is.rich)}</h3>${towns.map((t) => `<div class="line"><button class="cmd" data-town="${t.id}" title="${FOCUS[t.focus].name}. Clique para ir até lá">${img(t.focus)}${t.name}</button><span class="queue">${t.queue.map((q, i) => `<button data-town="${t.id}" data-drop="${i}" title="Cancelar ${UNITS[q.type].name} e receber a prata de volta">${img(q.type)}</button>`).join('') || '<small>fila vazia</small>'}</span><b data-share="${t.id}"></b></div>`).join('')}`;
-      }).join('')}
-      <p>Divide 3:2:1 entre cidades com foco Militar, Defesa e Economia.</p>`;
+        return `<h3>${img(RESOURCES[is.kind].icon)}Ilha de ${RESOURCES[is.kind].name} ${stars(is.rich)}</h3>${towns.map((t) => `<div class="line"><button class="cmd" data-town="${t.id}" title="${FOCUS[t.focus].name}. Clique para ir até lá">${img(t.focus)}${t.name}</button><span class="queue">${t.queue.map((q, i) => `<button data-town="${t.id}" data-drop="${i}" title="Cancelar ${UNITS[q.type].name} e receber a prata de volta">${img(q.type)}</button>`).join('')}</span><b data-share="${t.id}"></b></div>`).join('')}`;
+      }).join('')}`;
   }
 
   const TONE = { war: 'var(--bad)', pact: '#6fb4ff', ally: 'var(--gold)', neutral: 'var(--dim)' };
@@ -162,7 +161,7 @@ export function createHud(game, actions) {
     };
     return `${sheetHead('Relações entre os clãs')}
       <table><thead><tr><th>Clã</th>${CLANS.map((c, j) => `<th><span class="clan ${up(j) ? '' : 'dead'}" style="--c:${c.color}">${short(j)}</span></th>`).join('')}<th>Honra</th><th>O que acha de você</th></tr></thead><tbody>${CLANS.map((c, i) => `<tr class="${up(i) ? '' : 'dead'}"><th>${i ? `<button class="clan" data-clan="${i}" style="--c:${c.color}" ${up(i) ? 'title="Abrir o painel do clã"' : 'disabled'}>${short(i)}</button>` : `<span class="clan" style="--c:${c.color}">Você</span>`}</th>${CLANS.map((_, j) => cell(i, j)).join('')}<td title="${honorName(w.clans[i].honor)}">${Math.round(w.clans[i].honor)}</td><td>${!i ? '–' : up(i) ? moodName(w.opinion[i][0]).replace(' você', '').replace(/ (de|com|a)$/, '') : 'caiu'}</td></tr>`).join('')}</tbody></table>
-      <p>${w.final ? 'Ragnarök: acabou o tempo dos acordos.' : w.doom ? `Ragnarök: a honra de todos cai e as muralhas enfraquecem. Para encerrá-lo, falta fazer as pazes com ${unsettled(w).map(short).join(', ')}. Tributos ajudam.` : `${forUser('Clique', 'Toque')} em um clã para negociar.`}</p>`;
+      <p>${w.final ? 'Ragnarök: acabou o tempo dos acordos.' : w.doom ? `Ragnarök: a honra de todos cai e as muralhas enfraquecem. Para encerrá-lo, falta fazer as pazes com ${unsettled(w).map(short).join(', ')}. Tributos ajudam.` : ''}</p>`;
   }
 
   const good = (k) => img(k === 'silver' ? 'silver' : RESOURCES[k].icon);
@@ -180,22 +179,22 @@ export function createHud(game, actions) {
       <h3>Trocas</h3>
       <div class="row pick">${CLANS.map((c, i) => (i ? `<button class="clan ${shop.clan === i ? 'on' : ''}" data-who="${i}" style="--c:${c.color}" ${w.clans[i].alive ? '' : 'disabled'}>${c.name.replace(/^Clã d[oa] /, '')}</button>` : '')).join('')}</div>
       <div class="row pick">${pick('mode', 'buy', 'Comprar')}${pick('mode', 'sell', 'Vender')}${STOCKS.map((k) => pick('good', k, good(k) + GOODS[k])).join('')}</div>
-      <div class="row pick">${[10, 20, 40].map((n) => pick('lot', n, n)).join('')}${buying ? `<small>pagando com</small>${['silver', ...STOCKS].map((k) => pick('pay', k, good(k), `title="${GOODS[k]}" ${k === shop.good ? 'disabled' : ''}`)).join('')}` : '<small>recebendo prata</small>'}</div>
+      <div class="row pick">${[10, 20, 40].map((n) => pick('lot', n, n)).join('')}${buying ? `<small>pagando com</small>${['silver', ...STOCKS].map((k) => pick('pay', k, good(k), `title="${GOODS[k]}" ${k === shop.good ? 'disabled' : ''}`)).join('')}` : ''}</div>
       <div class="row pick"><button class="on go" data-swap="1"></button></div><p data-why></p>`;
   }
   function ritesSheet() {
     const { w } = game, altar = altarOf(w, 0), c = w.clans[0];
     const pad = altar ?? townsOf(w, 0).flatMap((t) => towersOf(w, t)).find((o) => o.hp <= 0);
     return `${sheetHead('Rituais')}
-      ${altar?.level ? `<div class="row pick">${img("altar")}<span>Fé</span><div class="meter faith" style="--fill:#f0c463"><div data-faith></div></div><b data-faitht></b></div>
-        <div class="study"><b>Oferenda</b><button class="cmd ${c.stock.fertile >= FAITH.food && c.faith < FAITH.max ? 'on' : 'off'}" data-offer="1">${good('fertile')}${FAITH.food}</button><small>Troca ${FAITH.food} de comida por ${devotion(0, FAITH.offer)} de Fé</small></div>`
+      ${altar?.level ? `<div class="row pick" title="Matar ou perder uma tropa rende ${devotion(0, FAITH.battle).toLocaleString('pt-BR')} de Fé">${img("altar")}<span>Fé</span><div class="meter faith" style="--fill:#f0c463"><div data-faith></div></div><b data-faitht></b></div>
+        <div class="study"><b>Oferenda</b><button class="cmd ${c.stock.fertile >= FAITH.food && c.faith < FAITH.max ? 'on' : 'off'}" data-offer="1">${good('fertile')}${FAITH.food}</button><small>+${devotion(0, FAITH.offer)} de Fé</small></div>`
       : `<p>${altar ? 'Altar em obra.' : 'Rituais pedem um altar, erguido em um dos lugares de torre das suas cidades.'}</p>${pad ? `<div class="row pick"><button class="cmd on" data-pad="${pad.id}">${img('altar')}${altar ? 'Ver o altar' : 'Escolher o lugar'}</button></div>` : '<p>Todos os lugares estão ocupados por torres.</p>'}`}
       ${ritesOf(0).map((id) => {
         const r = RITES[id];
         const button = (sky, html) => `<button class="cmd ${barred(w, 0, id) ? 'off' : 'on'}" data-rite="${id}" ${sky ? `data-sky="${sky}" title="${WEATHER[sky].name}: ${WEATHER[sky].hint}"` : ''}>${html}</button>`;
         return `<div class="study rite"><b>${img(id)}${r.name}</b><span class="row">${id === 'thor' ? button('rain', img('rain') + r.cost) + button('wind', img('wind') + r.cost) : button('', r.cost)}</span><small>${r.hint}</small></div>`;
       }).join('')}
-      <p data-rest></p><p>O efeito vem 3 s depois do círculo no chão. Matar ou perder uma tropa rende ${devotion(0, FAITH.battle).toLocaleString('pt-BR')} de Fé.</p>`;
+      <p data-rest></p>`;
   }
   function updateRites(el, text) {
     const { w } = game, c = w.clans[0], bar = el.querySelector('[data-faith]');
@@ -270,13 +269,13 @@ export function createHud(game, actions) {
     const next = LEVELS[t.level + 1];
     const queue = t.queue.length
       ? t.queue.map((q, i) => `<button data-cancel="${i}" title="Cancelar ${UNITS[q.type].name} e receber a prata de volta">${img(q.type)}</button>`).join('') + '<div class="meter" style="--fill:#7fb6ff"><div data-train></div></div>'
-      : forUser('<small>Botão direito no mapa define onde as novas tropas se reúnem</small>', '<button class="cmd" data-act="rally" title="Toque aqui e depois no mapa: as novas tropas vão para lá">Ponto de encontro</button>');
+      : forUser('<small title="As novas tropas vão para lá">Botão direito: ponto de encontro</small>', '<button class="cmd" data-act="rally" title="Toque aqui e depois no mapa: as novas tropas vão para lá">Ponto de encontro</button>');
     return `<div class="town"><div><h2>${t.name}</h2><small>${L.name} · ${mine ? `<span data-folk></span> · abriga ${L.pop}` : clanOf(t.owner).name}</small>${islePart(t)}</div>
       <div class="meters"><span>Vida</span><div class="meter" style="--fill:#7ddc6a"><div data-hp></div></div><span data-hpt></span>
       ${mine ? `<span>${next ? 'Rumo a ' + next.name : 'Nível máximo'}</span><div class="meter" style="--fill:#f0c463"><div data-grow></div></div><span data-growt></span>` : ''}</div></div>
       ${mine ? `<div class="row"><div class="row" role="group" aria-label="Foco da cidade">${Object.entries(FOCUS).map(([k, f]) => `<button class="cmd ${t.focus === k ? 'on' : ''}" data-focus="${k}" title="Foco: ${f.hint}" aria-pressed="${t.focus === k}">${img(k)}${f.name}</button>`).join('')}</div><div class="row queue">${queue}</div>${towerButton(t)}</div>
       <div class="row hire">${Object.entries(UNITS).map(([k, u]) => `<button class="cmd" data-hire="${k}" title="${u.beats ? 'Vence ' + UNITS[u.beats].name : u.hint ? `${u.name}. ${u.hint}` : 'Leva ' + u.cap + ' tropas entre ilhas'}">${img(k)}<span>${u.short ?? u.name}<small>${locked(game.w, 0, k) ? 'pesquisar' : `${costOf(game.w, t, k)} prata`}</small></span><kbd>${KEYS[k]}</kbd></button>`).join('')}</div>`
-      : `<p>${t.real ? 'Fora de vista: é assim que ela estava quando você a viu. ' : ''}${foe(game.w, 0, t.owner) ? 'Zere a vida da cidade para conquistá-la.' : `Vocês não estão em guerra. Declare no painel do clã, ou use ${forUser('A e clique', 'Avançar e toque')} para atacar sem aviso (-${relation(game.w, 0, t.owner).state === 'pact' ? BETRAY : SURPRISE} de honra).`}</p>`}`;
+      : `<p>${t.real ? 'Fora de vista: dados da última visita. ' : ''}${foe(game.w, 0, t.owner) ? '' : `Sem guerra declarada. ${forUser('A e clique', 'Avançar e toque')}: ataque sem aviso (-${relation(game.w, 0, t.owner).state === 'pact' ? BETRAY : SURPRISE} de honra).`}</p>`}`;
   }
 
   // leva ao lugar livre ou, sem nenhum, à torre mais baixa
@@ -290,11 +289,11 @@ export function createHud(game, actions) {
     const lack = mine && next && missing(game.w, 0, next.cost), poor = missing(game.w, 0, ALTAR.cost).length, name = (o) => (o.altar ? 'Altar' : o.level ? `Outra torre (${o.level})` : 'Outro lugar');
     return `<div class="town"><div><h2>${t.level ? t.altar ? 'Altar' : `Torre arqueira ${t.level}` : t.altar ? 'Altar em obra' : 'Lugar para torre'}</h2><small>${t.town.name} · ${clanOf(t.owner).name}</small></div>
       <div class="meters">${t.hp ? '<span>Vida</span><div class="meter" style="--fill:#7ddc6a"><div data-hp></div></div><span data-hpt></span>' : ''}${t.work ? '<span>Em obra</span><div class="meter" style="--fill:#f0c463"><div data-work></div></div><span data-workt></span>' : ''}</div></div>
-      <p>${t.altar ? `Rende Fé para os rituais. Se cair, metade da Fé se perde.${mine ? ` Hoje: +${Math.round(faithRate(game.w, 0) * 60)} por minuto.` : ''}` : [['dmg', 'Dano'], ['range', 'Alcance'], ['sight', 'Visão'], ['hp', 'Vida']].map(([k, n]) => stat(k, n).replaceAll('.', ',')).join(' · ')}</p>
+      <p>${t.altar ? `${mine ? `+${Math.round(faithRate(game.w, 0) * 60)} de Fé por minuto. ` : ''}Se cair, metade da Fé se perde.` : [['dmg', 'Dano'], ['range', 'Alcance'], ['sight', 'Visão'], ['hp', 'Vida']].map(([k, n]) => stat(k, n).replaceAll('.', ',')).join(' · ')}</p>
       ${mine ? `<div class="row">${next && !t.work ? `<button class="cmd ${lack.length ? 'off' : 'on'}" data-build="1" title="${lack.length ? 'Falta: ' + lack.map(([k, n]) => `${Math.ceil(n)} de ${GOODS[k].toLowerCase()}`).join(' e ') : 'Atira sozinha nos inimigos e enxerga longe na névoa'}">${img('tower')}${t.level ? 'Melhorar' : 'Construir'} ${price(next.cost)}<small>${next.time} s</small></button>` : t.work || t.altar ? '' : '<small>Nível máximo</small>'}${!t.hp && !altarOf(game.w, 0) ? `<button class="cmd ${poor ? 'off' : 'on'}" data-build="altar" title="Rende Fé para os rituais. Um por clã">${img('altar')}Altar ${price(ALTAR.cost)}<small>${ALTAR.time} s</small></button>` : ''}${t.altar && t.level ? `<button class="cmd on" data-act="rites">${img('altar')}Rituais<kbd>B</kbd></button>` : ''}
         <button class="cmd" data-tower="${other.id}">${name(other)}</button><button class="cmd" data-home="1">${img('town')}${t.town.name}</button></div>
         ${lack?.length && !t.work ? `<p>Falta ${lack.map(([k, n]) => `${Math.ceil(n)} de ${GOODS[k].toLowerCase()}`).join(' e ')}.${lack.some(([k]) => k === 'timber') ? ' Madeira também se compra em Recursos.' : ''}</p>` : ''}`
-      : `<p>${t.real ? 'Fora de vista: é assim que ela estava quando você a viu. ' : ''}Tomar ${t.town.name} dá as torres a você, um nível abaixo.</p>`}`;
+      : `<p>${t.real ? 'Fora de vista: dados da última visita. ' : ''}Tomar ${t.town.name} dá as torres a você, um nível abaixo.</p>`}`;
   }
 
   // experiência: o caminho de uma tropa sozinha ou a contagem do grupo
@@ -314,7 +313,7 @@ export function createHud(game, actions) {
     return `<div class="row head"><h2>${sel.length === 1 ? only.name : only ? `${sel.length} ${only.plural}` : `${sel.length} tropas`}</h2><small data-army></small>${forUser('', `<span class="row"><button class="cmd ${game.chain ? 'on' : ''}" data-act="chain" aria-pressed="${game.chain}">Encadear</button>${[1, 2, 3].map((n) => `<button data-save="${n}" title="Guardar no grupo ${n}">+${n}</button>`).join('')}<button data-act="clear" aria-label="Limpar seleção">✕</button></span>`)}</div>
       <div class="row">${[...by].map(([k, us]) => `<button class="cmd" data-only="${k}" title="Selecionar só ${UNITS[k].plural}">${img(k)}<span>${us.length}<small>${UNITS[k].short ?? UNITS[k].name}</small></span></button>`).join('')}${sel.some((u) => u.rank) && sel.some((u) => !u.rank) ? `<button class="cmd" data-only="rank" title="Selecionar só guerreiros e veteranos">${img('honor')}<span>${sel.filter((u) => u.rank).length}<small>Experientes</small></span></button>` : ''}
       <button class="cmd" data-act="attack">${img('attack')}Avançar<kbd>A</kbd></button>${sel.some((u) => u.type !== 'ship') ? `<button class="cmd ${game.drawing ? 'on' : ''}" data-act="draw" title="Arraste no mapa para traçar onde as tropas se posicionam">${img('formation')}Formação<kbd>D</kbd></button>` : ''}<button class="cmd" data-act="stop">${img('stop')}Parar<kbd>S</kbd></button>${by.has('bow') ? `<button class="cmd ${lit(sel) ? 'on' : ''}" data-act="torch" aria-pressed="${lit(sel)}" title="Flechas incendiárias contra cidades e torres: ${FIRE.cost.timber} de madeira cada. A chuva apaga, a ventania espalha">${img('fire')}Fogo<kbd>I</kbd></button>` : ''}${forUser(`<button class="cmd" data-act="recall" title="Voltar para as cidades: 3 para Defesa, 2 para Economia, 1 para Militar">${img('home')}Recolher<kbd>G</kbd></button>`, '')}</div>
-      <p>${cargo ? `${cargo} a bordo. ${forUser('Botão direito', 'Toque')} em uma ilha para desembarcar.` : only?.beats || only?.hint ? `${only.hint ?? `Vence ${UNITS[only.beats].name}`}. ${forUser('Botão direito', 'Tocar')} em outra ilha chama um drakkar livre.` : by.has('ship') && by.size === 1 ? forUser('Selecione tropas e clique com o direito no navio para embarcar.', 'Selecione tropas e toque no navio para embarcar.') : forUser('Botão direito move ou ataca. Segure Shift para encadear ordens.', 'Toque no mapa para mover ou em um inimigo para atacar.')}</p>`;
+      <p>${cargo ? `${cargo} a bordo. ${forUser('Botão direito', 'Toque')} em uma ilha para desembarcar.` : only?.beats || only?.hint ? `${only.hint ?? `Vence ${UNITS[only.beats].name}`}.` : ''}</p>`;
   }
 
   const look = (t) => (game.fog ? game.fog.look(t) : t);
@@ -351,7 +350,7 @@ export function createHud(game, actions) {
     $('offers').querySelectorAll('[data-left]').forEach((el, i) => { el.textContent = `${Math.ceil(offers[i].until - w.time)} s`; });
     const idle = actions.idleTroops().length;
     $('idle').hidden = !idle;
-    $('idle').innerHTML = `${img('pop')}${idle} paradas longe de casa <kbd>.</kbd>`;
+    $('idle').innerHTML = `${img('pop')}${idle} ${idle === 1 ? 'parada' : 'paradas'} <kbd>.</kbd>`;
 
     const groups = Object.entries(game.groups).map(([n, g]) => [n, g.filter((u) => u.hp > 0).length]).filter(([, n]) => n);
     const chipsG = groups.map(([n, c]) => `<button data-group="${n}" title="Chamar o grupo ${n}">${n}<small>${c}</small></button>`).join('');
@@ -395,10 +394,10 @@ export function createHud(game, actions) {
     }
   }
 
-  const HELP = () => forUser(HELP_MOUSE, `<dl><dt>Tocar em tropa, cidade ou torre</dt><dd>Selecionar (duas vezes: todas do tipo)</dd><dt>Tocar no mapa ou no inimigo</dt><dd>Mover ou atacar com as tropas selecionadas</dd>
+  const HELP = () => forUser(HELP_MOUSE, `<dl><dt>Tocar em tropa, cidade ou torre</dt><dd>Selecionar (duas vezes: todas do tipo)</dd><dt>Tocar no mapa ou no inimigo</dt><dd>Mover ou atacar com as tropas selecionadas. Em outra ilha, chama um drakkar; no navio, embarca</dd>
     <dt>Arrastar</dt><dd>Mover a câmera</dd><dt>Segurar e arrastar</dt><dd>Caixa de seleção</dd><dt>Pinça</dt><dd>Zoom</dd><dt>Avançar e tocar</dt><dd>Ir atacando pelo caminho</dd><dt>Formação e arrastar</dt><dd>Traçar onde as tropas ficam</dd>
     <dt>+1 +2 +3</dt><dd>Guardar as tropas em um grupo</dd></dl>`);
-  const HELP_MOUSE = `<dl><dt>Arrastar</dt><dd>Selecionar tropas</dd><dt>Botão direito</dt><dd>Mover, atacar, embarcar</dd>
+  const HELP_MOUSE = `<dl><dt>Arrastar</dt><dd>Selecionar tropas</dd><dt>Botão direito</dt><dd>Mover, atacar, embarcar. Em outra ilha, chama um drakkar</dd>
     <dt>A + clique</dt><dd>Avançar atacando</dd><dt>D + arrastar</dt><dd>Traçar a formação</dd><dt>Shift</dt><dd>Encadear ordens</dd>
     <dt>I</dt><dd>Flechas incendiárias dos arcos</dd>
     <dt>Q W E Z N R</dt><dd>Recrutar na cidade</dd><dt>T · C · X · B</dt><dd>Treinar · relações · recursos · rituais</dd><dt>Shift + 1-9</dt><dd>Criar grupo (1-9 chama)</dd>
@@ -429,7 +428,7 @@ export function createHud(game, actions) {
       <p data-fit></p>
       ${slider('fx', 'Sons')}${slider('music', 'Música')}
       <p data-muted></p>
-      <label class="check"><input type="checkbox" data-blood ${settings.blood ? 'checked' : ''}><span><b>Sangue</b><small>Respingos nas batalhas e manchas no chão</small></span></label>
+      <label class="check"><input type="checkbox" data-blood ${settings.blood ? 'checked' : ''}><span><b>Sangue</b></span></label>
       <div class="row"><button class="big">Fechar</button></div>`;
     box.querySelector('.big').onclick = () => box.close();
     const sync = () => {
@@ -464,12 +463,11 @@ export function createHud(game, actions) {
     const saved = localStorage.getItem('modo');
     const now = MODES[saved] ? saved : 'normal';
     const clan = (HOUSES.find((c) => c.id === localStorage.getItem('cla')) ?? HOUSES[0]).id;
-    show(`<p>Quatro clãs disputam o arquipélago. Suas cidades crescem sozinhas; você escolhe o foco delas, recruta e comanda cada tropa. Só um clã fica de pé.</p>
-      <fieldset class="modes houses"><legend>Seu clã</legend>${HOUSES.map((c) => `<label style="--c:${c.color}"><input type="radio" name="cla" value="${c.id}" ${c.id === clan ? 'checked' : ''}><span>${img(c.id)}<b>${c.name.replace(/^Clã d[oa] /, '')}</b><small>${c.about}</small></span></label>`).join('')}</fieldset>
+    show(`<fieldset class="modes houses"><legend>Seu clã</legend>${HOUSES.map((c) => `<label style="--c:${c.color}"><input type="radio" name="cla" value="${c.id}" ${c.id === clan ? 'checked' : ''}><span>${img(c.id)}<b>${c.name.replace(/^Clã d[oa] /, '')}</b><small>${c.about}</small></span></label>`).join('')}</fieldset>
       <fieldset class="modes"><legend>Dificuldade</legend>${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="modo" value="${k}" ${k === now ? 'checked' : ''}><span>${img(m.icon)}<b>${m.name}</b><small>${m.hint}</small></span></label>`).join('')}</fieldset>
       <label class="check"><input type="checkbox" name="nevoa"><span><b>Névoa de guerra</b><small data-fog></small></span></label>
       <div class="row"><button class="big">Zarpar</button>${CONFIG}</div>
-      <details><summary>Como jogar</summary><p>${img('axe')} vence ${img('spear')} vence ${img('bow')} vence ${img('axe')}</p>${['dane', 'shield'].map((k) => `<p>${img(k)} ${UNITS[k].hint}.</p>`).join('')}${HELP()}</details>`, () => {
+      <details><summary>Como jogar</summary><p>Suas cidades crescem sozinhas; você escolhe o foco delas, recruta e comanda cada tropa. Vence o último clã de pé.</p><p>${img('axe')} vence ${img('spear')} vence ${img('bow')} vence ${img('axe')}</p>${['dane', 'shield'].map((k) => `<p>${img(k)} ${UNITS[k].hint}.</p>`).join('')}${HELP()}</details>`, () => {
       localStorage.setItem('modo', mode());
       const house = $('card').querySelector('[name=cla]:checked').value;
       localStorage.setItem('cla', house);
