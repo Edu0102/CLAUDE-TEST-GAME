@@ -4,7 +4,7 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-- **Pilhagem**: derrubar casas de uma cidade inimiga, encher o drakkar de prata e fugir; o dono pode perseguir e afundar o navio. Decisões de Eduardo em 29/12/2026: a prata sai das casas, boia no mar se o navio afundar, e os rivais também pilham e perseguem.
+Nenhuma no momento.
 
 ## Ideias para depois
 
