@@ -1,6 +1,6 @@
 import { WEATHER } from './weather.js';
 import { settings, change, fitUi } from './settings.js';
-import { DT, TILE, W, H, CLANS, playAs, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH } from './config.js';
+import { DT, TILE, W, H, CLANS, playAs, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH, techTop } from './config.js';
 import {
   createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall, drawable, orderFormation } from './sim.js';
 import { lengthOf, lineup } from './formation.js';
@@ -349,7 +349,7 @@ addEventListener('keydown', (e) => {
     if (e.shiftKey) actions.save(digit); else actions.group(digit);
     return;
   }
-  const hire = { KeyQ: 'axe', KeyW: 'spear', KeyE: 'bow', KeyR: 'ship' }[e.code];
+  const hire = { KeyQ: 'axe', KeyW: 'spear', KeyE: 'bow', KeyZ: 'dane', KeyN: 'shield', KeyR: 'ship' }[e.code];
   if (hire) return hud.hire(hire);
   if (e.code === 'KeyA') actions.attack();
   else if (e.code === 'KeyD') actions.draw();
@@ -455,7 +455,7 @@ function onEvent(e) {
     sound.play('capture');
   } else if (e.type === 'research' && e.clan === 0) {
     const r = RESEARCH[e.id];
-    hud.toast(`${r.name} nível ${e.level}: ${r.hint(r.gain * e.level)}`, { color: '#f0c463' });
+    hud.toast(`${r.name}${techTop(e.id) > 1 ? ` nível ${e.level}` : ''}: ${r.hint(r.gain * e.level)}`, { color: '#f0c463' });
     sound.play('levelup');
   } else if (NEWS[e.type]) {
     const text = NEWS[e.type](e);

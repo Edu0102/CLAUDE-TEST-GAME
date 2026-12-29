@@ -111,7 +111,7 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Parar | `S` |
 | Exército inteiro / capital | `F` / `H` |
 | Recolher às cidades as tropas selecionadas, ou todas (3 para Defesa, 2 para Economia, 1 para Militar) | `G` |
-| Recrutar na cidade selecionada | `Q` `W` `E` `R` |
+| Recrutar na cidade selecionada: machado, lança, arco, machado dinamarquês, escudo grande, drakkar | `Q` `W` `E` `Z` `N` `R` |
 | Treinar o clã inteiro / relações entre os clãs / recursos / rituais | `T` / `C` / `X` / `B` |
 | Criar grupo (cada tropa fica em um só) / chamar grupo | `Shift`+`1`-`9` / `1`-`9` |
 | Câmera | Setas, borda da tela, botão do meio, minimapa |
@@ -120,6 +120,17 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Próxima tropa parada longe de casa | `.` |
 
 Machado vence Lança, Lança vence Arco, Arco vence Machado.
+
+## Tropas de pesquisa
+
+Duas tropas ficam fora desse triângulo e precisam ser liberadas no painel `X`, uma vez por partida. Os rivais também as pesquisam.
+
+| Tropa | Pesquisa | Custo | Como luta |
+|---|---|---|---|
+| Machado dinamarquês | 150 prata, 40 ferro, 20 madeira | 75 prata | Vence qualquer tropa corpo a corpo uma contra uma. Sem escudo: flechas o ferem 75% mais |
+| Escudo grande | 120 prata, 40 madeira, 20 comida | 55 prata | Muita vida e pouco dano; flechas o ferem 60% menos. Fica à frente na formação |
+
+"Flechas" são as de arcos, cidades, torres e drakkars.
 
 ## Desenhar a formação
 
@@ -153,7 +164,7 @@ Cada ilha tem um recurso, com riqueza de 1 a 3 estrelas. Ter cidades nela dá o 
 
 O arquipélago muda a cada partida: de 6 a 9 ilhas, com tamanhos e posições diferentes. Os quatro clãs começam em ilhas do mesmo tamanho e riqueza, a distâncias parecidas dos rivais, da ilha livre mais próxima e da mais rica. Para repetir um mapa, abra o jogo com `?seed=5` (ou outro número) no endereço.
 
-Ferro, madeira e comida também enchem um estoque. As roças, os lenhadores e a mini mina em volta das cidades dão uma produção básica de cada um: 3 por minuto com a primeira cidade e mais 1,5 por cidade extra. A ilha do recurso soma a isso de 15 (1 estrela) a 45 por minuto quando é toda sua. No painel `X` você gasta esse estoque em seis pesquisas de três níveis (treinamento, dano, cidades, drakkars, limite de tropas e crescimento) e troca recursos com os outros clãs. O preço sobe quando falta estoque ao vendedor e quando ele não gosta de você. Não há comércio com quem está em guerra com você ou odeia você. Os rivais pesquisam, trocam entre si e às vezes propõem comprar de você.
+Ferro, madeira e comida também enchem um estoque. As roças, os lenhadores e a mini mina em volta das cidades dão uma produção básica de cada um: 3 por minuto com a primeira cidade e mais 1,5 por cidade extra. A ilha do recurso soma a isso de 15 (1 estrela) a 45 por minuto quando é toda sua. No painel `X` você gasta esse estoque em seis pesquisas de três níveis (treinamento, dano, cidades, drakkars, limite de tropas e crescimento) e em duas que liberam tropas, e troca recursos com os outros clãs. O preço sobe quando falta estoque ao vendedor e quando ele não gosta de você. Não há comércio com quem está em guerra com você ou odeia você. Os rivais pesquisam, trocam entre si e às vezes propõem comprar de você.
 
 ## Cidadãos
 
