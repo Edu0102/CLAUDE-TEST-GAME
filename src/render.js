@@ -209,7 +209,8 @@ export function createRenderer(canvas, overlay) {
     } else if (e.type === 'levelup') {
       if (!calm.matches) works.set(e.town, { level: e.town.level, at: world.time });
       burst(e.x, e.y, 46, ['#ffe08a', '#fff6dc', clanOf(e.town.owner).color], 70, 1.1, 40);
-    } else if (e.type === 'tower') burst(e.x, e.y, 26, ['#ffe08a', '#fff6dc', clanOf(e.tower.owner).color], 60, 0.9, 40);
+    } else if (e.type === 'rank') burst(e.x, e.y - 0.8, 8, ['#ffd36b', '#fff6dc'], 26, 0.6);
+    else if (e.type === 'tower') burst(e.x, e.y, 26, ['#ffe08a', '#fff6dc', clanOf(e.tower.owner).color], 60, 0.9, 40);
     else if (e.type === 'razed') {
       burst(e.x, e.y, 50, ['#9a7046', '#50352f', '#8b8f98', '#c39a5f'], 70, 1);
       if (seen(e.x, e.y) && !calm.matches) shake = 0.25;
@@ -252,6 +253,14 @@ export function createRenderer(canvas, overlay) {
     g.fillRect(x - 1, y - 1, w + 2, 4);
     g.fillStyle = color;
     g.fillRect(x, y, Math.max(1, Math.round(w * frac)), 2);
+  }
+
+  function chevron(x, y) {
+    x = Math.round(x); y = Math.round(y);
+    g.fillStyle = '#141a28';
+    g.fillRect(x - 2, y - 1, 4, 3); g.fillRect(x - 4, y, 8, 3);
+    g.fillStyle = '#ffd36b';
+    g.fillRect(x - 1, y, 2, 1); g.fillRect(x - 3, y + 1, 2, 1); g.fillRect(x + 1, y + 1, 2, 1);
   }
 
   function drawFolk(f, k, time) {
@@ -572,6 +581,12 @@ export function createRenderer(canvas, overlay) {
       if (!seen(u.x, u.y) || (u.hp >= u.maxHp && !selected.has(u) && u !== hover)) continue;
       const ship = u.type === 'ship';
       bar(u.x * TILE, u.y * TILE - (ship ? 42 : 23), ship ? 26 : 12, u.hp / u.maxHp, hp(u));
+    }
+    // uma divisa dourada por nível acima da tropa experiente, e da barra de vida quando ela aparece
+    for (const u of allUnits) {
+      if (!u.rank || !seen(u.x, u.y)) continue;
+      const top = u.y * TILE - (u.hp >= u.maxHp && !selected.has(u) && u !== hover ? 23 : 27);
+      for (let i = u.rank; i--;) chevron(u.x * TILE, top - i * 3);
     }
     for (const t of allTowns) if (seen(t.x, t.y, 4) && (t.hp < maxHp(t) - 1 || real(t) === hover || selected.has(real(t)))) bar(t.x * TILE, t.y * TILE - TOP[t.level], 40, t.hp / maxHp(t), hp(t));
 

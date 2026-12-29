@@ -12,6 +12,7 @@ import { initStealth, tickStealth, visible } from './stealth.js';
 import { WEATHER, setWeather, tickWeather } from './weather.js';
 import { createFog } from './fog.js';
 import { initRites, tickRites, addFaith, fury, drag, hide, FAITH } from './rituals.js';
+import { credit, prowess, tickDrill } from './veterans.js';
 import { statsOf, initTowers, towerHp, tickWorks, raze, inherit } from './towers.js';
 
 const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
@@ -76,7 +77,7 @@ export function spawn(w, type, owner, x, y) {
     id: w.nextId++, kind: 'unit', type, owner, x, y, hp: UNITS[type].hp, maxHp: UNITS[type].hp,
     region: type === 'ship' ? 0 : w.map.region[idx(x | 0, y | 0)],
     order: null, queue: [], target: null, home: { x, y }, cd: 0, scan: w.rng() * 0.4,
-    flip: false, moving: false, struck: -9, hurt: -9, cargo: type === 'ship' ? [] : null,
+    flip: false, moving: false, struck: -9, hurt: -9, rank: 0, kills: 0, drill: 0, cargo: type === 'ship' ? [] : null,
   };
   w.units.push(u);
   return u;
@@ -390,7 +391,7 @@ export function damage(w, target, amount, from) {
   if (target.kind === 'town') capture(w, target, from.owner);
   else if (target.kind === 'tower') raze(w, target, from.owner);
   else if (target.kind === 'folk') w.events.push({ type: 'slain', x: target.x, y: target.y, folk: target });
-  else kill(w, target, from.owner);
+  else { kill(w, target, from.owner); credit(w, from.unit ?? from); }
 }
 
 function kill(w, u, by) {
@@ -428,7 +429,7 @@ function capture(w, t, by) {
 
 function shoot(w, from, target, dmg) {
   const d = Math.hypot(target.x - from.x, target.y - from.y);
-  w.arrows.push({ x0: from.x, y0: from.y, x: from.x, y: from.y, target, dmg, from: { owner: from.owner }, t: 0, dur: Math.max(0.12, d / 13) });
+  w.arrows.push({ x0: from.x, y0: from.y, x: from.x, y: from.y, target, dmg, from: { owner: from.owner, unit: from }, t: 0, dur: Math.max(0.12, d / 13) });
   w.events.push({ type: 'arrow', x: from.x, y: from.y });
 }
 
@@ -438,7 +439,7 @@ function strike(w, u, t) {
   u.struck = w.time;
   u.hidden = false; // atacou, apareceu
   u.flip = t.x < u.x;
-  let dmg = s.dmg * (s.beats === t.type ? BONUS : 1) * (1 + (w.clans[u.owner]?.bonus.iron ?? 0) * RESOURCES.iron.dmg) * (1 + tech(w, u.owner, 'blades')) * fury(w, u);
+  let dmg = s.dmg * (s.beats === t.type ? BONUS : 1) * (1 + (w.clans[u.owner]?.bonus.iron ?? 0) * RESOURCES.iron.dmg) * (1 + tech(w, u.owner, 'blades')) * fury(w, u) * prowess(u);
   if (built(t) && s.range > 2) dmg *= 0.6;
   // no vento a flecha do arqueiro pode cair ao lado: mira um ponto do chão, que não sofre dano
   const miss = u.type === 'bow' && w.rng() < (WEATHER[w.weather.type].miss ?? 0);
@@ -712,6 +713,7 @@ export function tick(w) {
     act(w, u);
     heal(w, u);
   }
+  tickDrill(w);
   separate(w);
   for (const a of w.arrows.slice()) {
     a.t += DT;

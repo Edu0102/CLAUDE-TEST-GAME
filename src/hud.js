@@ -3,6 +3,7 @@ import { maxHp, popCap, popUsed, fleetSize, income, costOf, townIncome, growth, 
 import { wars, relation, declareWar, propose, sendTribute, answer, foe, unsettled, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
 import { have, yieldOf, research, researchCost, missing, refuses, priceToBuy, priceToSell, buy, sell, answerTrade } from './economy.js';
 import { jobs } from './folk.js';
+import { RANKS, DRILL, drills, ranksOf } from './veterans.js';
 import { ALTAR, statsOf, build, towersOf, nextTower } from './towers.js';
 import { RITES, devotion, ritesOf, FAITH, altarOf, faithRate, barred, offerFood } from './rituals.js';
 import { WEATHER } from './weather.js';
@@ -54,7 +55,7 @@ export function createHud(game, actions) {
     if (d.hire) hire(d.hire);
     if (d.focus) { setFocus(t, d.focus); game.sound.play('build'); }
     if (d.cancel) cancelRecruit(game.w, t, +d.cancel);
-    if (d.only) actions.select(game.sel.filter((u) => u.type === d.only));
+    if (d.only) actions.select(game.sel.filter((u) => (d.only === 'rank' ? u.rank : u.type === d.only)));
     if (d.act) actions[d.act]();
     if (d.save) actions.save(d.save);
     if (d.build) { const err = build(game.w, t, d.build === 'altar' || t.altar); if (err) say(err); else game.sound.play('build'); update(); }
@@ -293,12 +294,21 @@ export function createHud(game, actions) {
       : `<p>${t.real ? 'Fora de vista: é assim que ela estava quando você a viu. ' : ''}Tomar ${t.town.name} dá as torres a você, um nível abaixo.</p>`}`;
   }
 
+  // experiência: o caminho de uma tropa sozinha ou a contagem do grupo
+  function career(sel) {
+    const [u] = sel;
+    if (sel.length > 1) return ranksOf(sel) && ` · ${ranksOf(sel)}`;
+    if (u.type === 'ship') return '';
+    const next = RANKS[u.rank + 1];
+    return ` · ${RANKS[u.rank].name}, ${next ? `${u.kills} de ${next.kills} abates para ${next.name}` : `${u.kills} abates`}${drills(game.w, u) ? ` · treinando ${Math.floor((u.drill / DRILL) * 100)}%` : ''}`;
+  }
+
   function armyPanel(sel) {
     const by = Map.groupBy(sel, (u) => u.type);
     const cargo = sel.reduce((s, u) => s + (u.cargo?.length ?? 0), 0);
     const only = by.size === 1 ? UNITS[sel[0].type] : null;
     return `<div class="row head"><h2>${sel.length === 1 ? only.name : only ? `${sel.length} ${only.plural}` : `${sel.length} tropas`}</h2><small data-army></small>${forUser('', `<span class="row"><button class="cmd ${game.chain ? 'on' : ''}" data-act="chain" aria-pressed="${game.chain}">Encadear</button>${[1, 2, 3].map((n) => `<button data-save="${n}" title="Guardar no grupo ${n}">+${n}</button>`).join('')}<button data-act="clear" aria-label="Limpar seleção">✕</button></span>`)}</div>
-      <div class="row">${[...by].map(([k, us]) => `<button class="cmd" data-only="${k}" title="Selecionar só ${UNITS[k].plural}">${img(k)}<span>${us.length}<small>${UNITS[k].name}</small></span></button>`).join('')}
+      <div class="row">${[...by].map(([k, us]) => `<button class="cmd" data-only="${k}" title="Selecionar só ${UNITS[k].plural}">${img(k)}<span>${us.length}<small>${UNITS[k].name}</small></span></button>`).join('')}${sel.some((u) => u.rank) && sel.some((u) => !u.rank) ? `<button class="cmd" data-only="rank" title="Selecionar só guerreiros e veteranos">${img('honor')}<span>${sel.filter((u) => u.rank).length}<small>Experientes</small></span></button>` : ''}
       <button class="cmd" data-act="attack">${img('attack')}Avançar<kbd>A</kbd></button>${sel.some((u) => u.type !== 'ship') ? `<button class="cmd ${game.drawing ? 'on' : ''}" data-act="draw" title="Arraste no mapa para traçar onde as tropas se posicionam">${img('formation')}Formação<kbd>D</kbd></button>` : ''}<button class="cmd" data-act="stop">${img('stop')}Parar<kbd>S</kbd></button>${forUser(`<button class="cmd" data-act="recall" title="Voltar para as cidades: 3 para Defesa, 2 para Economia, 1 para Militar">${img('home')}Recolher<kbd>G</kbd></button>`, '')}</div>
       <p>${cargo ? `${cargo} a bordo. ${forUser('Botão direito', 'Toque')} em uma ilha para desembarcar.` : only?.beats ? `Vence ${UNITS[only.beats].name}. ${forUser('Botão direito', 'Tocar')} em outra ilha chama um drakkar livre.` : by.has('ship') && by.size === 1 ? forUser('Selecione tropas e clique com o direito no navio para embarcar.', 'Selecione tropas e toque no navio para embarcar.') : forUser('Botão direito move ou ataca. Segure Shift para encadear ordens.', 'Toque no mapa para mover ou em um inimigo para atacar.')}</p>`;
   }
@@ -348,7 +358,7 @@ export function createHud(game, actions) {
     const t = sel[0]?.kind === 'town' ? look(sel[0]) : null;
     // só recria o painel quando algo estrutural muda, para não engolir cliques
     const cl = !t && !sel.length && game.clan;
-    const k = game.touch + '' + game.chain + game.drawing + (tw ? ['w', tw.id, !!tw.real, tw.owner, tw.level, tw.altar, !!altarOf(w, 0), tw.altar && faithRate(w, 0), w.clans[0].silver >= ALTAR.cost.silver, !!tw.work, !!tw.hp, towersOf(w, tw.town).map((o) => o.level), tw.owner === 0 && nextTower(tw) && missing(w, 0, nextTower(tw).cost).map(([r, n]) => r + Math.ceil(n))].join() : cl ? ['c', cl, Math.round(w.clans[cl].honor), moodName(w.opinion[cl][0]), w.final, ...w.rel[cl].map((r) => r && stateOf(r))].join() : t ? ['t', t.id, !!t.real, t.owner, t.level, t.focus, townsOf(w, 0).length, t.owner > 0 && relation(w, 0, t.owner).state, t.queue.map((q) => q.type), towersOf(w, t).map((o) => o.level + ':' + !!o.work)].join() : 'u' + sel.map((u) => u.id + ':' + (u.cargo?.length ?? 0)).join());
+    const k = game.touch + '' + game.chain + game.drawing + (tw ? ['w', tw.id, !!tw.real, tw.owner, tw.level, tw.altar, !!altarOf(w, 0), tw.altar && faithRate(w, 0), w.clans[0].silver >= ALTAR.cost.silver, !!tw.work, !!tw.hp, towersOf(w, tw.town).map((o) => o.level), tw.owner === 0 && nextTower(tw) && missing(w, 0, nextTower(tw).cost).map(([r, n]) => r + Math.ceil(n))].join() : cl ? ['c', cl, Math.round(w.clans[cl].honor), moodName(w.opinion[cl][0]), w.final, ...w.rel[cl].map((r) => r && stateOf(r))].join() : t ? ['t', t.id, !!t.real, t.owner, t.level, t.focus, townsOf(w, 0).length, t.owner > 0 && relation(w, 0, t.owner).state, t.queue.map((q) => q.type), towersOf(w, t).map((o) => o.level + ':' + !!o.work)].join() : 'u' + sel.map((u) => u.id + ':' + (u.cargo?.length ?? 0) + u.rank).join());
     $('panel').hidden = !cl && !sel.length && localStorage.getItem('semDica') === '1';
     if (k !== key) {
       key = k;
@@ -377,7 +387,7 @@ export function createHud(game, actions) {
     } else if (sel.length) {
       const hp = sel.reduce((s, u) => s + u.hp, 0) / sel.reduce((s, u) => s + u.maxHp, 0);
       const hid = sel.filter((u) => u.hidden).length;
-      $('panel').querySelector('[data-army]').textContent = `${Math.round(hp * 100)}% de vida${hid ? ` · ${hid} escondida${hid > 1 ? 's' : ''}` : ''}`;
+      $('panel').querySelector('[data-army]').textContent = `${Math.round(hp * 100)}% de vida${hid ? ` · ${hid} escondida${hid > 1 ? 's' : ''}` : ''}${career(sel)}`;
     }
   }
 

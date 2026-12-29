@@ -57,7 +57,7 @@ export const SHIP_MAX = 6; // fora do limite de tropas: exército cheio não pod
 
 export const FOCUS = {
   eco: { name: 'Economia', hint: 'Mais prata e crescimento mais rápido', silver: 1.5, grow: 1.5, train: 1, cost: 1, dmg: 1, hp: 1, repair: 1 },
-  mil: { name: 'Militar', hint: 'Recruta em metade do tempo, 20% mais barato', silver: 1, grow: 0.8, train: 2, cost: 0.8, dmg: 1, hp: 1, repair: 1 },
+  mil: { name: 'Militar', hint: 'Recruta em metade do tempo, 20% mais barato, e treina as tropas paradas ali', silver: 1, grow: 0.8, train: 2, cost: 0.8, dmg: 1, hp: 1, repair: 1 },
   def: { name: 'Defesa', hint: 'Muralha, flechas e reparo mais fortes', silver: 0.9, grow: 1, train: 1, cost: 1, dmg: 1.8, hp: 1.4, repair: 4 },
 };
 

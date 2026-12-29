@@ -49,6 +49,20 @@ Cada cidade tem 2 lugares para uma torre arqueira, marcados no mapa por uma base
 
 Só há uma obra por vez em cada cidade; durante a melhoria a torre continua atirando. Ela pode ser destruída, e refazer custa o preço inteiro. Fora de combate, conserta-se sozinha. Quem toma a cidade fica com as torres um nível abaixo, e as de nível 1 caem. Paliçadas a reforçam, flechas a ferem menos e ela não vê tropas escondidas. Os rivais também constroem; aldeias livres, não.
 
+## Veteranos
+
+Cada tropa ganha experiência. As divisas douradas sobre ela mostram o nível:
+
+| Nível | Como chega | Ganha |
+|---|---|---|
+| Recruta | ao nascer | – |
+| Guerreiro (1 divisa) | 2 abates, ou 3 minutos parada e fora de combate perto de uma cidade sua com foco Militar | +10% de vida e dano |
+| Veterano (2 divisas) | 6 abates | +20% de vida e dano |
+
+O abate conta para quem dá o golpe final; tomar cidades e derrubar torres não conta. Drakkars não ganham nível. Tropas feridas se curam perto das suas cidades, então vale recuar as experientes: o botão **Experientes** no painel seleciona só elas.
+
+Os rivais seguem as mesmas regras. Eles recuam tropas experientes muito feridas quando há cidade deles na ilha e deixam os feridos de guarda. O treino em cidade Militar é a especialidade do rival agressivo, que usa esse foco nas cidades grandes.
+
 ## Emboscadas
 
 Dentro da floresta e logo atrás dos picos, uma tropa fica escondida: os outros clãs não a veem nem a atacam até chegarem a 2,5 tiles dela. Quem ataca aparece por 4 segundos. Vale para todos os clãs, com ou sem névoa. As suas tropas escondidas ficam translúcidas, e o painel mostra quantas são.
