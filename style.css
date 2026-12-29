@@ -169,7 +169,8 @@ button:disabled { opacity: .45; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 
 /* toque: sem atalhos de teclado, com os botões que os substituem */
-body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+/* só rolar: a pinça é do mapa, nunca amplia a página */
+body { touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 #mini { touch-action: none; }
 body:not(.touch) .only-touch, .touch kbd, .views i[data-icon] { display: none; }
 #groups { gap: 6px; }
@@ -192,13 +193,21 @@ body:not(.touch) .only-touch, .touch kbd, .views i[data-icon] { display: none; }
   .views button > span, .views kbd { display: none; }
   .views i[data-icon] { display: block; }
   #groups { flex-wrap: wrap; gap: 4px; }
-  #panel { padding: 5px 9px 8px; min-height: 0; flex: 0 1 620px; width: auto; }
+  #panel { padding: 5px 9px 8px; min-height: 0; min-width: 0; flex: 0 1 620px; width: auto; }
   #panel h2 { font-size: 15px; }
   #panel p { font-size: 12px; margin-top: 3px; }
   #panel .cmd { padding: 2px 7px; gap: 4px; }
   #panel i[data-icon] { width: 20px; height: 20px; }
   .head { margin-bottom: 3px; }
   .hire { margin-top: 4px; flex-wrap: nowrap; }
+  /* o que não cabe na linha rola de lado em vez de quebrar e cobrir o mapa */
+  #panel .hire { overflow-x: auto; scrollbar-width: none; }
+  #panel .hire .cmd { flex: 1 0 auto; }
+  #panel .cmd small { white-space: nowrap; }
+  /* tropas: as ordens ficam sempre à vista, e os filtros por tipo rolam depois delas */
+  #panel .row:has(> [data-act="attack"]) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #panel .row > [data-act="attack"], #panel .row > [data-act="draw"], #panel .row > [data-act="stop"] { order: -1; }
+  #panel .row:has(> [data-act="attack"]) .cmd { flex: none; }
   .meters { margin-bottom: 4px; gap: 2px 6px; }
   .queue { min-width: 0; }
   .isle { display: none; }
@@ -226,4 +235,11 @@ body:not(.touch) .only-touch, .touch kbd, .views i[data-icon] { display: none; }
 }
 @media (max-width: 520px) and (orientation: portrait) {
   .touch::after { content: "Gire o celular para jogar deitado"; position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; background: var(--ink); font-size: 18px; }
+}
+/* celular estreito: o topo inteiro cabe na tela */
+@media (max-height: 520px) and (max-width: 760px) {
+  #top i[data-icon] { width: 18px; height: 18px; }
+  #top .stats { gap: 6px; }
+  #top .stats, #top .tools, #top #clans { padding-inline: 4px; }
+  #top .stats small { display: none; }
 }

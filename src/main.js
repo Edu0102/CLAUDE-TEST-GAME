@@ -12,6 +12,7 @@ import { onTouch } from './touch.js';
 import { visible } from './stealth.js';
 import { foe, relation } from './diplomacy.js';
 import { RITES, barred, cast, altarOf } from './rituals.js';
+import { testar } from './testar.js'; // só durante o teste
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -132,19 +133,22 @@ function alertAtPlace(text, x, y, color) {
 function pick(x, y, prefer, folk = false) {
   let best = null, bd = Infinity;
   // cidadão só serve de alvo, e só em guerra
+  // dedo é menos preciso que mouse: com o mapa afastado, o alvo nunca fica menor que 44 px
+  const reach = game.touch ? Math.max(1, 22 / (0.95 * TILE * r.view.zoom)) : 1;
+  let near = false;
   const targets = folk ? game.w.folk.filter((f) => !f.aboard && foe(game.w, 0, f.owner)) : [];
   for (const u of [...game.w.units, ...targets]) {
     if (game.fog ? !game.fog.shows(u) : !visible(0, u)) continue;
     const ship = u.type === 'ship';
     const d = Math.hypot(u.x - x, u.y - (ship ? 0.9 : 0.5) - y) / (ship ? 1.9 : 0.95);
-    if (d > 1) continue;
-    const score = d + (prefer(u) ? 0 : 2);
-    if (score < bd) { bd = score; best = u; }
+    if (d > reach) continue;
+    const score = d / reach + (prefer(u) ? 0 : 2);
+    if (score < bd) { bd = score; best = u; near = d <= 1; }
   }
-  if (best) return best;
+  if (best && near) return best;
   // base vazia só interessa ao dono da cidade
   const tower = game.w.towers.find((t) => { const s = game.fog ? game.fog.look(t) : t; return s && (s.hp > 0 || t.owner === 0) && Math.abs(t.x - x) < 1.2 && y > t.y - (s.hp > 0 ? 3.4 : 1.2) && y < t.y + 1.2; });
-  return tower ?? game.w.towns.find((t) => (!game.fog || game.fog.look(t)) && Math.abs(t.x - x) < 1.7 && y > t.y - 2.8 && y < t.y + 1.7) ?? null;
+  return tower ?? game.w.towns.find((t) => (!game.fog || game.fog.look(t)) && Math.abs(t.x - x) < 1.7 && y > t.y - 2.8 && y < t.y + 1.7) ?? best;
 }
 
 function command(x, y, queue, attack) {
@@ -213,7 +217,7 @@ function drawEnd(queue) {
 
 // ---------- mouse ----------
 const tileAt = (e) => r.toTile(e.clientX, e.clientY);
-let pan = null, lastClick = { t: 0, id: 0 };
+let pan = null, glide = null, lastClick = { t: 0, id: 0 };
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 // tamanho da interface; as classes trocam o topo para a versão compacta conforme o espaço que sobra
@@ -282,13 +286,13 @@ canvas.addEventListener('pointerup', (e) => {
   if (d.live) boxSelect(d, x, y, keep); else pickSelect(pick(x, y, (u) => u.owner === 0), e.timeStamp, keep, e.shiftKey);
   if (game.sel.length) game.sound.play('select');
 });
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); r.zoomTo(r.view.zoom + (e.deltaY < 0 ? 1 : -1), e.clientX, e.clientY); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); r.zoomTo(Math.round(r.view.zoom) + (e.deltaY < 0 ? 1 : -1), e.clientX, e.clientY); }, { passive: false });
 
 // ---------- toque ----------
 // a interface segue o último aparelho usado: dedo ou mouse
 const setTouch = (on) => { game.touch = on; document.body.classList.toggle('touch', on); };
 setTouch(game.touch);
-addEventListener('pointerdown', (e) => setTouch(e.pointerType === 'touch'), true);
+addEventListener('pointerdown', (e) => { glide = null; setTouch(e.pointerType === 'touch'); }, true);
 onTouch(canvas, {
   ready: live,
   drawing: () => game.drawing,
@@ -296,7 +300,13 @@ onTouch(canvas, {
   drawCancel,
   drawEnd: () => drawEnd(game.chain),
   pan(dx, dy) { r.view.x -= dx / r.view.zoom; r.view.y -= dy / r.view.zoom; r.clamp(); },
-  zoom: (d, x, y) => r.zoomTo(r.view.zoom + d / 2, x, y),
+  zoom: (k, x, y) => r.zoomTo(r.view.zoom * k, x, y),
+  // ao soltar a pinça perto de um zoom que cabe certo nos pixels da tela, encaixa nele: o desenho fica mais nítido
+  zoomEnd(x, y) {
+    const z = r.view.zoom, crisp = Math.round(z * devicePixelRatio) / devicePixelRatio;
+    if (Math.abs(crisp - z) < z * 0.05) r.zoomTo(crisp, x, y);
+  },
+  fling(vx, vy) { if (!matchMedia('(prefers-reduced-motion: reduce)').matches) glide = { vx, vy }; },
   boxStart(sx, sy) {
     const [x, y] = r.toTile(sx, sy);
     Object.assign(mouse, { x: sx, y: sy });
@@ -544,6 +554,15 @@ function frame(now) {
     const dx = keys.has('ArrowRight') || (edge && mouse.x > innerWidth - 4) ? 1 : keys.has('ArrowLeft') || (edge && mouse.x < 4) ? -1 : 0;
     const dy = keys.has('ArrowDown') || (edge && mouse.y > innerHeight - 4) ? 1 : keys.has('ArrowUp') || (edge && mouse.y < 4) ? -1 : 0;
     if (dx || dy) { r.view.x += dx * pace; r.view.y += dy * pace; r.clamp(); }
+    // embalo: a câmera desliza depois do arrasto e para em cerca de meio segundo
+    if (glide) {
+      r.view.x -= (glide.vx * dt * 1000) / r.view.zoom;
+      r.view.y -= (glide.vy * dt * 1000) / r.view.zoom;
+      r.clamp();
+      const k = Math.exp(-dt * 6);
+      glide.vx *= k; glide.vy *= k;
+      if (Math.hypot(glide.vx, glide.vy) < 0.03) glide = null;
+    }
     const [mx, my] = r.toTile(mouse.x, mouse.y);
     if (game.drag) { game.drag.x1 = mx; game.drag.y1 = my; }
     game.hover = mouse.in && mouse.over ? pick(mx, my, () => true, true) : null;
@@ -570,3 +589,4 @@ r.resize();
 newWorld(asked || anySeed());
 hud.title(start);
 requestAnimationFrame(frame);
+testar(game, r, actions, hud); // só durante o teste

@@ -92,18 +92,22 @@ export function createRenderer(canvas, overlay) {
     }
   });
 
-  function resize() {
-    view.w = Math.ceil(innerWidth / view.zoom);
-    view.h = Math.ceil(innerHeight / view.zoom);
+  // um pixel de mapa a mais: a sobra que o deslocamento suave da câmera descobre na borda
+  function fit() {
+    view.w = Math.ceil(innerWidth / view.zoom) + 1;
+    view.h = Math.ceil(innerHeight / view.zoom) + 1;
     canvas.width = view.w;
     canvas.height = view.h;
     canvas.style.width = view.w * view.zoom + 'px';
     canvas.style.height = view.h * view.zoom + 'px';
-    const dpr = devicePixelRatio || 1;
+    clamp();
+  }
+  function resize() {
+    fit();
+    const dpr = Math.min(2, devicePixelRatio || 1); // acima de 2 os rótulos não ficam mais nítidos, só mais lentos
     overlay.width = innerWidth * dpr;
     overlay.height = innerHeight * dpr;
     o.setTransform(dpr, 0, 0, dpr, 0, 0);
-    clamp();
   }
   function clamp() {
     const m = 60; // folga para a interface não esconder as bordas do mapa
@@ -111,14 +115,14 @@ export function createRenderer(canvas, overlay) {
     view.y = view.h > WORLD_H ? (WORLD_H - view.h) / 2 : Math.max(-m, Math.min(WORLD_H - view.h + m * 1.6, view.y));
   }
   const toTile = (sx, sy) => [(sx / view.zoom + view.x) / TILE, (sy / view.zoom + view.y) / TILE];
-  const toScreen = (x, y) => [(x * TILE - Math.round(view.x)) * view.zoom, (y * TILE - Math.round(view.y)) * view.zoom];
+  const toScreen = (x, y) => [(x * TILE - view.x) * view.zoom, (y * TILE - view.y) * view.zoom];
   function center(x, y) { view.x = x * TILE - view.w / 2; view.y = y * TILE - view.h / 2 + PANEL / view.zoom; clamp(); }
   function zoomTo(z, sx, sy) {
-    z = Math.max(1, Math.min(4, z));
+    z = Math.max(innerHeight < 520 ? 0.75 : 1, Math.min(4, z)); // tela baixa mostra pouco mapa: pode se afastar mais
     if (z === view.zoom) return;
     const [x, y] = toTile(sx, sy);
     view.zoom = z;
-    resize();
+    fit();
     view.x = x * TILE - sx / z;
     view.y = y * TILE - sy / z;
     clamp();
@@ -354,8 +358,11 @@ export function createRenderer(canvas, overlay) {
     // verde: seu; azul: pacto; creme: neutro; vermelho: inimigo
     const hp = (e) => (e.owner === 0 ? '#7ddc6a' : e.owner < 0 ? '#d8cfae' : { war: '#e8604a', pact: '#6fb4ff', neutral: '#d8cfae' }[relation(world, 0, e.owner).state]);
     if (shake > 0) shake -= dt;
-    const vx = Math.round(view.x + (shake > 0 ? (Math.random() - 0.5) * 5 * shake * 2 : 0)), vy = Math.round(view.y + (shake > 0 ? (Math.random() - 0.5) * 5 * shake * 2 : 0));
+    const vx = Math.floor(view.x + (shake > 0 ? (Math.random() - 0.5) * 5 * shake * 2 : 0)), vy = Math.floor(view.y + (shake > 0 ? (Math.random() - 0.5) * 5 * shake * 2 : 0));
     const box = { x: vx, y: vy, w: view.w, h: view.h };
+    // a cena é desenhada em pixels inteiros do mapa; a fração que falta desloca o canvas, em pixels inteiros da tela
+    const slide = (v) => -Math.round((v - Math.floor(v)) * view.zoom * devicePixelRatio) / devicePixelRatio;
+    canvas.style.transform = `translate(${slide(view.x)}px, ${slide(view.y)}px)`;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = fog ? '#0d1424' : '#152542';
     g.fillRect(0, 0, view.w, view.h);
