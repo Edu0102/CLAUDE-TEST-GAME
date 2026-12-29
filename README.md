@@ -158,7 +158,8 @@ Com tropas selecionadas, aperte `D` (ou **Formação** no painel) e arraste no m
 |---|---|
 | Tocar em tropa, cidade ou torre | Selecionar (duas vezes: todas do mesmo tipo na tela) |
 | Tocar no mapa ou no inimigo | Mover ou atacar com as tropas selecionadas |
-| Arrastar / pinça | Câmera / zoom |
+| Arrastar | Câmera; soltar no meio do movimento dá embalo, e um toque para |
+| Pinça | Zoom contínuo, de 0,75x (ilha inteira) a 4x |
 | Segurar e arrastar | Caixa de seleção |
 | Botão **Formação** e arrastar | Traçar onde as tropas ficam; um segundo dedo cancela |
 
