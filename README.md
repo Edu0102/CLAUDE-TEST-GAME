@@ -57,7 +57,7 @@ Cada tropa ganha experiência. As divisas douradas sobre ela mostram o nível:
 |---|---|---|
 | Recruta | ao nascer | – |
 | Guerreiro (1 divisa) | 2 abates, ou 3 minutos parada e fora de combate perto de uma cidade sua com foco Militar | +10% de vida e dano |
-| Veterano (2 divisas) | 6 abates | +20% de vida e dano |
+| Veterano (2 divisas) | 5 abates | +20% de vida e dano |
 
 O abate conta para quem dá o golpe final; tomar cidades e derrubar torres não conta. Drakkars não ganham nível. Tropas feridas se curam perto das suas cidades, então vale recuar as experientes: o botão **Experientes** no painel seleciona só elas.
 
