@@ -58,6 +58,8 @@ Com arcos selecionados, `I` (ou **Fogo** no painel) liga as flechas incendiária
 - **Chuva:** apaga tudo em 2 segundos, e nenhuma flecha sai em chamas.
 - **Ventania:** o fogo não se apaga sozinho e, a cada 5 segundos, passa a outra construção da mesma cidade.
 
+**Pânico:** tropas que ficam mais de 8 segundos coladas em uma construção em chamas (até 1,5 tile) podem pegar fogo. Elas queimam por até 6 segundos, a 4 de dano por segundo, correm mais depressa e não obedecem. Recrutas correm sem rumo; guerreiros e veteranos correm para a água, que apaga o fogo. A chuva também apaga. Depois, cada uma volta ao que fazia. Vale para todos os clãs, até para quem ateou o fogo.
+
 O fogo derruba torres, mas não toma cidades: para em 10% da vida delas. Quem toma a cidade a recebe já apagada. Os rivais usam fogo quando têm 60 de madeira ou mais, e mandam tropas paradas apagar o deles.
 
 ## Veteranos

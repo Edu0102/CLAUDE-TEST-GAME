@@ -390,7 +390,8 @@ export function createHud(game, actions) {
     } else if (sel.length) {
       const hp = sel.reduce((s, u) => s + u.hp, 0) / sel.reduce((s, u) => s + u.maxHp, 0);
       const hid = sel.filter((u) => u.hidden).length;
-      $('panel').querySelector('[data-army]').textContent = `${Math.round(hp * 100)}% de vida${hid ? ` · ${hid} escondida${hid > 1 ? 's' : ''}` : ''}${career(sel)}`;
+      const ablaze = sel.filter((u) => u.blaze > 0).length;
+      $('panel').querySelector('[data-army]').textContent = `${Math.round(hp * 100)}% de vida${hid ? ` · ${hid} escondida${hid > 1 ? 's' : ''}` : ''}${ablaze ? ` · ${ablaze} em pânico` : ''}${career(sel)}`;
     }
   }
 

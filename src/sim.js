@@ -13,6 +13,7 @@ import { WEATHER, setWeather, tickWeather } from './weather.js';
 import { createFog } from './fog.js';
 import { initRites, tickRites, addFaith, fury, drag, hide, FAITH } from './rituals.js';
 import { kindle, ignite, tickFire } from './fire.js';
+import { PANIC, burning, panic } from './panic.js';
 import { credit, prowess, tickDrill } from './veterans.js';
 import { statsOf, initTowers, towerHp, tickWorks, raze, inherit } from './towers.js';
 
@@ -472,11 +473,11 @@ function nearestEnemy(w, u, radius, reach) {
 }
 
 // ---------- movimento ----------
-function walk(w, u, tx, ty) {
+export function walk(w, u, tx, ty) {
   const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy);
   if (d < 0.01) return;
   const slow = (w.map.tiles[idx(u.x | 0, u.y | 0)] === FOREST ? 0.7 : 1) * (u.type === 'ship' ? 1 : WEATHER[w.weather.type].speed ?? 1);
-  const s = Math.min(d, UNITS[u.type].speed * slow * DT * drag(w, u) * (u.type === 'ship' ? 1 + w.clans[u.owner].bonus.timber * RESOURCES.timber.speed + tech(w, u.owner, 'sails') : 1));
+  const s = Math.min(d, UNITS[u.type].speed * slow * DT * drag(w, u) * (u.blaze > 0 ? PANIC.speed : 1) * (u.type === 'ship' ? 1 + w.clans[u.owner].bonus.timber * RESOURCES.timber.speed + tech(w, u.owner, 'sails') : 1));
   u.moving = true;
   if (Math.abs(dx) > 0.05) u.flip = dx < 0;
   nudge(w, u, (dx / d) * s, (dy / d) * s);
@@ -490,7 +491,7 @@ function nudge(w, u, dx, dy) {
 }
 
 // true quando chegou (ou quando a multidão não deixa chegar mais perto)
-function goTo(w, u, o, x, y, fx = Math.floor(x), fy = Math.floor(y)) {
+export function goTo(w, u, o, x, y, fx = Math.floor(x), fy = Math.floor(y)) {
   const d = Math.hypot(x - u.x, y - u.y);
   if (d < 0.12) return true;
   if (d < (u.type === 'ship' ? 4 : 2.5)) {
@@ -711,11 +712,12 @@ export function tick(w) {
   for (const t of w.towers) tickTower(w, t);
   if (Math.round(w.time / DT) % 4 === 0) tickStealth(w);
   tickFolk(w);
+  const fires = burning(w);
   for (const u of w.units.slice()) {
     if (!alive(u)) continue;
     u.moving = false;
     u.cd -= DT;
-    act(w, u);
+    if (!panic(w, u, fires)) act(w, u);
     heal(w, u);
   }
   tickDrill(w);

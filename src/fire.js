@@ -28,8 +28,8 @@ export function ignite(w, t, by, n = FIRE.arrow) {
 export function tickFire(w) {
   const wind = w.weather.type === 'wind', rain = w.weather.type === 'rain', turn = Math.round(w.time / DT);
   for (const t of [...w.towns, ...w.towers].filter((b) => b.fire > 0)) {
-    // quem está lutando não apaga
-    const crew = w.units.filter((u) => u.owner === t.owner && u.type !== 'ship' && !u.target && alive(u) && gap(u, t) <= FIRE.near).length;
+    // quem está lutando ou em pânico não apaga
+    const crew = w.units.filter((u) => u.owner === t.owner && u.type !== 'ship' && !u.target && !(u.blaze > 0) && alive(u) && gap(u, t) <= FIRE.near).length;
     t.fire = Math.max(0, t.fire - DT * ((wind ? 0 : 1) + crew * FIRE.crew + (rain ? FIRE.rain : 0)));
     t.lastHit = w.time; // em chamas não conserta nem cresce
     if (!t.fire) continue;
