@@ -18,7 +18,7 @@ const STYLES = {
 };
 const WEARY = 0.35; // fração de vida em que uma tropa experiente recua
 const GRACE = 360; // segundos sem desembarcar na ilha natal dos outros
-const COUNTER = { spear: 'axe', bow: 'spear', axe: 'bow', dane: 'bow', shield: 'axe' };
+const COUNTER = { spear: 'axe', bow: 'spear', axe: 'bow', dane: 'bow', shield: 'axe', ull: 'spear' };
 const EMBERS = 60; // madeira a partir da qual os arqueiros usam flechas incendiárias
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -268,7 +268,7 @@ function enlist(w, me, towns, foes) {
     if (t.queue.length >= 2) continue;
     // metade das tropas responde ao que o inimigo tem; o resto é variado
     const seen = near.length && w.rng() < 0.5 ? COUNTER[near[(w.rng() * near.length) | 0].type] : null;
-    const known = ['axe', 'spear', 'bow', 'dane', 'shield'].filter((k) => !locked(w, me, k));
+    const known = ['axe', 'spear', 'bow', 'dane', 'shield', 'ull'].filter((k) => !locked(w, me, k));
     const type = seen ?? known[(w.rng() * known.length) | 0];
     if (w.clans[me].silver >= costOf(w, t, type)) recruit(w, t, type);
   }

@@ -125,7 +125,7 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Ligar ou desligar as flechas incendiárias dos arcos selecionados | `I` |
 | Exército inteiro / capital | `F` / `H` |
 | Recolher às cidades as tropas selecionadas, ou todas (3 para Defesa, 2 para Economia, 1 para Militar) | `G` |
-| Recrutar na cidade selecionada: machado, lança, arco, machado dinamarquês, escudo grande, drakkar | `Q` `W` `E` `Z` `N` `R` |
+| Recrutar na cidade selecionada: machado, lança, arco, machado dinamarquês, escudo grande, Arqueiro de Ull, drakkar | `Q` `W` `E` `Z` `N` `U` `R` |
 | Treinar o clã inteiro / relações entre os clãs / recursos / rituais | `T` / `C` / `X` / `B` |
 | Criar grupo (cada tropa fica em um só) / chamar grupo | `Shift`+`1`-`9` / `1`-`9` |
 | Câmera | Setas, borda da tela, botão do meio, minimapa |
@@ -137,12 +137,13 @@ Machado vence Lança, Lança vence Arco, Arco vence Machado.
 
 ## Tropas de pesquisa
 
-Duas tropas ficam fora desse triângulo e precisam ser liberadas no painel `X`, uma vez por partida. Os rivais também as pesquisam.
+Três tropas ficam fora desse triângulo e precisam ser liberadas no painel `X`, uma vez por partida. Os rivais também as pesquisam.
 
 | Tropa | Pesquisa | Custo | Como luta |
 |---|---|---|---|
 | Machado dinamarquês | 150 prata, 40 ferro, 20 madeira | 75 prata | Vence qualquer tropa corpo a corpo uma contra uma. Sem escudo: flechas o ferem 75% mais |
 | Escudo grande | 120 prata, 40 madeira, 20 comida | 55 prata | Muita vida e pouco dano; flechas o ferem 60% menos. Fica à frente na formação |
+| Arqueiro de Ull | 150 prata, 50 madeira, 20 ferro | 90 prata | Alcance de 14 tiles, de uma praia à outra. Na própria ilha acerta qualquer inimigo; em outra ilha, só quem está na areia. Não acerta navios |
 
 "Flechas" são as de arcos, cidades, torres e drakkars.
 
