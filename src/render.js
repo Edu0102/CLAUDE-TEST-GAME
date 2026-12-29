@@ -6,6 +6,7 @@ import { settings } from './settings.js';
 import { relation } from './diplomacy.js';
 import { statsOf, nextTower } from './towers.js';
 import { FIRE } from './fire.js';
+import { makeFlames, burn, still, strength } from './flames.js';
 import { RITES, WARN } from './rituals.js';
 import * as art from './sprites.js';
 
@@ -19,7 +20,7 @@ const RISE = 2.4; // segundos de obra quando a cidade sobe de nível ou ganha um
 const YARD = { town: [-26, 24, 4, 17], house: [0, 30, 3, 14], tower: [-17, 12, 3, 15] };
 const HIGH = [10, 74, 80, 84]; // altura da barra de vida em cada nível de torre // andaime: esquerda, chão, postes e vão entre eles
 // pés das labaredas em cada construção, da primeira a pegar fogo à última
-const FLAMES = { town: [[-12, 2], [11, -4], [-2, -12], [20, 8], [-22, 10]], tower: [[-5, 6], [5, -8], [0, -24]], altar: [[-8, 0], [8, 0], [0, -12]] };
+const FLAMES = { town: [[-12, 2], [11, -4], [-2, -12], [20, 8], [-22, 10]], tower: [[-5, 6], [5, -8], [0, -24]], altar: [[-8, 0], [8, 0], [0, -12]], house: [[0, 0]] };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 function make(w, h, paint) {
@@ -266,13 +267,28 @@ export function createRenderer(canvas, overlay) {
 
   // fogo à vista: o que o jogador só lembra não aparece queimando
   const ablaze = (t) => t.fire > 0 && !t.real;
-  // labareda no ponto x, y do mapa, em pixels, com fumaça e brasas que o vento leva
-  function flame(items, x, y, z, time, big = true) {
-    const beat = calm.matches ? 0 : Math.floor(time * 9 + x * 0.7) % art.BEATS;
-    items.push({ s: art.fireSprite(big, beat), x, y, z });
-    if (calm.matches || Math.random() > 0.12) return;
-    const smoke = Math.random() < 0.5;
-    bits.push({ x: x + (Math.random() - 0.5) * 8, y: y - 12, vx: 4 + gust * 60, vy: -20, g: 0, t: 0, life: smoke ? 1.8 : 0.9, c: smoke ? (wet > 0.3 ? '#e6eff0' : '#4a4650') : '#ffc24d', s: smoke ? 2 : 1, smoke });
+  const blazes = new WeakMap(); // cidade, torre ou lote -> labaredas
+  // labaredas da construção em x, y do mapa, em pixels; part de 0 a 1. A fumaça e as brasas saem da ponta e o vento as leva
+  function flames(items, key, feet, x, y, z, part, dt, big = true) {
+    let f = blazes.get(key);
+    if (!f || f.feet !== feet) {
+      if (!part) return;
+      blazes.set(key, (f = makeFlames(feet, big)));
+    }
+    if (calm.matches) {
+      const lit = Math.ceil(part * feet.length);
+      if (f.lit !== lit) { f.lit = lit; still(f, lit / feet.length); art.flameSprite(f); }
+    } else if (burn(f, dt, part, gust, wet)) art.flameSprite(f);
+    if (!f.live && !part) { blazes.delete(key); return; } // apagado, some depois que a última chama sobe
+    if (!f.sprite) return;
+    items.push({ s: f.sprite, x, y, z });
+    if (calm.matches) return;
+    feet.forEach(([fx, fy], i) => {
+      const s = strength(f, i, part);
+      if (!s || Math.random() > 0.12) return;
+      const smoke = Math.random() < 0.5, up = f.tall * s * 0.8;
+      bits.push({ x: x + fx + up * gust * 0.7 + (Math.random() - 0.5) * 8, y: y + fy - up, vx: 4 + gust * 60, vy: -20, g: 0, t: 0, life: smoke ? 1.8 : 0.9, c: smoke ? (wet > 0.3 ? '#e6eff0' : '#4a4650') : '#ffc24d', s: smoke ? 2 : 1, smoke });
+    });
   }
 
   function chevron(x, y) {
@@ -523,11 +539,11 @@ export function createRenderer(canvas, overlay) {
       });
       const beat = calm.matches ? 0 : Math.floor(time * 6 + t.id * 1.37) % art.BEATS;
       items.push({ s: art.townSprite(t.level, t.owner, beat), p, old: p < 1 && art.townSprite(t.level - 1, t.owner, beat), yard: YARD.town, x: t.x * TILE, y: t.y * TILE, z: (t.y + 1.5) * TILE, flash: world.time - t.hurt < 0.07 });
-      if (ablaze(t)) {
-        const part = t.fire / FIRE.max;
-        FLAMES.town.slice(0, Math.ceil(part * 5)).forEach(([x, y]) => flame(items, t.x * TILE + x, t.y * TILE + y, (t.y + 1.5) * TILE + 0.1, time));
+      if (!t.real) {
+        const part = t.fire / FIRE.max, houses = Math.floor(part * n);
+        flames(items, t, FLAMES.town, t.x * TILE, t.y * TILE, (t.y + 1.5) * TILE + 0.1, part, dt);
         // as casas em volta também ardem, só no desenho
-        t.plots.slice(0, Math.floor(part * n)).forEach(([x, y]) => flame(items, (x + 1) * TILE, (y + 1) * TILE + 2, (y + 2) * TILE - 1.9, time, false));
+        t.plots.forEach((plot, i) => flames(items, plot, FLAMES.house, (plot[0] + 1) * TILE, (plot[1] + 1) * TILE + 2, (plot[1] + 2) * TILE - 1.9, i < houses ? 1 : 0, dt, false));
       }
       if (Math.random() < 0.05) bits.push({ x: t.x * TILE, y: t.y * TILE - 22, vx: 4, vy: -11, g: 0, t: 0, life: 2.2, c: '#c9ccd2', s: 2, smoke: true });
       if (t.hp < maxHp(t) * 0.5 && Math.random() < 0.3) bits.push({ x: t.x * TILE + (Math.random() - 0.5) * 34, y: t.y * TILE - Math.random() * 14, vx: 3, vy: -20, g: 0, t: 0, life: 0.8, c: Math.random() < 0.5 ? '#ff9a3d' : '#ffd36b', s: 2 });
@@ -536,7 +552,7 @@ export function createRenderer(canvas, overlay) {
       if (!seen(t.x, t.y, 5)) continue;
       const beat = calm.matches ? 0 : Math.floor(time * 6 + t.id * 1.37) % art.BEATS, next = nextTower(t);
       items.push({ s: t.altar ? art.altarSprite(t.owner, beat) : art.towerSprite(t.work ? t.level + 1 : t.level, t.owner, beat), old: t.work && art.towerSprite(t.level, t.owner, beat), p: t.work && 1 - t.work / next.time, yard: YARD.tower, x: t.x * TILE, y: t.y * TILE, z: (t.y + (t.hp ? 0.8 : 0)) * TILE, flash: world.time - t.hurt < 0.07 });
-      if (ablaze(t)) FLAMES[t.altar ? 'altar' : 'tower'].slice(0, Math.ceil((t.fire / FIRE.max) * 3)).forEach(([x, y]) => flame(items, t.x * TILE + x, t.y * TILE + y, (t.y + 0.8) * TILE + 0.1, time));
+      if (!t.real) flames(items, t, FLAMES[t.altar ? 'altar' : 'tower'], t.x * TILE, t.y * TILE, (t.y + 0.8) * TILE + 0.1, t.fire / FIRE.max, dt);
       if (t.hp && t.hp < maxHp(t) * 0.5 && !t.work && Math.random() < 0.2) bits.push({ x: t.x * TILE + (Math.random() - 0.5) * 18, y: t.y * TILE - 20 - Math.random() * 14, vx: 3, vy: -20, g: 0, t: 0, life: 0.8, c: Math.random() < 0.5 ? '#ff9a3d' : '#ffd36b', s: 2 });
     }
     for (const u of allUnits) if (seen(u.x, u.y, 3)) items.push({ u, z: u.y * TILE });

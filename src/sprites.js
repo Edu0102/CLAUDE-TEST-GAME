@@ -909,17 +909,17 @@ export function folkSprite(owner, look, frame, flip) {
   });
 }
 
-// labareda sobre uma construção em chamas, com o pé em y; big para cidades e torres
-export function fireSprite(big, frame = 0) {
-  return memo(`fire${big ? 1 : 0},${frame}`, () => {
-    const R = big ? 6 : 4, tall = big ? 19 : 11, b = new Pix(R * 2 + 3, tall + 3), X = R + 1, F = tall + 2;
-    for (let d = -R; d <= R; d++) {
-      const h = Math.round(tall * (1 - (d / (R + 1)) ** 2) * (0.5 + 0.5 * rnd(d + 9, frame, 31)));
-      for (let y = 0; y < h; y++) b.set(X + d, F - y, FIRE[clamp(Math.floor(4.6 - (y / tall) * 3.4 - (Math.abs(d) / R) * 1.8), 1, 4)]);
-    }
-    b.outline(FIRE[0]);
-    return b.sprite(X, F);
-  });
+// pinta o calor das labaredas (flames.js) com as cores de fogo do jogo; reaproveita a mesma tela
+export function flameSprite(f) {
+  if (!f.sprite) {
+    f.pix = new Pix(f.w, f.h);
+    f.sprite = f.pix.sprite(f.ax, f.ay);
+    f.img = new ImageData(new Uint8ClampedArray(f.pix.d.buffer), f.w, f.h);
+  }
+  const { heat, pix: { d } } = f;
+  for (let i = 0; i < heat.length; i++) d[i] = heat[i] < 3 ? 0 : rgba(FIRE[heat[i] < 8 ? 0 : heat[i] < 14 ? 1 : heat[i] < 21 ? 2 : heat[i] < 29 ? 3 : 4]);
+  f.sprite.canvas.getContext('2d').putImageData(f.img, 0, 0);
+  return f.sprite;
 }
 
 // mancha de sangue no chão; as grandes são poças de quem morreu
