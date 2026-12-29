@@ -76,6 +76,7 @@ kbd { font: 700 11px/1 monospace; background: var(--ink); color: var(--gold); pa
 
 button:disabled { opacity: .45; cursor: default; }
 #panel p i[data-icon] { width: 18px; height: 18px; vertical-align: -4px; }
+#teste { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; }
 #side { position: fixed; top: 66px; right: 8px; bottom: 232px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
 #offers { display: grid; gap: 6px; width: 300px; flex: none; }
 #sheet { scrollbar-color: var(--edge) var(--ink); padding: 10px 14px 14px; min-height: 0; overflow-y: auto; }
