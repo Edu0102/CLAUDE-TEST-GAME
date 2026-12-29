@@ -18,6 +18,12 @@ Abra http://localhost:5173.
 - **Difícil:** rivais ganham 35% mais prata, crescem 35% mais rápido e atacam mais cedo.
 - **Viking:** Difícil com o Ragnarök desde o começo. A honra de todos cai enquanto ele dura. Fazer as pazes com todos os rivais que restam o encerra por 15 minutos; o próximo é definitivo.
 
+## Partidas salvas
+
+O jogo salva sozinho a cada 5 segundos, ao pausar e ao sair, e o menu mostra **Continuar**. Vencer, perder ou zarpar de novo apaga essa partida. Na pausa há mais 3 espaços para salvar à mão; esses só mudam quando você salva por cima.
+
+As partidas ficam no aparelho. Uma versão nova do jogo que muda o que a partida guarda não abre as antigas: elas somem do menu.
+
 ## Névoa de guerra
 
 Opcional no menu e sempre ligada no Viking. Você só vê o que está perto das suas tropas, navios e cidades. Lugares já visitados ficam escurecidos, com as cidades como você as viu pela última vez. Os rivais seguem a mesma regra: precisam explorar para achar você e decidem pelo que viram por último.
