@@ -1,9 +1,10 @@
 import { WEATHER } from './weather.js';
 import { settings, change, fitUi } from './settings.js';
-import { DT, TILE, W, H, CLANS, playAs, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH } from './config.js';
+import { DT, TILE, W, H, CLANS, playAs, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH, techTop } from './config.js';
 import {
-  createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall, drawable, orderFormation } from './sim.js';
+  createWorld, spawn, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall, drawable, orderFormation } from './sim.js';
 import { lengthOf, lineup } from './formation.js';
+import { spots } from './path.js';
 import { clearSprites } from './sprites.js';
 import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
@@ -358,7 +359,7 @@ addEventListener('keydown', (e) => {
     if (e.shiftKey) actions.save(digit); else actions.group(digit);
     return;
   }
-  const hire = { KeyQ: 'axe', KeyW: 'spear', KeyE: 'bow', KeyR: 'ship' }[e.code];
+  const hire = { KeyQ: 'axe', KeyW: 'spear', KeyE: 'bow', KeyZ: 'dane', KeyN: 'shield', KeyR: 'ship' }[e.code];
   if (hire) return hud.hire(hire);
   if (e.code === 'KeyA') actions.attack();
   else if (e.code === 'KeyD') actions.draw();
@@ -471,7 +472,7 @@ function onEvent(e) {
     sound.play('capture');
   } else if (e.type === 'research' && e.clan === 0) {
     const r = RESEARCH[e.id];
-    hud.toast(`${r.name} nível ${e.level}: ${r.hint(r.gain * e.level)}`, { color: '#f0c463' });
+    hud.toast(`${r.name}${techTop(e.id) > 1 ? ` nível ${e.level}` : ''}: ${r.hint(r.gain * e.level)}`, { color: '#f0c463' });
     sound.play('levelup');
   } else if (NEWS[e.type]) {
     const text = NEWS[e.type](e);
@@ -581,7 +582,26 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-const asked = Number(new URLSearchParams(location.search).get('seed'));
+const query = new URLSearchParams(location.search), asked = Number(query.get('seed'));
+// ?teste no endereço: botões que criam tropas na hora, sem custo, pesquisa nem limite
+if (query.has('teste')) {
+  const bar = document.createElement('div');
+  bar.id = 'teste';
+  bar.className = 'plate';
+  for (const type of ['dane', 'shield']) {
+    const b = document.createElement('button');
+    b.textContent = `+5 ${UNITS[type].plural}`;
+    b.onclick = () => {
+      b.blur(); // senão a barra de espaço clicaria de novo
+      if (!game.started || game.over) return;
+      const t = game.sel.find((e) => e.kind === 'town' && e.owner === 0) ?? townsOf(game.w, 0)[0];
+      actions.select(spots(game.w.map, t.region, t.tx, t.ty + 4, 5).map(([x, y]) => spawn(game.w, type, 0, x + 0.5, y + 0.5)));
+      r.center(t.x, t.y);
+    };
+    bar.append(b);
+  }
+  document.body.append(bar);
+}
 r.resize();
 newWorld(asked || anySeed());
 hud.title(start);

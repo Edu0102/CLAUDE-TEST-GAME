@@ -6,7 +6,7 @@ import { flowField, nextStep, lineClear, spots } from './path.js';
 import { lineup, lengthOf } from './formation.js';
 import { think } from './ai.js';
 import { initDiplomacy, tickDiplomacy, foe, surprise, trade, like, others, startDoom } from './diplomacy.js';
-import { initEconomy, tickEconomy, tech } from './economy.js';
+import { initEconomy, tickEconomy, tech, locked } from './economy.js';
 import { initFolk, tickFolk, staff, worked } from './folk.js';
 import { initStealth, tickStealth, visible } from './stealth.js';
 import { WEATHER, setWeather, tickWeather } from './weather.js';
@@ -202,8 +202,9 @@ export function orderFormation(w, units, path, queue = false) {
   if (!men.length) return 'Selecione tropas que estejam em terra';
   if (lengthOf(path) < 1) return 'Arraste no mapa para traçar a formação';
   if (path.filter(([x, y]) => landAt(w, x | 0, y | 0) === region).length * 2 < path.length) return 'Trace na ilha onde as tropas estão';
-  // machados e lanças na frente, arcos atrás
-  const line = men.toSorted((a, b) => (a.type === 'bow') - (b.type === 'bow'));
+  // escudos na frente, arcos atrás
+  const row = (u) => (u.type === 'shield' ? 0 : u.type === 'bow' ? 2 : 1);
+  const line = men.toSorted((a, b) => row(a) - row(b));
   const ranks = lineup(w.map, region, men, path);
   // caminhos compartilhados: um para cada 4 lugares da frente, senão seria um cálculo por tropa
   const posts = ranks[0].filter((_, i) => i % 4 === 0);
@@ -289,6 +290,7 @@ export function ferry(w, troops, region, x, y, target) {
 
 export function recruit(w, town, type) {
   const clan = w.clans[town.owner], cost = costOf(w, town, type);
+  if (locked(w, town.owner, type)) return `${UNITS[type].name}: libere em Recursos e pesquisas`;
   if (town.queue.length >= QUEUE_MAX) return 'Fila de recrutamento cheia';
   if (type === 'ship') { if (fleetSize(w, town.owner) >= SHIP_MAX) return `Limite de ${SHIP_MAX} drakkars`; } else if (popUsed(w, town.owner) >= popCap(w, town.owner)) return 'Sem espaço: suas cidades precisam crescer';
   if (clan.silver < cost) return 'Prata insuficiente';
@@ -348,9 +350,10 @@ export function recall(w, units) {
 // O que dá para treinar agora: { plan, n, cost, why }, com why explicando o que ficou de fora
 export function planTraining(w, o, type, n) {
   const room = townsOf(w, o).reduce((s, t) => s + QUEUE_MAX - t.queue.length, 0);
-  const space = Math.max(0, type === 'ship' ? SHIP_MAX - fleetSize(w, o) : popCap(w, o) - popUsed(w, o));
+  const shut = locked(w, o, type);
+  const space = shut ? 0 : Math.max(0, type === 'ship' ? SHIP_MAX - fleetSize(w, o) : popCap(w, o) - popUsed(w, o));
   let fit = Math.min(n, room, space);
-  let why = fit === n ? null : space <= room ? (type === 'ship' ? `limite de ${SHIP_MAX} drakkars` : 'limite de tropas') : 'filas cheias';
+  let why = shut ? 'falta a pesquisa, em Recursos' : fit === n ? null : space <= room ? (type === 'ship' ? `limite de ${SHIP_MAX} drakkars` : 'limite de tropas') : 'filas cheias';
   for (;; fit--) {
     const plan = splitOrder(w, o, fit);
     const cost = plan.reduce((s, p) => s + p.n * costOf(w, p.town, type), 0);
@@ -430,6 +433,7 @@ function capture(w, t, by) {
 
 function shoot(w, from, target, dmg, lit = false) {
   const d = Math.hypot(target.x - from.x, target.y - from.y);
+  dmg *= UNITS[target.type]?.pierced ?? 1;
   w.arrows.push({ x0: from.x, y0: from.y, x: from.x, y: from.y, target, dmg, lit, from: { owner: from.owner, unit: from }, t: 0, dur: Math.max(0.12, d / 13) });
   w.events.push({ type: 'arrow', x: from.x, y: from.y });
 }

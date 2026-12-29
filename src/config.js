@@ -30,6 +30,10 @@ export const UNITS = {
   axe: { name: 'Machado', plural: 'Machados', hp: 62, dmg: 9, range: 1.1, speed: 2.1, cd: 0.9, cost: 40, train: 7, beats: 'spear' },
   spear: { name: 'Lança', plural: 'Lanças', hp: 70, dmg: 8, range: 1.5, speed: 2.3, cd: 1, cost: 40, train: 7, beats: 'bow' },
   bow: { name: 'Arco', plural: 'Arcos', hp: 48, dmg: 9, range: 5, speed: 2.2, cd: 1.3, cost: 45, train: 8, beats: 'axe' },
+  // short: nome nos botões estreitos; needs: pesquisa que libera a tropa; pierced: quanto cada flecha fere.
+  // beats nulo, e não ausente: cidades e torres não têm tipo, e undefined === undefined daria a vantagem contra elas
+  dane: { name: 'Machado dinamarquês', short: 'Dinamarquês', plural: 'Machados dinamarqueses', hp: 110, dmg: 22, range: 1.4, speed: 1.9, cd: 1.3, cost: 75, train: 14, beats: null, needs: 'longaxes', pierced: 1.75, hint: 'Golpe pesado com as duas mãos, sem escudo: flechas o ferem 75% mais' },
+  shield: { name: 'Escudo grande', short: 'Escudo', plural: 'Escudos grandes', hp: 180, dmg: 6, range: 1.1, speed: 1.9, cd: 1, cost: 55, train: 10, beats: null, needs: 'shields', pierced: 0.4, hint: 'Aguenta muito e bate pouco: flechas o ferem 60% menos' },
   ship: { name: 'Drakkar', plural: 'Drakkars', hp: 240, dmg: 8, range: 5.5, speed: 4, cd: 1.1, cost: 90, train: 14, cap: 10 },
 };
 export const BONUS = 1.75;
@@ -76,7 +80,8 @@ export const RATE = 0.25;
 // Produção básica de cada estoque por segundo: 3 por minuto com a primeira cidade, 1,5 a mais por cidade extra
 export const BASIC = { first: 0.05, more: 0.025 };
 export const TECH_MAX = 3;
-// gain por nível; main paga todos os níveis, second entra do nível 2 em diante
+// gain por nível; main paga todos os níveis, second entra do nível 2 em diante.
+// Com cost fixo, a pesquisa tem um nível só e libera uma tropa
 export const RESEARCH = {
   forge: { name: 'Forja', main: 'iron', second: 'timber', gain: 0.12, hint: (n) => `Treinamento ${Math.round(n * 100)}% mais rápido` },
   blades: { name: 'Lâminas', main: 'iron', second: 'fertile', gain: 0.08, hint: (n) => `+${Math.round(n * 100)}% de dano das tropas` },
@@ -84,4 +89,7 @@ export const RESEARCH = {
   sails: { name: 'Velas', main: 'timber', second: 'fertile', gain: 0.12, hint: (n) => `Drakkars ${Math.round(n * 100)}% mais rápidos` },
   barns: { name: 'Celeiros', main: 'fertile', second: 'timber', gain: 6, hint: (n) => `+${Math.round(n)} tropas no limite` },
   feasts: { name: 'Banquetes', main: 'fertile', second: 'iron', gain: 0.15, hint: (n) => `Cidades crescem ${Math.round(n * 100)}% mais rápido` },
+  longaxes: { name: 'Machado dinamarquês', cost: { silver: 150, iron: 40, timber: 20 }, gain: 1, hint: () => 'Libera a tropa de golpe pesado, fraca contra flechas' },
+  shields: { name: 'Escudo grande', cost: { silver: 120, timber: 40, fertile: 20 }, gain: 1, hint: () => 'Libera a tropa resistente, que segura a frente e as flechas' },
 };
+export const techTop = (id) => (RESEARCH[id].cost ? 1 : TECH_MAX);

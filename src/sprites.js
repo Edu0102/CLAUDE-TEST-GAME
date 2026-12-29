@@ -21,7 +21,7 @@ const FIRE = ['#9c2f2b', '#d4552f', '#f08a35', '#ffc24d', '#fff0a8'];
 const SEA = ['#132742', '#183553', '#1f4765', '#2a6078', '#3f808b', '#66a5a1'];
 const FOAM = '#d9ece4';
 const SKIN = ['#8a5148', '#c38467', '#ebb891'];
-const BEARD = { axe: ['#8c4526', '#c96d33', '#e8974a'], spear: ['#9a7036', '#d6a94d', '#f0d482'], bow: ['#432e2c', '#694434', '#8d6042'] };
+const BEARD = { axe: ['#8c4526', '#c96d33', '#e8974a'], spear: ['#9a7036', '#d6a94d', '#f0d482'], bow: ['#432e2c', '#694434', '#8d6042'], dane: ['#6b6258', '#a39a8c', '#d3cbbb'], shield: ['#3a2a2a', '#5c3d33', '#7d5642'] };
 
 const memoAll = new Map();
 export const clearSprites = () => memoAll.clear(); // as cores dos clãs mudaram
@@ -873,6 +873,8 @@ const BODY = {
   axe: ['n.......n.', 'nn.hHh.nn.', '.nhHHhhn..', '.hHHhhhk..', '.GGGGGGg..', '.bSSeSeS..', '.bBSSSSS..', '.bBBBBBB..', 'FFCbBBCFf.', 'LCCCbCCCc.', 'LCCCCCCcc.', '.WWWGWWw..', 'LCCCCCCc..'],
   spear: ['.LLLC.....', 'LLCCk.....', '.C.hHh....', '..hHHhk...', '.hHHhhhk..', '.GGGGGGg..', '.bSSeSeS..', '.bBSSSSS..', 'cMbBBBBMm.', 'cLCbBBCCc.', 'cLCCbCCCc.', 'cWWWGWWw..', 'cLCCCCCc..'],
   bow: ['..CC......', '.LCCCc....', '.LCCCCCc..', 'LCCCCCCcc.', 'LCcccccCc.', 'CCcSeSeS..', '.CcSSSSS..', '.ccBBBBb..', '.CCcBBcCc.', '.QCCCCCQq.', '.QQCCCQQq.', '.WWWGWWw..', '.CCCCCcc..'],
+  shield: ['..........', '...hHHh...', '..hHHhhk..', '.hHHhhhkk.', '.GGGGGGGg.', '.hSSeSeSh.', '.hBSSSSSh.', '.CbBBBBbc.', 'LCCbBBCCcc', 'LCCCbCCCcc', 'LCCCCCCCcc', '.WWWGWWWw.', 'LCCCCCCCcc'],
+  dane: ['....hH....', '...hHHh...', '..hHHHhk..', '.hHHHhhhk.', '.kGGGGGGk.', '.bSGeGeG..', '.bBSSSSS..', 'LCBBBBBBc.', 'LCbBBBBbcc', 'LCCbBBbCcc', 'LCCCbCCCc.', '.WWWGWWw..', 'mMhMhMhm..'],
 };
 const LEGS = {
   idle: ['..PP.Pp...', '..PP.Pp...', '..OO.OOo..'],
@@ -959,6 +961,19 @@ function manPix(type, c, frame) {
       b.art(hx + 1, hy - 10, ['.HH.', 'hHHH', 'hHHH', '.HH.', '..H.'], { H: STEEL[4], h: STEEL[2] });
     }
     shield(b, x + 1 + lean, y + 11, 3.6, c);
+  } else if (type === 'shield') { // machadinha atrás, escudo cobrindo quase o corpo todo
+    if (hit) { b.line(hx - 1, hy - 1, hx + 5, hy - 2, WOOD[4]); b.art(hx + 4, hy - 3, ['HH', 'HH', 'hH', '.h'], { H: STEEL[4], h: STEEL[2] }); }
+    else { b.line(x, hy + 3, x - 1, y + 2, WOOD[4]); b.art(x - 4, y, ['HHh', 'HHh', 'Hh.'], { H: STEEL[4], h: STEEL[2] }); }
+    shield(b, x + 6 + lean * 2, y + 11, 5.2, c);
+  } else if (type === 'dane') { // cabo longo nas duas mãos, sem escudo
+    if (hit) {
+      b.line(hx - 6, hy + 2, hx + 9, hy - 2, WOOD[4]);
+      b.art(hx + 7, hy - 3, ['.hHh..', 'hHHHh.', 'HHHHHH', 'HHHHHH', '.HHHH.'], { H: STEEL[4], h: STEEL[2] });
+    } else {
+      b.line(hx - 4, F - 3, hx + 3, y - 5, WOOD[4]);
+      b.art(hx + 3, y - 7, ['..HH.', 'hHHHH', 'hHHHH', 'hHHHH', '..HHH', '...H.'], { H: STEEL[4], h: STEEL[2] });
+    }
+    b.set(hx - 3, hy + 2, SKIN[2]);
   } else if (type === 'spear') {
     if (hit) {
       b.line(ax - 7, hy + 1, ax + 14, hy - 2, WOOD[4]);
@@ -976,7 +991,7 @@ function manPix(type, c, frame) {
   b.set(hx - (type === 'bow' && hit ? 3 : 0), hy, SKIN[2]);
   b.set(hx, hy - (type === 'bow' ? 1 : 0), SKIN[2]);
   b.outline();
-  if (hit && type === 'axe') b.under(() => { // rastro do golpe
+  if (hit && (type === 'axe' || type === 'dane')) b.under(() => { // rastro do golpe
     for (let a = -1.35; a < 0.1; a += 0.05) for (const r of [10, 11]) b.set(ax + 3 + Math.cos(a) * r, hy + 1 + Math.sin(a) * r, r === 10 ? 0x99f2f6f2 : 0xddf2f6f2);
   });
   b.under(() => b.ell(ax + 0.5, F, 7, 2, SHADOW));
@@ -1047,6 +1062,8 @@ const ICONS = {
   axe(b) { b.rect(5, 1, 1, 14, WOOD[4]); b.rect(6, 1, 1, 14, WOOD[2]); b.poly([[7, 4], [11, 1], [13, 1], [14, 6], [13, 11], [11, 11], [10, 8], [7, 7]], (x) => STEEL[x > 11 ? 4 : x > 8 ? 2 : 1]); b.rect(4, 4, 1, 4, STEEL[1]); },
   spear(b) { b.line(2, 14, 10, 6, WOOD[4]); b.line(3, 14, 11, 6, WOOD[2]); b.poly([[14, 1], [14, 5], [11, 8], [8, 5], [11, 2]], (x, y) => STEEL[x + y > 16 ? 2 : 4]); b.line(7, 7, 9, 9, FIRE[1]); },
   bow(b) { for (let a = -1.45; a <= 1.45; a += 0.05) { b.set(5 + Math.cos(a) * 7, 7.5 + Math.sin(a) * 6.6, WOOD[4]); b.set(4 + Math.cos(a) * 7, 7.5 + Math.sin(a) * 6.6, WOOD[2]); } b.line(5, 1, 5, 14, CREAM[3]); b.line(1, 7, 14, 7, CREAM[4]); b.rect(1, 6, 2, 3, FIRE[1]); b.rect(13, 6, 1, 3, STEEL[3]); },
+  dane(b) { b.line(2, 15, 8, 1, WOOD[4]); b.line(3, 15, 9, 1, WOOD[2]); b.poly([[8, 4], [12, 0], [15, 1], [15, 11], [12, 11], [7, 7]], (x) => STEEL[x > 13 ? 4 : x > 10 ? 3 : 1]); b.rect(9, 5, 2, 1, GOLD[3]); },
+  shield(b) { b.ell(7.5, 7.5, 7, 7, WOOD[1]); b.ell(7.5, 7.5, 6, 6, (x, y) => ((x < 8) === (y < 8) ? CREAM[3] : FIRE[0])); b.ell(7.5, 7.5, 2.4, 2.4, STEEL[1]); b.ell(7, 7, 1.4, 1.4, STEEL[4]); },
   ship(b) { b.rect(4, 2, 8, 6, (x) => (((x / 2) | 0) % 2 ? CREAM[3] : FIRE[1])); b.rect(7, 1, 1, 10, WOOD[3]); b.poly([[1, 9], [14, 9], [11, 13], [4, 13]], (x, y) => WOOD[y < 10 ? 4 : 3 - (y % 2)]); b.rect(1, 6, 2, 4, WOOD[4]); b.rect(13, 5, 2, 5, WOOD[4]); },
   attack(b) { blade(b, 13, 1, 5, 9); b.line(12, 1, 5, 8, STEEL[3]); b.line(2, 7, 8, 13, GOLD[3]); b.line(4, 11, 1, 14, WOOD[3]); },
   stop(b) { b.poly([[5, 1], [10, 1], [14, 5], [14, 10], [10, 14], [5, 14], [1, 10], [1, 5]], (x, y) => FIRE[x + y < 12 ? 1 : 0]); b.rect(4, 7, 8, 2, CREAM[4]); },

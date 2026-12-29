@@ -1,4 +1,4 @@
-import { STOCKS, RESEARCH, TECH_MAX, RATE, BASIC, NEUTRAL } from './config.js';
+import { STOCKS, RESEARCH, UNITS, techTop, RATE, BASIC, NEUTRAL } from './config.js';
 import { worked } from './folk.js';
 import { WEATHER } from './weather.js';
 import { relation, like, others } from './diplomacy.js';
@@ -27,10 +27,11 @@ export function tickEconomy(w, dt) {
 // ---------- pesquisa ----------
 // ganho total de uma pesquisa para o clã: 0,12 no nível 1, 0,24 no 2...
 export const tech = (w, o, id) => (o === NEUTRAL ? 0 : w.clans[o].tech[id] * RESEARCH[id].gain);
+export const locked = (w, o, type) => o !== NEUTRAL && !!UNITS[type].needs && !w.clans[o].tech[UNITS[type].needs];
 
 export function researchCost(w, o, id) {
-  const { main, second } = RESEARCH[id], level = w.clans[o].tech[id];
-  return level >= TECH_MAX ? null : { [main]: 30 * (level + 1), ...(level ? { [second]: 30 * level } : {}) };
+  const { main, second, cost } = RESEARCH[id], level = w.clans[o].tech[id];
+  return level >= techTop(id) ? null : cost ?? { [main]: 30 * (level + 1), ...(level ? { [second]: 30 * level } : {}) };
 }
 export const missing = (w, o, cost) => Object.entries(cost).filter(([k, n]) => have(w, o, k) < n).map(([k, n]) => [k, n - have(w, o, k)]);
 
@@ -99,22 +100,24 @@ export function answerTrade(w, f, yes) {
 
 // ---------- IA ----------
 const WISH = {
-  agressivo: ['blades', 'forge', 'barns', 'sails', 'feasts', 'walls'],
-  expansionista: ['feasts', 'barns', 'forge', 'sails', 'blades', 'walls'],
-  defensivo: ['walls', 'forge', 'blades', 'feasts', 'barns', 'sails'],
+  agressivo: ['blades', 'longaxes', 'forge', 'barns', 'shields', 'sails', 'feasts', 'walls'],
+  expansionista: ['feasts', 'barns', 'shields', 'forge', 'longaxes', 'sails', 'blades', 'walls'],
+  defensivo: ['walls', 'shields', 'forge', 'blades', 'feasts', 'longaxes', 'barns', 'sails'],
 };
 
 export function manage(w, me, style) {
   const clan = w.clans[me];
   // sobe tudo por igual: primeiro o nível mais baixo, na ordem de gosto do clã
-  const open = WISH[style].filter((id) => clan.tech[id] < TECH_MAX).sort((a, b) => clan.tech[a] - clan.tech[b]);
+  const open = WISH[style].filter((id) => clan.tech[id] < techTop(id)).sort((a, b) => clan.tech[a] - clan.tech[b]);
   const ready = open.find((id) => !missing(w, me, researchCost(w, me, id)).length);
   if (ready) { clan.studied = w.time; return research(w, me, ready); }
   if (!open.length || w.time < (clan.tradeAt ?? 0)) return null;
   clan.tradeAt = w.time + 20;
 
   // compra o que falta para a pesquisa mais próxima de sair, com prata de sobra
-  const [need] = open.map((id) => missing(w, me, researchCost(w, me, id))).sort((a, b) => a.reduce((s, m) => s + m[1], 0) - b.reduce((s, m) => s + m[1], 0));
+  const [need] = open.map((id) => missing(w, me, researchCost(w, me, id)).filter(([k]) => k !== 'silver')).sort((a, b) => a.reduce((s, m) => s + m[1], 0) - b.reduce((s, m) => s + m[1], 0));
+  // só falta prata: segura a das tropas até dar
+  if (!need.length) { clan.saving = w.time + 21; return null; }
   const k = need[0][0];
   const friends = others(w, me).filter((o) => !refuses(w, me, o) && !refuses(w, o, me));
   const n = Math.min(20, Math.ceil(need[0][1] / LOT) * LOT, Math.floor(Math.max(0, ...friends.map((o) => have(w, o, k))) / LOT) * LOT);
