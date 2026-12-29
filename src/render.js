@@ -2,6 +2,7 @@ import { visible } from './stealth.js';
 import { TILE, W, H, FOREST, ROCK, DEEP, SHALLOW, SAND, LEVELS, UNITS, RESOURCES, clanOf } from './config.js';
 import { hash2, idx } from './map.js';
 import { maxHp } from './sim.js';
+import { settings } from './settings.js';
 import { relation } from './diplomacy.js';
 import { statsOf, nextTower } from './towers.js';
 import { RITES, WARN } from './rituals.js';
@@ -176,7 +177,7 @@ export function createRenderer(canvas, overlay) {
   // ---------- partículas ----------
   // sangue de tropas e cidadãos; drakkars e cidades não sangram
   function bleed(e, dead) {
-    if (!seen(e.x, e.y, 12)) return;
+    if (!settings.blood || !seen(e.x, e.y, 12)) return;
     burst(e.x, e.y, dead ? 16 : 5, RED, 42, dead ? 0.7 : 0.45, 130);
     if (!dead && Math.random() > 0.12) return;
     const s = art.stainSprite(dead, (Math.random() * 6) | 0);
@@ -194,7 +195,7 @@ export function createRenderer(canvas, overlay) {
     if (fog && e.x !== undefined && !fog.sees(e.x, e.y)) return;
     const body = e.type === 'hit' ? e.target : e.type === 'death' ? e.unit : e.type === 'slain' ? e.folk : null;
     if (body && body.kind !== 'town' && body.kind !== 'tower' && body.type !== 'ship') bleed(e, e.type !== 'hit');
-    if (e.type === 'hit') burst(e.x, e.y, e.target.kind.startsWith('tow') ? 4 : 3, e.target.kind.startsWith('tow') ? ['#b98a52', '#7d5a3a', '#d9c08c'] : e.target.type === 'ship' ? ['#a9733f', '#e8d4a0'] : ['#c9412f', '#f6e3b8'], 34, 0.35);
+    if (e.type === 'hit') burst(e.x, e.y, e.target.kind.startsWith('tow') ? 4 : 3, e.target.kind.startsWith('tow') ? ['#b98a52', '#7d5a3a', '#d9c08c'] : e.target.type === 'ship' ? ['#a9733f', '#e8d4a0'] : [settings.blood ? '#c9412f' : '#b8ab8c', '#f6e3b8'], 34, 0.35);
     else if (e.type === 'death') {
       const u = e.unit;
       ghosts.push({ s: art.unitSprite(u.type, u.owner, 'idle', u.flip), x: u.x * TILE, y: u.y * TILE, t: 0, ship: u.type === 'ship' });
@@ -375,7 +376,7 @@ export function createRenderer(canvas, overlay) {
     for (const t of allTowns) if (seen(t.dock.lx, t.dock.ly, 4)) put(art.dockSprite(t.dock.wx - t.dock.lx, t.dock.wy - t.dock.ly, toil(time, 8, t.id * 5)), t.dock.lx * TILE + 8, t.dock.ly * TILE + 8);
 
     stains = stains.filter((m) => world.time - m.at < STAIN_LIFE);
-    for (const m of stains) {
+    if (settings.blood) for (const m of stains) {
       if (!seen(m.x / TILE, m.y / TILE)) continue;
       g.globalAlpha = 0.85 * Math.min(1, (STAIN_LIFE - world.time + m.at) / 12);
       put(m.s, m.x, m.y);

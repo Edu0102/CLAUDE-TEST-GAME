@@ -3,6 +3,7 @@ import { maxHp, popCap, popUsed, fleetSize, income, costOf, townIncome, growth, 
 import { wars, relation, declareWar, propose, sendTribute, answer, foe, unsettled, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
 import { have, yieldOf, research, researchCost, missing, refuses, priceToBuy, priceToSell, buy, sell, answerTrade } from './economy.js';
 import { jobs } from './folk.js';
+import { settings, SIZES } from './settings.js';
 import { RANKS, DRILL, drills, ranksOf } from './veterans.js';
 import { ALTAR, statsOf, build, towersOf, nextTower } from './towers.js';
 import { RITES, devotion, ritesOf, FAITH, altarOf, faithRate, barred, offerFood } from './rituals.js';
@@ -407,7 +408,47 @@ export function createHud(game, actions) {
     b.onclick = onGo;
     const menu = $('card').querySelector('[data-menu]');
     if (menu) menu.onclick = actions.menu;
+    const conf = $('card').querySelector('[data-config]');
+    if (conf) conf.onclick = config;
     b.focus();
+  }
+  const CONFIG = `<button class="cmd" data-config="1">${img('config')}Configurações</button>`;
+  // janela por cima do menu: fechar não perde o que já foi escolhido nele
+  const box = $('config');
+  function config() {
+    const slider = (key, name) => `<label class="slide"><span>${name}</span><input type="range" data-set="${key}" min="0" max="100" step="5" value="${Math.round(settings[key] * 100)}"><output>${Math.round(settings[key] * 100)}%</output></label>`;
+    box.innerHTML = `<h1>Configurações</h1>
+      <div class="slide" role="group" aria-label="Tamanho da interface"><span>Interface</span><div class="row">${SIZES.map(([k, n]) => `<button data-ui="${k}">${n}</button>`).join('')}</div></div>
+      <p data-fit></p>
+      ${slider('fx', 'Sons')}${slider('music', 'Música')}
+      <p data-muted></p>
+      <label class="check"><input type="checkbox" data-blood ${settings.blood ? 'checked' : ''}><span><b>Sangue</b><small>Respingos nas batalhas e manchas no chão</small></span></label>
+      <div class="row"><button class="big">Fechar</button></div>`;
+    box.querySelector('.big').onclick = () => box.close();
+    const sync = () => {
+      for (const b of box.querySelectorAll('[data-ui]')) { const on = +b.dataset.ui === settings.ui; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+      box.querySelector('[data-fit]').textContent = game.ui < settings.ui ? 'Nesta tela a interface não cabe maior que isso.' : '';
+      box.querySelector('[data-muted]').innerHTML = game.sound.muted ? `O jogo está mudo. <button data-unmute="1">Ligar o som</button>` : '';
+    };
+    box.onclick = (e) => {
+      const { ui, unmute } = e.target.dataset;
+      if (ui) actions.set('ui', +ui);
+      if (unmute) actions.mute();
+      if (ui || unmute) sync();
+    };
+    box.oninput = (e) => {
+      const { set } = e.target.dataset;
+      if (!set) return actions.set('blood', e.target.checked);
+      e.target.nextElementSibling.textContent = `${e.target.value}%`;
+      actions.set(set, e.target.value / 100);
+    };
+    // ao soltar o controle, um golpe mostra o volume novo
+    box.onchange = (e) => { if (e.target.dataset.set === 'fx') game.sound.play('hit'); };
+    box.onkeydown = (e) => e.stopPropagation(); // setas e Esc são da janela, não do jogo
+    box.onclose = () => actions.configuring(false);
+    sync();
+    actions.configuring(true);
+    box.showModal();
   }
   const MENU = '<button data-menu="1">Menu principal</button>';
   const title = (go) => {
@@ -420,7 +461,7 @@ export function createHud(game, actions) {
       <fieldset class="modes houses"><legend>Seu clã</legend>${HOUSES.map((c) => `<label style="--c:${c.color}"><input type="radio" name="cla" value="${c.id}" ${c.id === clan ? 'checked' : ''}><span>${img(c.id)}<b>${c.name.replace(/^Clã d[oa] /, '')}</b><small>${c.about}</small></span></label>`).join('')}</fieldset>
       <fieldset class="modes"><legend>Dificuldade</legend>${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="modo" value="${k}" ${k === now ? 'checked' : ''}><span>${img(m.icon)}<b>${m.name}</b><small>${m.hint}</small></span></label>`).join('')}</fieldset>
       <label class="check"><input type="checkbox" name="nevoa"><span><b>Névoa de guerra</b><small data-fog></small></span></label>
-      <div class="row"><button class="big">Zarpar</button></div>
+      <div class="row"><button class="big">Zarpar</button>${CONFIG}</div>
       <details><summary>Como jogar</summary><p>${img('axe')} vence ${img('spear')} vence ${img('bow')} vence ${img('axe')}</p>${HELP()}</details>`, () => {
       localStorage.setItem('modo', mode());
       const house = $('card').querySelector('[name=cla]:checked').value;
@@ -438,7 +479,7 @@ export function createHud(game, actions) {
     fog.onchange = () => localStorage.setItem('nevoa', fog.checked ? '1' : '');
     sync();
   };
-  const pause = (go) => show(`<h1>Pausado</h1>${HELP()}<div class="row"><button class="big">Continuar</button>${MENU}</div>`, go);
+  const pause = (go) => show(`<h1>Pausado</h1>${HELP()}<div class="row"><button class="big">Continuar</button>${CONFIG}${MENU}</div>`, go);
   const end = (won, go) => show(`<h1>${won ? 'O arquipélago é seu' : 'Seu clã caiu'}</h1><p>${won ? `Todos os clãs caíram em ${clock(game.w.time)}` : `Você resistiu por ${clock(game.w.time)}`}, na dificuldade ${MODES[game.w.mode].name}.</p>
     <table><thead><tr><th>Clã</th><th>Cidades</th><th>Conquistas</th><th>Inimigos mortos</th><th>Perdas</th></tr></thead><tbody>${CLANS.map((c, i) => {
       const s = game.w.clans[i].stats;

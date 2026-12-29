@@ -175,6 +175,14 @@ Mandar tropas para outra ilha chama sozinho um drakkar livre: elas embarcam, atr
 
 Para repetir um mapa, use `?seed=6` no endereço.
 
+## Configurações
+
+O botão **Configurações** fica na tela inicial e no menu de pausa (`P`). As escolhas ficam guardadas no aparelho.
+
+- **Interface:** Pequena, Normal, Grande ou Enorme. Em telas pequenas, o aumento para no que cabe.
+- **Sons** e **Música:** um volume para cada. O vento e os tambores contam como música. O botão de som (`M`) continua silenciando tudo.
+- **Sangue:** desligado, somem os respingos e as manchas no chão.
+
 ## Desenvolver
 
 `npm test` roda os testes. `node tools/simular.mjs 1 2 3` joga partidas só de IAs e mostra quem vence, para ajustar o equilíbrio; `MODO=viking` antes do comando muda a dificuldade. `/tools/arte.html` mostra todos os desenhos.

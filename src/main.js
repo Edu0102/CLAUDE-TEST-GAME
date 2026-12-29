@@ -1,4 +1,5 @@
 import { WEATHER } from './weather.js';
+import { settings, change, fitUi } from './settings.js';
 import { DT, TILE, W, H, CLANS, playAs, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH } from './config.js';
 import {
   createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall, drawable, orderFormation } from './sim.js';
@@ -88,6 +89,12 @@ const actions = {
   },
   speed() { game.speed = game.speed === 1 ? 2 : game.speed === 2 ? 3 : 1; },
   mute() { game.sound.toggleMute(); },
+  set(key, value) {
+    change(key, value);
+    if (key === 'ui') scale(); else if (key !== 'blood') game.sound.mix();
+  },
+  // com as configurações abertas o som toca mesmo na pausa, para ouvir o volume escolhido
+  configuring(open) { game.sound.setPaused(!open && game.paused); },
   pause() {
     if (!game.started || game.over) return;
     game.paused = !game.paused;
@@ -209,6 +216,16 @@ const tileAt = (e) => r.toTile(e.clientX, e.clientY);
 let pan = null, lastClick = { t: 0, id: 0 };
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+// tamanho da interface; as classes trocam o topo para a versão compacta conforme o espaço que sobra
+function scale() {
+  game.ui = fitUi(settings.ui, innerWidth, innerHeight);
+  const root = document.documentElement, room = innerWidth / game.ui;
+  root.style.setProperty('--ui', game.ui);
+  root.classList.toggle('slim', room <= 1180);
+  root.classList.toggle('tiny', room <= 900);
+}
+addEventListener('resize', scale);
+scale();
 const live = () => game.started && !game.paused && !game.over;
 canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch' || !live()) return;

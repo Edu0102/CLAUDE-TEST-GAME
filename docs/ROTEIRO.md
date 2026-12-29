@@ -5,6 +5,7 @@
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
 - **Veteranos** (`feat/veteranos`): tropas ganham níveis por abates ou treino em cidade Militar, com divisas no mapa.
+- **Configurações** (`feat/configuracoes`, por cima dos veteranos): tamanho da interface, volume dos sons e da música, sangue ligado ou desligado.
 
 ## Ideias para depois
 
