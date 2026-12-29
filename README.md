@@ -149,7 +149,7 @@ Três tropas ficam fora desse triângulo e precisam ser liberadas no painel `X`,
 |---|---|---|---|
 | Machado dinamarquês | 150 prata, 40 ferro, 20 madeira | 85 prata | Vence qualquer tropa corpo a corpo uma contra uma. Sem escudo: flechas o ferem 75% mais |
 | Escudo grande | 120 prata, 40 madeira, 20 comida | 60 prata | Muita vida e pouco dano; flechas o ferem 60% menos. Fica à frente na formação |
-| Guarda Skadi | 150 prata, 50 madeira, 20 ferro | 90 prata | Alcance de 14 tiles, de uma praia à outra. Na própria ilha acerta qualquer inimigo; em outra ilha, só quem está na areia. Não acerta navios |
+| Guarda Skadi | 150 prata, 50 madeira, 20 ferro | 110 prata | Alcance de 14 tiles, de uma praia à outra. Na própria ilha acerta qualquer inimigo; em outra ilha, só quem está na areia. Não acerta navios |
 
 "Flechas" são as de arcos, cidades, torres e drakkars.
 
