@@ -230,7 +230,7 @@ export function createRenderer(canvas, overlay) {
       if (seen(e.x, e.y) && !calm.matches) shake = 0.25;
     } else if (e.type === 'wreck') {
       if (e.n) toss(e, e.thief, 30);
-      burst(e.x, e.y, 34, ['#9a7046', '#50352f', '#d9c9a4', ...(e.n ? ['#ffd36b', '#fdeb9e'] : [])], 60, 0.9);
+      burst(e.x, e.y, 34, ['#9a7046', '#50352f', '#d9c9a4', ...(e.n ? ['#d6e2ec', '#ffffff'] : [])], 60, 0.9);
     } else if (e.type === 'stow') toss(e.from, e.ship, 26, e.n);
     else if (e.type === 'spoils') toss(e, e.town, 40, e.n, 1.1);
     else if (e.type === 'landed') {
@@ -302,20 +302,10 @@ export function createRenderer(canvas, overlay) {
     });
   }
 
-  // Pilhagem sem palavras: o que dá para roubar, por onde a prata vai e quanto já está no navio
+  // Pilhagem sem palavras: o que dá para roubar e quanto já está no navio
   const purse = art.iconSprite('tribute');
   function plunder(state, allUnits, allTowns, dt, time) {
     const hop = (i) => (calm.matches ? 0 : Math.round(Math.abs(Math.sin(time * 3 + i)) * 4));
-    // pontos dourados que correm de a até b
-    const trail = (a, b, color) => {
-      const dx = b.x - a.x, dy = b.y - a.y, n = Math.hypot(dx, dy);
-      for (let d = calm.matches ? 0 : (time * 2) % 1; d < n; d++) {
-        const x = Math.round((a.x + (dx * d) / n) * TILE), y = Math.round((a.y + (dy * d) / n) * TILE);
-        g.fillStyle = '#141a28'; g.fillRect(x - 1, y - 1, 7, 5);
-        g.fillStyle = color; g.fillRect(x, y, 5, 3);
-      }
-    };
-    const port = (t) => ({ x: t.dock.wx + 0.5, y: t.dock.wy + 0.5 });
     const ships = allUnits.filter((u) => u.type === 'ship');
     // saco sobre cada casa que ainda tem prata: ao escolher o alvo e enquanto a cidade é pilhada
     const prey = new Set(ships.filter((s) => s.order?.type === 'haven').map((s) => s.order.town));
@@ -323,16 +313,12 @@ export function createRenderer(canvas, overlay) {
       if (!seen(t.x, t.y, 9) || !(prey.has(t.real ?? t) || (state.attack === 'raid' && t.owner > 0 && relation(world, 0, t.owner).state === 'war'))) continue;
       for (let i = 0; i < housesOf(t); i++) if (!fallen(t, i)) put(purse, (t.plots[i][0] + 1) * TILE, t.plots[i][1] * TILE - 8 - hop(i));
     }
-    for (const u of allUnits) if (u.owner === 0 && u.loot && u.order?.ship?.hp > 0) trail(u, u.order.ship, '#ffd36b');
     for (const s of ships) {
-      const home = s.order?.home ?? s.order?.then?.home;
-      // sua rota de fuga em dourado; a de quem leva a sua prata em vermelho
-      if (home && (s.owner === 0 || s.robbed === 0) && s.loot) trail(s, port(home), s.owner === 0 ? '#ffd36b' : '#ff5b45');
       if ((!s.loot && s.order?.type !== 'haven') || !seen(s.x, s.y, 4)) continue;
       const x = Math.round(s.x * TILE), y = Math.round(s.y * TILE) - 60, w = 40;
       g.fillStyle = '#141a28'; g.fillRect(x - w / 2 - 1, y - 4, w + 2, 9);
       g.fillStyle = '#3a4263'; g.fillRect(x - w / 2, y - 3, w, 7);
-      g.fillStyle = '#ffd36b'; g.fillRect(x - w / 2, y - 3, Math.round(w * Math.min(1, s.loot / PLUNDER.hold)), 7);
+      g.fillStyle = '#d6e2ec'; g.fillRect(x - w / 2, y - 3, Math.round(w * Math.min(1, s.loot / PLUNDER.hold)), 7);
       g.fillStyle = '#141a28'; for (const k of [1, 2]) g.fillRect(x - w / 2 + Math.round((w * k) / 3), y - 3, 1, 7);
       put(purse, x - w / 2 - 6, y);
     }
@@ -340,14 +326,14 @@ export function createRenderer(canvas, overlay) {
     for (const c of world.chests) {
       if (!seen(c.x, c.y, 3) || (fog && !fog.sees(c.x, c.y))) continue;
       const r = 6 + Math.round((18 * Math.max(0, c.until - world.time)) / PLUNDER.float);
-      g.drawImage(ring(r, '#ffd36b'), Math.round(c.x * TILE) - r, Math.round(c.y * TILE) - Math.round(r * 0.55));
+      g.drawImage(ring(r, '#d6e2ec'), Math.round(c.x * TILE) - r, Math.round(c.y * TILE) - Math.round(r * 0.55));
       put(purse, c.x * TILE, c.y * TILE - 22 - hop(0));
     }
     for (const s of sacks) {
       s.t += dt;
       const p = Math.min(1, s.t / s.life), x = s.x + (s.to.x - s.x) * p, y = s.y + (s.to.y - s.y) * p;
       if (p < 1) put(purse, x * TILE, y * TILE - 10 - Math.sin(p * Math.PI) * s.lift);
-      else if (!s.done) { s.done = true; if (!fog || fog.sees(s.to.x, s.to.y)) burst(s.to.x, s.to.y - 1, 12, ['#ffd36b', '#fdeb9e', '#dff4ff'], 34, 0.7, 20); }
+      else if (!s.done) { s.done = true; if (!fog || fog.sees(s.to.x, s.to.y)) burst(s.to.x, s.to.y - 1, 12, ['#d6e2ec', '#ffffff', '#9fb3c8'], 34, 0.7, 20); }
     }
     sacks = sacks.filter((s) => s.t < s.life + (s.n ? 1 : 0));
   }
@@ -381,7 +367,7 @@ export function createRenderer(canvas, overlay) {
     // o ladrão leva o saco erguido e pinga moedas; no navio, um saco no convés a cada terço da carga
     if (u.loot && ship) for (let i = 0; i < Math.ceil(Math.min(3, (u.loot * 3) / PLUNDER.hold)); i++) put(purse, x - 14 + i * 13, y + bob - 6);
     else if (u.loot) put(purse, x, y - 40);
-    if (u.loot && u.moving && !calm.matches && Math.random() < 0.12) bits.push({ x, y: y - (ship ? 2 : 10), vx: 0, vy: -8, g: 50, t: 0, life: 0.8, c: '#ffd36b', s: 2 });
+    if (u.loot && u.moving && !calm.matches && Math.random() < 0.12) bits.push({ x, y: y - (ship ? 2 : 10), vx: 0, vy: -8, g: 50, t: 0, life: 0.8, c: '#d6e2ec', s: 2 });
     if (ship && u.moving && Math.random() < 0.3) bits.push({ x: x + (u.flip ? 18 : -18), y: y + 3 + Math.random() * 5, vx: 0, vy: 0, g: 0, t: 0, life: 0.9, c: '#a9d6d6', s: 1 });
     g.globalAlpha = 1;
   }
@@ -763,7 +749,7 @@ export function createRenderer(canvas, overlay) {
       const [x, y] = toScreen(u.x, u.y);
       label(`${u.cargo.length}/${UNITS.ship.cap}`, x, y - 45 * view.zoom, waiting ? '#ffe08a' : '#ffffff', 13);
     }
-    for (const s of sacks) if (s.done && s.n) { const [x, y] = toScreen(s.to.x, s.to.y); label(`+${s.n}`, x, y - (48 + (s.t - s.life) * 16) * view.zoom, '#ffe08a', 16); }
+    for (const s of sacks) if (s.done && s.n) { const [x, y] = toScreen(s.to.x, s.to.y); label(`+${s.n}`, x, y - (48 + (s.t - s.life) * 16) * view.zoom, '#ffffff', 16); }
     for (const [n, group] of Object.entries(state.groups)) for (const u of group) if (u.hp > 0 && !u.aboard && seen(u.x, u.y)) { const [x, y] = toScreen(u.x, u.y); label(n, x + 9 * view.zoom, y + 2, '#fff0b8', 11); }
   }
 
@@ -781,7 +767,7 @@ export function createRenderer(canvas, overlay) {
     }
     for (const u of units()) { m.fillStyle = clanOf(u.owner).color; const s = u.type === 'ship' ? 2 : 1; m.fillRect(u.x | 0, u.y | 0, s, s); }
     // prata no mar pisca no minimapa
-    if (time % 0.8 < 0.5) for (const e of [...units().filter((u) => u.type === 'ship' && u.loot), ...world.chests.filter((c) => !fog || fog.sees(c.x, c.y))]) { m.fillStyle = '#ffd36b'; m.fillRect((e.x | 0) - 1, (e.y | 0) - 1, 4, 4); }
+    if (time % 0.8 < 0.5) for (const e of [...units().filter((u) => u.type === 'ship' && u.loot), ...world.chests.filter((c) => !fog || fog.sees(c.x, c.y))]) { m.fillStyle = '#ffffff'; m.fillRect((e.x | 0) - 1, (e.y | 0) - 1, 4, 4); }
     for (const t of towns()) {
       m.fillStyle = '#10182a';
       m.fillRect(t.tx - 3, t.ty - 3, 7, 7);

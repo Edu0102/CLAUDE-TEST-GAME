@@ -552,7 +552,7 @@ export function ruinSprite(look) {
 export const chestSprite = () => memo('chest', () => {
   const b = new Pix(26, 20);
   b.rect(5, 6, 15, 9, (x, y) => WOOD[y < 9 ? 4 : 3]); b.rect(5, 9, 15, 1, WOOD[1]); b.rect(7, 6, 2, 9, GOLD[2]); b.rect(16, 6, 2, 9, GOLD[2]); b.rect(11, 8, 3, 4, GOLD[4]);
-  b.rect(6, 4, 13, 2, (x) => (x % 3 ? STEEL[4] : GOLD[3]));
+  b.rect(6, 4, 13, 2, (x) => STEEL[x % 3 ? 4 : 3]);
   b.outline();
   b.rect(2, 14, 21, 2, FOAM); b.rect(4, 16, 17, 1, SEA[5]);
   return b.sprite(13, 13);
@@ -1116,8 +1116,8 @@ const ICONS = {
     b.stamp((t) => { t.ell(7.5, 7.5, 3.6, 3.6, (x, y) => GOLD[x + y < 14 ? 4 : 2]); t.rect(7, 5, 2, 5, FIRE[0]); t.set(9, 6, FIRE[0]); t.set(6, 8, FIRE[0]); });
   },
   tribute(b) {
-    b.ell(6.5, 10, 5.6, 4.6, (x, y) => WOOD[x + y < 14 ? 4 : x > 9 ? 2 : 3]); b.poly([[4, 2], [10, 2], [8, 6], [5, 6]], WOOD[3]); b.rect(4, 5, 6, 1, FIRE[1]); b.rect(5, 8, 3, 3, GOLD[3]);
-    b.stamp((t) => { t.ell(12, 12, 2.4, 2.4, GOLD[2]); t.ell(12, 12, 1.4, 1.4, GOLD[4]); });
+    b.ell(6.5, 10, 5.6, 4.6, (x, y) => WOOD[x + y < 14 ? 4 : x > 9 ? 2 : 3]); b.poly([[4, 2], [10, 2], [8, 6], [5, 6]], WOOD[3]); b.rect(4, 5, 6, 1, FIRE[1]); b.rect(5, 8, 3, 3, STEEL[4]);
+    b.stamp((t) => { t.ell(12, 12, 2.4, 2.4, STEEL[3]); t.ell(12, 12, 1.4, 1.4, STEEL[4]); });
   },
   home(b) { for (let i = 0; i < 6; i++) b.rect(7 - i, 2 + i, 2 + i * 2, 1, CREAM[1]); b.rect(4, 8, 8, 6, CREAM[3]); b.rect(7, 10, 2, 4, CREAM[0]); },
   fire(b) { b.line(1, 14, 9, 6, WOOD[4]); b.line(2, 14, 10, 6, WOOD[2]); b.poly([[7, 8], [6, 4], [9, 5], [10, 0], [13, 4], [15, 3], [14, 9], [10, 11]], FIRE[1]); b.poly([[9, 8], [9, 6], [11, 3], [13, 6], [12, 9]], FIRE[3]); b.rect(10, 6, 2, 3, FIRE[4]); },

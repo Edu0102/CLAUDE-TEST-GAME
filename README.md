@@ -74,7 +74,7 @@ Roubar sem conquistar. Com tropas selecionadas, `L` (ou **Pilhar** no painel) e 
 
 - **Casas:** cada uma tem 180 de vida. Derrubada, vira um saco de até 50 de prata, que a tropa carrega até o navio. Todas as casas de uma cidade somam no máximo um terço da prata do dono.
 - **Fuga:** `L` de novo (ou **Fugir**) embarca todos e volta para a sua cidade mais próxima. O navio parte sozinho com 150 de prata, ou quando não há mais casas de pé.
-- **Na tela:** ao escolher o alvo, um saco marca cada casa que ainda tem prata. Os pontos dourados mostram o caminho até o navio e a rota de casa; os vermelhos, a fuga de quem leva a sua prata. A barra dourada sobre o drakkar é o quanto ele já encheu, e o anel do baú encolhe até ele afundar.
+- **Na tela:** ao escolher o alvo, um saco marca cada casa que ainda tem prata. A barra prateada sobre o drakkar é o quanto ele já encheu, e o anel do baú encolhe até ele afundar.
 - **Perseguição:** quanto mais prata, mais lento o drakkar, até 30%. A prata só conta quando chega em casa. Afundado, o navio deixa a prata boiando por 30 segundos, para o primeiro drakkar que passar. Se uma tropa morre em terra com o saco, ele volta ao dono.
 - **Reconstrução:** as casas se refazem depois de 75 segundos sem ataques. A cidade não muda de dono.
 
