@@ -10,6 +10,7 @@ import { RITES, devotion, ritesOf, FAITH, altarOf, faithRate, barred, offerFood 
 import { FIRE } from './fire.js';
 import { WEATHER } from './weather.js';
 import { iconSprite, logoSprite } from './sprites.js';
+import { MascoteViking } from './mascote-viking.js';
 
 const $ = (id) => document.getElementById(id);
 let url = {};
@@ -404,7 +405,10 @@ export function createHud(game, actions) {
     <dt>F · H · .</dt><dd>Exército · capital · paradas</dd><dt>G</dt><dd>Recolher às cidades</dd><dt>Espaço</dt><dd>Ir ao último alerta</dd>
     <dt>Setas ou borda</dt><dd>Mover a câmera</dd><dt>Roda</dt><dd>Zoom</dd></dl>`;
 
+  let mascote;
+  const semMascote = () => { mascote?.destruir(); mascote = null; };
   function show(html, onGo) {
+    semMascote();
     $('screen').hidden = false;
     $('card').innerHTML = html;
     const b = $('card').querySelector('.big');
@@ -483,12 +487,15 @@ export function createHud(game, actions) {
     sync();
   };
   const pause = (go) => show(`<h1>Pausado</h1>${HELP()}<div class="row"><button class="big">Continuar</button>${CONFIG}${MENU}</div>`, go);
-  const end = (won, go) => show(`<h1>${won ? 'O arquipélago é seu' : 'Seu clã caiu'}</h1><p>${won ? `Todos os clãs caíram em ${clock(game.w.time)}` : `Você resistiu por ${clock(game.w.time)}`}, na dificuldade ${MODES[game.w.mode].name}.</p>
+  const end = (won, go) => {
+    show(`${won ? '<div id="mascote"></div>' : ''}<h1>${won ? 'O arquipélago é seu' : 'Seu clã caiu'}</h1><p>${won ? `Todos os clãs caíram em ${clock(game.w.time)}` : `Você resistiu por ${clock(game.w.time)}`}, na dificuldade ${MODES[game.w.mode].name}.</p>
     <table><thead><tr><th>Clã</th><th>Cidades</th><th>Conquistas</th><th>Inimigos mortos</th><th>Perdas</th></tr></thead><tbody>${CLANS.map((c, i) => {
       const s = game.w.clans[i].stats;
       return `<tr><td><span class="clan" style="--c:${c.color}">${i ? c.name : 'Você'}</span></td><td>${townsOf(game.w, i).length}</td><td>${s.captured}</td><td>${s.kills}</td><td>${s.lost}</td></tr>`;
     }).join('')}</tbody></table><div class="row"><button class="big">Jogar de novo</button>${MENU}</div>`, go);
-  const hide = () => { $('screen').hidden = true; $('logo').hidden = true; $('top').hidden = $('bottom').hidden = $('side').hidden = false; };
+    if (won) mascote = MascoteViking.montarMascote($('mascote'), { tamanho: 112, pose: 'Vitória' });
+  };
+  const hide = () => { semMascote(); $('screen').hidden = true; $('logo').hidden = true; $('top').hidden = $('bottom').hidden = $('side').hidden = false; };
 
   return { paint, toast, say, hire, update, title, pause, end, hide, reset: () => { document.body.classList.remove('ragnarok'); key = offerKey = clansKey = sheetKey = ''; $('offers').innerHTML = ''; $('toasts').innerHTML = ''; } };
 }

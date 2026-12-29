@@ -198,8 +198,6 @@ Mandar tropas para outra ilha chama sozinho um drakkar livre: elas embarcam, atr
 
 Para repetir um mapa, use `?seed=6` no endereço.
 
-Para testar tropas, use `?teste` no endereço: dois botões criam 5 machados dinamarqueses ou 5 escudos grandes na cidade selecionada, sem custo nem pesquisa.
-
 ## Configurações
 
 O botão **Configurações** fica na tela inicial e no menu de pausa (`P`). As escolhas ficam guardadas no aparelho.
@@ -218,7 +216,12 @@ O botão **Configurações** fica na tela inicial e no menu de pausa (`P`). As e
 | `map.js`, `path.js` | Ilhas e rotas |
 | `sim.js`, `formation.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `fire.js`, `rituals.js`, `ai.js` | Regras, formações, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres, fogo, rituais e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
+| `mascote-viking.js` | Mascote da tela de vitória |
 | `fog.js` | O que o jogador enxerga com a névoa |
 | `render.js`, `hud.js`, `main.js`, `touch.js` | Tela, interface, controles e gestos |
 
  As regras de branches estão em [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Créditos
+
+Mascote viking em pixel art: Claude (Anthropic).
