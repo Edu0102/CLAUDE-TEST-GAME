@@ -64,6 +64,15 @@ const actions = {
     canvas.classList.add('attack');
     hud.toast(`Formação: arraste no mapa para traçar${game.touch ? '' : '. Botão direito cancela'}`, { life: 4000 });
   },
+  // liga ou desliga as flechas incendiárias dos arcos selecionados
+  torch() {
+    const bows = troopsSel().filter((u) => u.type === 'bow');
+    if (!bows.length) return hud.say('Selecione arcos para usar flechas incendiárias');
+    const on = bows.some((u) => !u.torch);
+    for (const u of bows) u.torch = on;
+    game.sound.play('select');
+    hud.update();
+  },
   stop() { orderStop(troopsSel()); game.sound.play('order'); },
   view(v) { actions.dropRite(); game.view = game.view === v ? null : v; hud.update(); game.sound.play('select'); },
   // Thor sai do altar na hora; os outros esperam o lugar no mapa
@@ -364,6 +373,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyA') actions.attack();
   else if (e.code === 'KeyD') actions.draw();
   else if (e.code === 'KeyS') actions.stop();
+  else if (e.code === 'KeyI') actions.torch();
   else if (e.code === 'KeyG') actions.recall();
   else if (e.code === 'KeyT') actions.view('train');
   else if (e.code === 'KeyC') actions.view('clans');
@@ -426,7 +436,7 @@ function onEvent(e) {
   else if (e.type === 'slain') local('death', 0.4);
   else if (e.type === 'hit') {
     local('hit', 0.6);
-    if (e.target.owner !== 0 && e.from.owner !== 0) return;
+    if (e.from.fire || (e.target.owner !== 0 && e.from.owner !== 0)) return;
     battle = w.time;
     if (e.target.owner !== 0) return;
     const town = e.target.kind === 'town' || e.target.kind === 'tower' ? e.target : null;
@@ -436,6 +446,12 @@ function onEvent(e) {
     if (quietFor < 15 || (near && !town)) return;
     alertAtPlace(town ? (town.kind === 'tower' ? `${town.altar ? 'Altar' : 'Torre'} de ${town.town.name} sob ataque` : `${town.name} está sob ataque`) : e.target.kind === 'folk' ? `Cidadãos de ${e.target.town.name} sob ataque` : e.target.type === 'ship' ? 'Drakkar sob ataque' : 'Tropas sob ataque', e.x, e.y, '#ff5b45');
     sound.play('horn');
+  } else if (e.type === 'blaze') {
+    local('blaze', 0.8);
+    const t = e.target, slot = 'fogo' + t.id, quietFor = w.time - (lastHurt[slot] ?? -99);
+    if (t.owner !== 0 || quietFor < 15) return;
+    lastHurt[slot] = w.time;
+    alertAtPlace(`${t.kind === 'town' ? t.name : `${t.altar ? 'Altar' : 'Torre'} de ${t.town.name}`} em chamas: leve tropas para apagar`, e.x, e.y, '#ff9a3d');
   } else if (e.type === 'levelup' && e.town.owner === 0) {
     hud.toast(`${e.town.name} cresceu: agora é ${LEVELS[e.town.level].name}`, { x: e.x, y: e.y, color: '#f0c463' });
     sound.play('levelup');
