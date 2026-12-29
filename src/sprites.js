@@ -535,6 +535,35 @@ export function houseSprite(variant, level) {
   });
 }
 
+// casa derrubada: vigas queimadas sobre o chão batido, no mesmo lote
+export function ruinSprite(look) {
+  return memo('ruin' + look, () => {
+    const b = new Pix(40, 48), F = 44;
+    b.rect(8, F - 6, 24, 4, mat(STONE, 'brick', -1));
+    for (const [x, h] of look ? [[9, 13], [20, 7], [29, 10]] : [[10, 8], [17, 12], [30, 6]]) { b.rect(x, F - 4 - h, 3, h, WOOD[1]); b.rect(x, F - 4 - h, 1, h, WOOD[2]); b.rect(x, F - 5 - h, 3, 2, WOOD[0]); }
+    b.line(11, F - 4, 25, F - 11, WOOD[2]); b.line(11, F - 3, 25, F - 10, WOOD[1]);
+    b.line(16, F - 9, 31, F - 3, WOOD[3]); b.line(16, F - 8, 31, F - 2, WOOD[1]);
+    for (let i = 0; i < 14; i++) b.rect(8 + rnd(i, look) * 23, F - 3 + rnd(look, i) * 3, 2, 1, i % 3 ? THATCH[1] : STONE[1]);
+    b.outline();
+    b.under(() => b.ell(20, F - 2, 17, 5, (x, y) => (rnd(x, y) > 0.35 ? EARTH[0] : EARTH[1])));
+    return b.sprite(4, 14);
+  });
+}
+export const sackSprite = () => memo('sack', () => {
+  const b = new Pix(10, 11);
+  b.ell(4.5, 6.5, 3.4, 3, (x, y) => CREAM[x + y < 10 ? 2 : 1]); b.rect(3, 2, 4, 2, CREAM[1]); b.rect(3, 4, 4, 1, WOOD[2]); b.rect(4, 6, 2, 2, GOLD[3]);
+  b.outline();
+  return b.sprite(5, 8);
+});
+export const chestSprite = () => memo('chest', () => {
+  const b = new Pix(26, 20);
+  b.rect(5, 6, 15, 9, (x, y) => WOOD[y < 9 ? 4 : 3]); b.rect(5, 9, 15, 1, WOOD[1]); b.rect(7, 6, 2, 9, GOLD[2]); b.rect(16, 6, 2, 9, GOLD[2]); b.rect(11, 8, 3, 4, GOLD[4]);
+  b.rect(6, 4, 13, 2, (x) => (x % 3 ? STEEL[4] : GOLD[3]));
+  b.outline();
+  b.rect(2, 14, 21, 2, FOAM); b.rect(4, 16, 17, 1, SEA[5]);
+  return b.sprite(13, 13);
+});
+
 function fence(b, x, y, w, h) {
   for (const yy of [y, y + h]) {
     b.rect(x, yy, w, 1, WOOD[3]); b.rect(x, yy + 2, w, 1, WOOD[2]);

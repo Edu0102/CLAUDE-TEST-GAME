@@ -3,6 +3,7 @@ import { settings, change, fitUi } from './settings.js';
 import { DT, TILE, W, H, CLANS, playAs, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH, techTop } from './config.js';
 import {
   createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall, drawable, orderFormation } from './sim.js';
+import { orderRaid, flee, raiders, PLUNDER } from './plunder.js';
 import { lengthOf, lineup } from './formation.js';
 import { clearSprites } from './sprites.js';
 import { createRenderer } from './render.js';
@@ -30,6 +31,17 @@ const actions = {
   look: (x, y) => r.center(x, y),
   select(list) { game.sel = list; game.clan = null; game.attack = game.chain = game.drawing = false; game.rite = game.path = null; canvas.classList.remove('attack'); },
   attack() { if (!troopsSel().length) return; game.drawing = false; game.attack = true; canvas.classList.add('attack'); },
+  // pilhando, o mesmo botão manda fugir; senão, o próximo toque escolhe a cidade
+  raid() {
+    const ships = raiders(troopsSel());
+    if (ships.length) { for (const s of ships) flee(game.w, s); game.sound.play('order'); return hud.update(); }
+    if (!troopsSel().some((u) => u.type !== 'ship' || u.cargo.length)) return hud.say('Selecione tropas para pilhar');
+    actions.dropRite();
+    game.drawing = false;
+    game.attack = 'raid';
+    canvas.classList.add('attack');
+    hud.toast(`Pilhar: ${game.touch ? 'toque' : 'clique'} na cidade inimiga${game.touch ? '' : '. Botão direito cancela'}`, { life: 4000 });
+  },
   // com uma cidade selecionada, o próximo toque marca o ponto de encontro
   rally() { game.attack = true; canvas.classList.add('attack'); },
   chain() { game.chain = !game.chain; hud.update(); },
@@ -171,6 +183,15 @@ function command(x, y, queue, attack) {
   }
   const units = troopsSel();
   if (!units.length) return;
+  if (game.attack === 'raid') {
+    // tocar em uma casa ou torre também vale: fica a cidade mais próxima que o jogador conhece
+    const far = (t) => Math.hypot(t.x - x, t.y - y);
+    const prey = w.towns.filter((t) => far(t) < 8 && (!game.fog || game.fog.look(t))).sort((a, b) => far(a) - far(b))[0];
+    const no = prey ? orderRaid(w, units, prey) : 'Escolha uma cidade inimiga';
+    if (prey) r.mark(prey.x, prey.y, '#ffd36b');
+    if (no) hud.say(no); else sound.play('order');
+    return;
+  }
   const t = pick(x, y, (u) => u.owner !== 0 || u.type === 'ship', true);
   let err, color = '#a9f08a';
   if (t && t.owner > 0 && !foe(w, 0, t.owner) && !attack) {
@@ -373,6 +394,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyD') actions.draw();
   else if (e.code === 'KeyS') actions.stop();
   else if (e.code === 'KeyI') actions.torch();
+  else if (e.code === 'KeyL') actions.raid();
   else if (e.code === 'KeyG') actions.recall();
   else if (e.code === 'KeyT') actions.view('train');
   else if (e.code === 'KeyC') actions.view('clans');
@@ -438,7 +460,7 @@ function onEvent(e) {
     if (e.from.fire || (e.target.owner !== 0 && e.from.owner !== 0)) return;
     battle = w.time;
     if (e.target.owner !== 0) return;
-    const town = e.target.kind === 'town' || e.target.kind === 'tower' ? e.target : null;
+    const town = e.target.kind === 'hut' ? e.target.town : e.target.kind === 'town' || e.target.kind === 'tower' ? e.target : null;
     const slot = town?.id ?? (e.target.kind === 'folk' ? 'folk' : 'troops');
     const quietFor = w.time - (lastHurt[slot] ?? -99);
     lastHurt[slot] = w.time;
@@ -465,6 +487,20 @@ function onEvent(e) {
   } else if (e.type === 'razed') {
     if (e.tower.owner === 0 && e.by !== 0) alertAtPlace(e.altar ? `Altar de ${e.tower.town.name} destruído: metade da Fé se foi` : `Torre de ${e.tower.town.name} destruída`, e.x, e.y, '#ff5b45');
     local('death', 1);
+  } else if (e.type === 'raid') {
+    if (e.town.owner !== 0) return;
+    alertAtPlace(`${clanOf(e.by).name} veio pilhar ${e.town.name}`, e.x, e.y, clanOf(e.by).color);
+    sound.play('horn');
+  } else if (e.type === 'wreck') local('death', 1);
+  else if (e.type === 'stow') local('build', 0.5);
+  else if (e.type === 'chest') {
+    if (e.from === 0) alertAtPlace(`Seu drakkar afundou com ${e.n} de prata: ela boia por ${PLUNDER.float} segundos`, e.x, e.y, '#ff5b45');
+    else if (!hidden) hud.toast(`${e.n} de prata boiando no mar`, { x: e.x, y: e.y, color: '#ffd36b' });
+  } else if (e.type === 'spoils') {
+    if (e.by === 0) { hud.toast(`+${e.n} de prata ${e.robbed === 0 ? 'recuperada' : 'da pilhagem'}`, { x: e.x, y: e.y, color: '#f0c463' }); sound.play('capture'); }
+    else if (e.robbed === 0) hud.toast(`${clanOf(e.by).name} levou ${e.n} da sua prata`, { color: clanOf(e.by).color });
+  } else if (e.type === 'escape') {
+    if (e.robbed === 0) alertAtPlace(`O drakkar do ${clanOf(e.by).name} foge com ${e.n} da sua prata: afunde-o`, e.x, e.y, clanOf(e.by).color);
   } else if (e.type === 'rite') {
     const { o, id } = e.rite;
     if (o === 0) sound.play('levelup');

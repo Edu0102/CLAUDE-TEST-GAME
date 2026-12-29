@@ -1,11 +1,12 @@
 import { visible } from './stealth.js';
-import { TILE, W, H, FOREST, ROCK, DEEP, SHALLOW, SAND, LEVELS, UNITS, RESOURCES, clanOf } from './config.js';
+import { TILE, W, H, FOREST, ROCK, DEEP, SHALLOW, SAND, UNITS, RESOURCES, clanOf } from './config.js';
 import { hash2, idx } from './map.js';
 import { maxHp } from './sim.js';
 import { settings } from './settings.js';
 import { relation } from './diplomacy.js';
 import { statsOf, nextTower } from './towers.js';
 import { FIRE } from './fire.js';
+import { housesOf, fallen, PLUNDER } from './plunder.js';
 import { makeFlames, burn, still, strength } from './flames.js';
 import { RITES, WARN } from './rituals.js';
 import * as art from './sprites.js';
@@ -199,11 +200,12 @@ export function createRenderer(canvas, overlay) {
       bits.push({ x: x * TILE, y: y * TILE - 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.5, g: gravity, t: 0, life: life * (0.6 + Math.random() * 0.6), c: colors[(Math.random() * colors.length) | 0], s: Math.random() < 0.3 ? 2 : 1 });
     }
   }
+  const solid = (e) => e.kind.startsWith('tow') || e.kind === 'hut';
   function onEvent(e) {
     if (fog && e.x !== undefined && !fog.sees(e.x, e.y)) return;
     const body = e.type === 'hit' ? e.target : e.type === 'death' ? e.unit : e.type === 'slain' ? e.folk : null;
-    if (body && body.kind !== 'town' && body.kind !== 'tower' && body.type !== 'ship') bleed(e, e.type !== 'hit');
-    if (e.type === 'hit') burst(e.x, e.y, e.target.kind.startsWith('tow') ? 4 : 3, e.target.kind.startsWith('tow') ? ['#b98a52', '#7d5a3a', '#d9c08c'] : e.target.type === 'ship' ? ['#a9733f', '#e8d4a0'] : [settings.blood ? '#c9412f' : '#b8ab8c', '#f6e3b8'], 34, 0.35);
+    if (body && body.kind !== 'town' && body.kind !== 'tower' && body.kind !== 'hut' && body.type !== 'ship') bleed(e, e.type !== 'hit');
+    if (e.type === 'hit') burst(e.x, e.y, solid(e.target) ? 4 : 3, solid(e.target) ? ['#b98a52', '#7d5a3a', '#d9c08c'] : e.target.type === 'ship' ? ['#a9733f', '#e8d4a0'] : [settings.blood ? '#c9412f' : '#b8ab8c', '#f6e3b8'], 34, 0.35);
     else if (e.type === 'death') {
       const u = e.unit;
       ghosts.push({ s: art.unitSprite(u.type, u.owner, 'idle', u.flip), x: u.x * TILE, y: u.y * TILE, t: 0, ship: u.type === 'ship' });
@@ -225,7 +227,9 @@ export function createRenderer(canvas, overlay) {
     else if (e.type === 'razed') {
       burst(e.x, e.y, 50, ['#9a7046', '#50352f', '#8b8f98', '#c39a5f'], 70, 1);
       if (seen(e.x, e.y) && !calm.matches) shake = 0.25;
-    } else if (e.type === 'landed') {
+    } else if (e.type === 'wreck') burst(e.x, e.y, 34, ['#9a7046', '#50352f', '#d9c9a4', ...(e.n ? ['#ffd36b', '#fdeb9e'] : [])], 60, 0.9);
+    else if (e.type === 'stow') burst(e.x, e.y - 0.6, 10, ['#ffd36b', '#fdeb9e', '#dff4ff'], 30, 0.7, 20);
+    else if (e.type === 'landed') {
       const { color, radius } = RITES[e.rite.id];
       for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * radius * TILE; bits.push({ x: e.x * TILE + Math.cos(a) * d, y: e.y * TILE + Math.sin(a) * d, vx: 0, vy: -18 - Math.random() * 20, g: 0, t: 0, life: 0.7 + Math.random() * 0.7, c: Math.random() < 0.3 ? '#ffffff' : color, s: Math.random() < 0.4 ? 2 : 1 }); }
     } else if (e.type === 'flown') burst(e.x, e.y, 40, [RITES.corvo.color, '#2a2f45', '#fff6dc'], 60, 1, 30);
@@ -318,6 +322,8 @@ export function createRenderer(canvas, overlay) {
     const bob = ship ? Math.round(Math.sin(time * 1.8 + u.id)) : 0;
     put(s, x, y + bob);
     if (world.time - u.hurt < 0.08) g.drawImage(silhouette(s.canvas), Math.round(x) - s.ax, Math.round(y + bob) - s.ay);
+    // o saco nas costas, ou um saco no convés a cada terço da carga
+    if (u.loot) for (let i = 0; i < (ship ? Math.ceil(Math.min(3, (u.loot * 3) / PLUNDER.hold)) : 1); i++) put(art.sackSprite(), ship ? x - 7 + i * 7 : x + (u.flip ? 4 : -4), y + bob - (ship ? 4 : 5));
     if (ship && u.moving && Math.random() < 0.3) bits.push({ x: x + (u.flip ? 18 : -18), y: y + 3 + Math.random() * 5, vx: 0, vy: 0, g: 0, t: 0, life: 0.9, c: '#a9d6d6', s: 1 });
     g.globalAlpha = 1;
   }
@@ -380,9 +386,6 @@ export function createRenderer(canvas, overlay) {
     }
     g.globalAlpha = 1;
   }
-
-  // o último lote é a mini mina, que nunca vira casa
-  const housesOf = (t) => Math.min(t.plots.length - 1, Math.floor(((t.level + (t.level < 3 ? t.grow / LEVELS[t.level].grow : 0)) / 3) * t.plots.length + 0.35));
 
   function draw(state, k, dt, time) {
     const { sel, drag, hover } = state;
@@ -534,6 +537,7 @@ export function createRenderer(canvas, overlay) {
         const [x, y] = plot, look = i === t.plots.length - 1 ? 4 : (i + t.id) % 4, at = { x: x * TILE, y: y * TILE, z: (y + 2) * TILE - 2 };
         const field = art.plotSprite(look, toil(time, look === 2 ? 3 : 8, i * 5 + t.id));
         if (i >= n) return items.push({ s: field, ...at });
+        if (fallen(t, i)) return items.push({ s: art.ruinSprite(i % 2), ...at, smoke: Math.random() < 0.03 });
         // casa nova sobe do lote; casa antiga é reformada junto com a cidade
         const q = progress(works.get(plot)), old = q < 1 ? field : p < 1 && art.houseSprite(look, t.level - 1);
         items.push({ s: art.houseSprite(look, t.level), old, p: q < 1 ? q : p, yard: YARD.house, ...at, smoke: !old && Math.random() < 0.012 });
@@ -561,6 +565,7 @@ export function createRenderer(canvas, overlay) {
       items.push({ u, z: u.y * TILE });
       if (u.blaze > 0 || blazes.has(u)) flames(items, u, FLAMES.man, (u.px + (u.x - u.px) * k) * TILE, (u.py + (u.y - u.py) * k) * TILE, u.y * TILE + 0.1, u.blaze > 0 ? 1 : 0, dt, false);
     }
+    for (const c of world.chests) if (seen(c.x, c.y, 3) && (!fog || fog.sees(c.x, c.y)) && (c.until - world.time > 6 || time % 0.4 < 0.28)) items.push({ s: art.chestSprite(), x: c.x * TILE, y: c.y * TILE + (calm.matches ? 0 : Math.sin(time * 2 + c.x) * 1.5), z: c.y * TILE });
     for (const f of world.folk) if (!f.aboard && seen(f.x, f.y, 3) && (!fog || fog.shows(f))) items.push({ f, z: f.y * TILE });
     items.sort((a, b) => (a.z ?? a.y) - (b.z ?? b.y));
     const sway = (i) => Math.round(gust * (calm.matches ? 2 : 2 + 1.6 * Math.sin(time * 3.2 - i.x * 0.03 + i.y * 0.02)));
@@ -621,7 +626,7 @@ export function createRenderer(canvas, overlay) {
       for (const t of allTowns) {
         if (!seen(t.x, t.y, 9)) continue;
         g.drawImage(glow, t.x * TILE - 32, t.y * TILE - 26);
-        t.plots.forEach(([x, y], i) => { if (i < t.houses) g.drawImage(glow, 0, 0, 64, 64, (x + 1) * TILE - 18, (y + 1) * TILE - 12, 36, 36); });
+        t.plots.forEach(([x, y], i) => { if (i < t.houses && !fallen(t, i)) g.drawImage(glow, 0, 0, 64, 64, (x + 1) * TILE - 18, (y + 1) * TILE - 12, 36, 36); });
       }
       g.globalAlpha = 1;
     }
@@ -650,6 +655,7 @@ export function createRenderer(canvas, overlay) {
     }
     for (const t of allTowns) if (seen(t.x, t.y, 4) && (t.hp < maxHp(t) - 1 || real(t) === hover || selected.has(real(t)))) bar(t.x * TILE, t.y * TILE - TOP[t.level], 40, t.hp / maxHp(t), hp(t));
 
+    for (const t of world.towns) if (seen(t.x, t.y, 9)) for (const h of t.huts) if (h.hp > 0 && h.hp < h.maxHp && (!fog || fog.sees(h.x, h.y))) bar(h.x * TILE, h.y * TILE - 24, 18, h.hp / h.maxHp, hp(h));
     for (const t of allTowers) if (t.hp && seen(t.x, t.y, 6) && (t.hp < maxHp(t) - 1 || real(t) === hover || selected.has(real(t)))) bar(t.x * TILE, t.y * TILE - (t.altar ? 46 : HIGH[t.level]), 26, t.hp / maxHp(t), hp(t));
 
     for (const m of marks) {
@@ -691,7 +697,9 @@ export function createRenderer(canvas, overlay) {
       label(`${RESOURCES[kind].name} ${'★'.repeat(rich)}`, x, y + 14, '#ffe08a', 12);
     }
     for (const u of world.units) {
-      if (u.type !== 'ship' || u.owner !== 0 || !seen(u.x, u.y)) continue;
+      if (u.type !== 'ship' || !seen(u.x, u.y) || (fog && !fog.shows(u))) continue;
+      if (u.loot) { const [x, y] = toScreen(u.x, u.y); label(`${u.loot} de prata`, x, y - (u.owner === 0 && u.cargo.length ? 45 * view.zoom + 15 : 45 * view.zoom), '#ffe08a', 13); }
+      if (u.owner !== 0) continue;
       const waiting = u.order?.type === 'pickup';
       if (!u.cargo.length && !waiting) continue;
       const [x, y] = toScreen(u.x, u.y);

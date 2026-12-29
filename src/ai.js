@@ -5,6 +5,7 @@ import { visible } from './stealth.js';
 import { manage, missing, refuses, priceToBuy, buy, have, locked } from './economy.js';
 import { build, nextTower, towersOf, ALTAR } from './towers.js';
 import { FIRE } from './fire.js';
+import { orderRaid, flee, standing, housesOf, PLUNDER } from './plunder.js';
 import { RITES, FAITH, altarOf, barred, cast, offerFood } from './rituals.js';
 
 // ecoUntil: nível até o qual a cidade fica em economia
@@ -39,7 +40,7 @@ export function think(w, me) {
     if (t.focus !== want) setFocus(t, want);
   }
   for (const [t, f] of raids) {
-    const guard = troops.filter((u) => u.region === t.region && (!u.order || dist(u, t) < 16) && u.order?.type !== 'board' && !u.order?.defend && !u.order?.rest);
+    const guard = troops.filter((u) => u.region === t.region && (!u.order || dist(u, t) < 16) && u.order?.type !== 'board' && u.order?.type !== 'raid' && !u.order?.defend && !u.order?.rest);
     if (!guard.length) continue;
     orderMove(w, guard, f[0].x, f[0].y, { attack: true });
     for (const u of guard) if (u.order) u.order.defend = true;
@@ -47,7 +48,7 @@ export function think(w, me) {
 
   // guerreiro ou veterano muito ferido volta para se curar, se há cidade do clã na ilha
   for (const u of troops) {
-    if (!u.rank || u.hp > u.maxHp * WEARY || u.order?.rest || u.order?.type === 'board') continue;
+    if (!u.rank || u.hp > u.maxHp * WEARY || u.order?.rest || u.order?.type === 'board' || u.order?.type === 'raid') continue;
     const home = towns.filter((t) => t.region === u.region && !raids.some(([r]) => r === t)).sort((a, b) => dist(a, u) - dist(b, u))[0];
     if (!home || dist(home, u) < 9) continue;
     orderMove(w, [u], home.x, home.y + 3);
@@ -63,8 +64,9 @@ export function think(w, me) {
     orderMove(w, near.filter((u) => gap(u, t) > FIRE.near), t.x, t.y + 2);
   }
 
+  seafare(w, me, st, towns, mine, foes, fog);
   const plan = chooseTarget(w, me, st, towns, troops, foes, raids);
-  const ships = mine.filter((u) => u.type === 'ship' && !u.scout);
+  const ships = mine.filter((u) => u.type === 'ship' && !u.scout && !u.loot);
   const eyeing = fog && explore(w, me, fog, towns, troops, ships);
   const wantShips = plan?.sea ? Math.ceil(Math.min(plan.group.length, 40) / UNITS.ship.cap) : 0;
   const building = towns.flatMap((t) => t.queue).filter((q) => q.type === 'ship').length;
@@ -91,6 +93,51 @@ export function think(w, me) {
   }
   orderAttack(w, plan.group, plan.target);
   w.events.push({ type: 'warn', clan: me, town: plan.target });
+}
+
+const HUNT = 45; // até onde, em tiles, um drakkar sai atrás de um ladrão ou de um baú
+const RAID = { rest: 110, crew: 6, silver: 150 }; // segundos entre pilhagens, bando mínimo e prata que atrai
+
+// O mar: caça navios com prata roubada, recolhe baús, recua de pilhagens perdidas e começa outras
+function seafare(w, me, st, towns, mine, foes, fog) {
+  const clan = w.clans[me], ships = mine.filter((u) => u.type === 'ship');
+  const idle = () => ships.filter((s) => !s.order && !s.cargo.length && !s.loot);
+  for (const s of ships) {
+    if (s.loot && !s.order) flee(w, s);
+    // a presa guardou a prata: insistir seria morrer no porto dela
+    if (s.order?.hunt && !s.order.target.loot) orderMove(w, [s], towns[0].dock.wx, towns[0].dock.wy);
+    if (s.order?.type !== 'haven') continue;
+    const { crew, size, town } = s.order, left = crew.filter((u) => u.hp > 0).length;
+    const guard = foes.filter((f) => f.owner !== NEUTRAL && f.region === town.region && dist(f, town) < 12).length;
+    if (left * 2 <= size || guard > left) flee(w, s);
+  }
+  for (const f of foes) {
+    if (f.type !== 'ship' || !f.loot || !towns.some((t) => dist(t, f) < HUNT)) continue;
+    const after = ships.filter((s) => s.order?.hunt && s.order.target === f).length;
+    const pack = idle().filter((s) => dist(s, f) < HUNT).sort((a, b) => dist(a, f) - dist(b, f)).slice(0, 3 - after);
+    orderAttack(w, pack, f);
+    for (const s of pack) s.order.hunt = true;
+  }
+  for (const c of w.chests) {
+    if (fog && !fog.sees(c.x, c.y)) continue;
+    const s = idle().filter((v) => dist(v, c) < HUNT).sort((a, b) => dist(a, c) - dist(b, c))[0];
+    if (s) orderMove(w, [s], c.x, c.y);
+  }
+
+  if (w.time < (clan.raidAt ?? 0) || w.time < GRACE * MODES[w.mode].rush || ships.some((s) => s.order?.type === 'haven' || s.order?.raid || s.order?.then?.raid)) return;
+  const prey = known(w, me).filter((t) => t.owner !== NEUTRAL && foe(w, me, t.owner) && w.clans[t.owner].silver >= RAID.silver).map((t) => t.real ?? t).filter((t) => foe(w, me, t.owner) && standing(t).length > 1);
+  if (!prey.length) return;
+  const homes = new Set(towns.filter((t) => !foes.some((f) => f.owner !== NEUTRAL && dist(f, t) < 11)).map((t) => t.region));
+  const [band] = [...Map.groupBy(mine.filter((u) => u.type !== 'ship' && !u.order && !u.scout && homes.has(u.region)), (u) => u.region).values()]
+    .map((all) => all.toSorted((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(st.home)).filter((g) => g.length >= RAID.crew).sort((a, b) => b.length - a.length);
+  if (!band) return;
+  const guards = (t) => foes.filter((f) => f.owner === t.owner && f.region === t.region && dist(f, t) < 12).length;
+  const worth = (t) => standing(t).length * Math.min(PLUNDER.bag, (w.clans[t.owner].silver * PLUNDER.share) / housesOf(t)) - dist(t, band[0]) / 2 - guards(t) * 12;
+  const [town] = prey.filter((t) => guards(t) < 6).sort((a, b) => worth(b) - worth(a));
+  if (!town || worth(town) < 20) return;
+  if (!idle().length) { if (!towns.some((t) => t.queue.some((q) => q.type === 'ship'))) recruit(w, towns.find((t) => t.region === band[0].region), 'ship'); return; }
+  // os mais inteiros vão; o resto fica
+  if (!orderRaid(w, band.slice(-UNITS.ship.cap), town)) clan.raidAt = w.time + RAID.rest * (0.7 + w.rng() * 0.6);
 }
 
 // Torres: a partir de `at` segundos o clã junta recursos até ter `n`; além disso, só com o que sobra

@@ -62,6 +62,17 @@ Com arcos selecionados, `I` (ou **Fogo** no painel) liga as flechas incendiária
 
 O fogo derruba torres, mas não toma cidades: para em 10% da vida delas. Quem toma a cidade a recebe já apagada. Os rivais usam fogo quando têm 60 de madeira ou mais, e mandam tropas paradas apagar o deles.
 
+## Pilhagem
+
+Roubar sem conquistar. Com tropas selecionadas, `L` (ou **Pilhar** no painel) e um clique em uma cidade de um clã em guerra com você. Um drakkar livre leva o bando e espera na praia, fora do alcance das flechas da cidade.
+
+- **Casas:** cada uma tem 180 de vida. Derrubada, vira um saco de até 50 de prata, que a tropa carrega até o navio. Todas as casas de uma cidade somam no máximo um terço da prata do dono.
+- **Fuga:** `L` de novo (ou **Fugir**) embarca todos e volta para a sua cidade mais próxima. O navio parte sozinho com 150 de prata, ou quando não há mais casas de pé.
+- **Perseguição:** quanto mais prata, mais lento o drakkar, até 30%. A prata só conta quando chega em casa. Afundado, o navio deixa a prata boiando por 30 segundos, para o primeiro drakkar que passar. Se uma tropa morre em terra com o saco, ele volta ao dono.
+- **Reconstrução:** as casas se refazem depois de 75 segundos sem ataques. A cidade não muda de dono.
+
+Os rivais também pilham quem está em guerra com eles e tem prata guardada, e caçam os navios que os roubaram. Aldeias livres não guardam prata.
+
 ## Veteranos
 
 Cada tropa ganha experiência. As divisas douradas sobre ela mostram o nível:
@@ -123,6 +134,7 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Traçar a formação das tropas selecionadas | `D` e arrastar |
 | Parar | `S` |
 | Ligar ou desligar as flechas incendiárias dos arcos selecionados | `I` |
+| Pilhar uma cidade inimiga; durante a pilhagem, fugir | `L` + clique; `L` |
 | Exército inteiro / capital | `F` / `H` |
 | Recolher às cidades as tropas selecionadas, ou todas (3 para Defesa, 2 para Economia, 1 para Militar) | `G` |
 | Recrutar na cidade selecionada: machado, lança, arco, machado dinamarquês, escudo grande, drakkar | `Q` `W` `E` `Z` `N` `R` |
