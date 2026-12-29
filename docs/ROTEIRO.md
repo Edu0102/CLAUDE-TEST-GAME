@@ -4,7 +4,7 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-- **Mascote viking**: comemora na tela de vitória. O botão rosa **Testar mascote**, no fim de `src/main.js`, sai antes de juntar na `main`.
+Nenhuma no momento.
 
 ## Ideias para depois
 

@@ -570,15 +570,3 @@ r.resize();
 newWorld(asked || anySeed());
 hud.title(start);
 requestAnimationFrame(frame);
-
-// só para testar o mascote: apagar daqui até o fim antes de juntar na main
-const teste = document.createElement('button');
-teste.textContent = 'Testar mascote';
-teste.style.cssText = 'position:fixed;top:112px;left:8px;z-index:5;background:#ff4fa3;border-color:#a81f63;color:#2a0718;font-weight:700';
-teste.onclick = () => {
-  teste.blur(); // senão a barra de espaço clicaria de novo
-  if (game.paused || game.over) return;
-  if (!game.started) start('normal', false);
-  finish(true);
-};
-document.body.append(teste);
