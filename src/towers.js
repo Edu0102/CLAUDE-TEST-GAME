@@ -12,9 +12,11 @@ export const ALTAR = { cost: { silver: 150 }, time: 20, hp: 500, dmg: 0, range: 
 const FRAIL = 0.1; // vida da torre no começo da obra
 
 // level 0: só a base (hp 0) ou a primeira obra (hp > 0); work: segundos que faltam na obra
+// a torre é sempre de quem tem a cidade
+export const ofTown = (t) => Object.defineProperty(t, 'owner', { get() { return this.town.owner; }, enumerable: true, configurable: true });
 export function initTowers(w) {
-  w.towers = w.towns.flatMap((town) => town.pads.map(([x, y]) => ({
-    id: w.nextId++, kind: 'tower', type: 'tower', town, get owner() { return this.town.owner; }, region: town.region,
+  w.towers = w.towns.flatMap((town) => town.pads.map(([x, y]) => ofTown({
+    id: w.nextId++, kind: 'tower', type: 'tower', town, region: town.region,
     tx: x, ty: y, x: x + 1, y: y + 1, altar: false, level: 0, hp: 0, work: 0, cd: 0, hurt: -9, lastHit: -99, fire: 0,
   })));
 }

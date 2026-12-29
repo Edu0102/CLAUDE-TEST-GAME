@@ -12,6 +12,7 @@ import { onTouch } from './touch.js';
 import { visible } from './stealth.js';
 import { foe, relation } from './diplomacy.js';
 import { RITES, barred, cast, altarOf } from './rituals.js';
+import { write, readAll, unpack, forget, shapeOf } from './partida.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -108,14 +109,20 @@ const actions = {
     if (!game.started || game.over) return;
     game.paused = !game.paused;
     game.sound.setPaused(game.paused);
-    if (game.paused) hud.pause(actions.pause); else hud.hide();
+    if (!game.paused) return hud.hide();
+    save();
+    hud.pause(actions.pause);
+    showSlots();
   },
+  // guarda à mão no espaço n
+  store(n) { save(n).then(showSlots); },
   menu() {
+    save();
     Object.assign(game, { started: false, paused: false, over: false, view: null });
     game.sound.setPaused(false);
     game.sound.setMood('calm');
     newWorld(anySeed());
-    hud.title(start);
+    title();
   },
   idleTroops: () => own().filter((u) => u.type !== 'ship' && !u.order && !u.target && !townsOf(game.w, 0).some((t) => Math.hypot(t.x - u.x, t.y - u.y) < 12)),
   idle() {
@@ -392,6 +399,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.key === 'Shift') game.showOrders = false; });
 addEventListener('blur', () => { keys.clear(); mouse.in = false; game.showOrders = false; });
 addEventListener('resize', r.resize);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 document.addEventListener('visibilitychange', () => game.sound.setPaused(document.hidden || game.paused));
 addEventListener('pointerdown', () => game.sound.unlock());
 addEventListener('keydown', () => game.sound.unlock());
@@ -503,8 +511,9 @@ function onEvent(e) {
 }
 
 // ---------- partida ----------
-function newWorld(seed) {
-  game.w = createWorld(seed);
+const newWorld = (seed) => enter(createWorld(seed));
+function enter(w) {
+  game.w = w;
   Object.assign(game, { sel: [], clan: null, view: null, groups: {}, over: false, paused: false, attack: false, rite: null, drag: null, drawing: false, path: null });
   for (const u of [...game.w.units, ...game.w.folk]) { u.px = u.x; u.py = u.y; }
   alerts = [];
@@ -518,20 +527,59 @@ function newWorld(seed) {
   const home = townsOf(game.w, 0)[0];
   r.center(home.x, home.y);
 }
-const anySeed = () => (Math.random() * 1e9) | 0;
-function start(mode, fog, house = CLANS[0].id) {
-  if (house !== CLANS[0].id) {
-    playAs(house);
-    clearSprites();
-    hud.paint();
-    newWorld(game.w.seed);
-  }
-  setMode(game.w, mode, fog);
-  if (fog) r.setFog(game.fog = game.w.fog[0]);
+// veste o jogador com as cores do clã; true se mudou
+function dress(house) {
+  if (house === CLANS[0].id) return false;
+  playAs(house);
+  clearSprites();
+  hud.paint();
+  return true;
+}
+function play() {
+  if (game.w.fog) r.setFog(game.fog = game.w.fog[0]);
   game.started = true;
+  savedAt = -SAVE_EVERY; // salva já no começo
   // no celular, tela cheia e deitada; o navegador pode recusar, e o jogo segue igual
   if (game.touch) document.documentElement.requestFullscreen?.().then(() => screen.orientation.lock?.('landscape')).catch(() => {});
   hud.hide();
+}
+
+// ---------- partida salva ----------
+// ms entre um salvamento e outro. Curto porque o navegador pode descartar o que se grava com a página já fechando
+const SAVE_EVERY = 5000;
+let savedAt = 0, shape, warned = false;
+async function save(slot) {
+  if (!game.started || game.over) return;
+  savedAt = performance.now();
+  const at = [(r.view.x + r.view.w / 2) / TILE, (r.view.y + r.view.h / 2) / TILE];
+  try {
+    await write({ shape, w: game.w, house: CLANS[0].id, groups: game.groups, speed: game.speed, at }, slot);
+  } catch (err) {
+    console.error(err);
+    // a automática avisa uma vez só; a feita à mão, sempre
+    if (slot || !warned) hud.say('Não deu para salvar a partida neste aparelho');
+    warned = true;
+  }
+}
+const showSlots = () => readAll(shape).then((saves) => { if (game.paused) hud.slots(saves); }).catch(console.error);
+function resume(saved) {
+  const { w, house, groups, speed, at } = unpack(saved);
+  dress(house);
+  enter(w);
+  Object.assign(game, { groups, speed });
+  play();
+  r.center(...at);
+}
+// o menu abre na hora; as partidas salvas entram quando a leitura termina
+function title() {
+  hud.title(start);
+  readAll(shape).then((saves) => { if (Object.keys(saves).length && !game.started) hud.title(start, saves, resume); }).catch(console.error);
+}
+const anySeed = () => (Math.random() * 1e9) | 0;
+function start(mode, fog, house = CLANS[0].id) {
+  if (dress(house)) newWorld(game.w.seed);
+  setMode(game.w, mode, fog);
+  play();
   const home = townsOf(game.w, 0)[0];
   r.center(home.x, home.y);
   game.sel = [home];
@@ -539,6 +587,7 @@ function start(mode, fog, house = CLANS[0].id) {
 }
 function finish(won) {
   game.over = true;
+  forget().catch(console.error);
   game.sound.play(won ? 'victory' : 'defeat');
   game.sound.setMood('calm');
   hud.end(won, () => { const { mode } = game.w, fog = !!game.fog; newWorld(anySeed()); start(mode, fog); });
@@ -564,6 +613,7 @@ function frame(now) {
       step();
       if (!game.w.clans[0].alive) finish(false); else if (game.w.winner === 0) finish(true);
     }
+    if (now - savedAt > SAVE_EVERY) save();
     // tropa embarcada: a seleção passa para o navio dela
     if (game.sel.some((e) => e.aboard)) game.sel = [...new Set(game.sel.map((e) => e.aboard || e))];
     game.sel = game.sel.filter((e) => e.kind === 'town' || e.kind === 'tower' || e.hp > 0);
@@ -607,5 +657,6 @@ function frame(now) {
 const asked = Number(new URLSearchParams(location.search).get('seed'));
 r.resize();
 newWorld(asked || anySeed());
-hud.title(start);
+shape = shapeOf(game.w);
+title();
 requestAnimationFrame(frame);
