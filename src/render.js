@@ -314,7 +314,7 @@ export function createRenderer(canvas, overlay) {
     const x = (u.px + (u.x - u.px) * k) * TILE, y = (u.py + (u.y - u.py) * k) * TILE;
     const ship = u.type === 'ship';
     const pull = u.moving ? 0 : (u.drawn ?? 0) / UNITS[u.type].draw;
-    const frame = pull > 0 ? (pull > 0.6 ? 'attack' : pull > 0.3 ? 'draw2' : 'draw1') : world.time - u.struck < 0.28 ? (u.type === 'ull' ? 'loose' : 'attack') : u.moving ? (Math.floor(time * (ship ? 3 : 6.5) + u.id * 0.37) % 2 ? 'walk1' : 'walk2') : 'idle';
+    const frame = pull > 0 ? (pull > 0.6 ? 'attack' : pull > 0.3 ? 'draw2' : 'draw1') : world.time - u.struck < 0.28 ? (u.type === 'skadi' ? 'loose' : 'attack') : u.moving ? (Math.floor(time * (ship ? 3 : 6.5) + u.id * 0.37) % 2 ? 'walk1' : 'walk2') : 'idle';
     const s = art.unitSprite(u.type, u.owner, frame, u.flip);
     const bob = ship ? Math.round(Math.sin(time * 1.8 + u.id)) : 0;
     put(s, x, y + bob);
@@ -591,7 +591,7 @@ export function createRenderer(canvas, overlay) {
 
     for (const a of world.arrows) {
       if (fog && !fog.sees(a.x, a.y)) continue;
-      const big = a.from.unit.type === 'ull';
+      const big = a.from.unit.type === 'skadi';
       const d = Math.hypot(a.target.x - a.x0, a.target.y - a.y0), lift = (q) => Math.sin(Math.min(1, q) * Math.PI) * d * (big ? 0.4 : 2.4);
       const q = a.t / a.dur, dx = (a.target.x - a.x0) / d || 0, dy = (a.target.y - a.y0) / d || 0;
       const slope = (lift(q + 0.05) - lift(q)) / Math.max(0.05 * d * TILE, 0.1);

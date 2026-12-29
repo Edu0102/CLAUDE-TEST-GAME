@@ -112,7 +112,7 @@ export function gap(a, b) {
   return Math.max(0, Math.hypot(a.x - b.x, a.y - b.y) - (b.type === 'ship' ? 0.9 : 0) - (a.type === 'ship' ? 0.9 : 0));
 }
 
-// o Braço de Teixo acerta qualquer um na própria ilha; fora dela, só quem está na areia (nunca navio ou cidade)
+// a Guarda Skadi acerta qualquer um na própria ilha; fora dela, só quem está na areia (nunca navio ou cidade)
 const canHit = (w, u, t) => !UNITS[u.type]?.sand || t.region === u.region || w.map.tiles[idx(t.x | 0, t.y | 0)] === SAND;
 // da praia da própria ilha já alcança o alvo na outra, sem precisar de drakkar
 function overSea(w, u, t) {
@@ -235,7 +235,7 @@ export function orderFormation(w, units, path, queue = false) {
 export function orderAttack(w, units, target, queue = false) {
   if (!units.length) return null;
   if (target.region === 0) units = units.filter((u) => canHit(w, u, target));
-  if (!units.length) return 'O Braço de Teixo não acerta navios';
+  if (!units.length) return 'A Guarda Skadi não acerta navios';
   const me = units[0].owner;
   const apart = (u) => target.region > 0 && u.region > 0 && u.region !== target.region && !overSea(w, u, target);
   // atacar quem não é inimigo abre a guerra sem aviso, mas só se alguém consegue ir
@@ -446,7 +446,7 @@ function capture(w, t, by) {
 function shoot(w, from, target, dmg, lit = false) {
   const d = Math.hypot(target.x - from.x, target.y - from.y);
   dmg *= UNITS[target.type]?.pierced ?? 1;
-  w.arrows.push({ x0: from.x, y0: from.y, x: from.x, y: from.y, target, dmg, lit, from: { owner: from.owner, unit: from }, t: 0, dur: Math.max(0.12, d / (from.type === 'ull' ? 20 : 13)) });
+  w.arrows.push({ x0: from.x, y0: from.y, x: from.x, y: from.y, target, dmg, lit, from: { owner: from.owner, unit: from }, t: 0, dur: Math.max(0.12, d / (from.type === 'skadi' ? 20 : 13)) });
   w.events.push({ type: 'arrow', x: from.x, y: from.y });
 }
 

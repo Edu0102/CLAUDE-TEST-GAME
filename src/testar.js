@@ -1,4 +1,4 @@
-// Só para testar o Braço de Teixo antes de aprovar: apagar este arquivo e as duas linhas dele em main.js antes de juntar na main
+// Só para testar a Guarda Skadi antes de aprovar: apagar este arquivo e as duas linhas dele em main.js antes de juntar na main
 import { spawn, townsOf, orderMove, orderStop } from './sim.js';
 import { spots } from './path.js';
 import { SAND, W, UNITS } from './config.js';
@@ -29,25 +29,25 @@ export function testar(game, actions, hud) {
     coast.forEach((from, a) => coast.forEach((to, b) => {
       if (a === b || !a || !b) return;
       for (const p of from) for (const q of to) {
-        const d = Math.hypot(p.lx - q.lx, p.ly - q.ly), cost = d + (a === home && d < UNITS.ull.range - 2 ? 0 : 100);
+        const d = Math.hypot(p.lx - q.lx, p.ly - q.ly), cost = d + (a === home && d < UNITS.skadi.range - 2 ? 0 : 100);
         if (!best || cost < best.cost) best = { cost, a, b, p, q };
       }
     }));
     return best;
   };
-  add('Teixo: praia a praia', (w) => {
+  add('Skadi: praia a praia', (w) => {
     war(w);
     const { a, b, p, q } = channel(w);
-    const men = put(w, 'ull', 0, beach(w, a, p.lx, p.ly, 4));
+    const men = put(w, 'skadi', 0, beach(w, a, p.lx, p.ly, 4));
     orderStop(put(w, 'axe', 1, beach(w, b, q.lx, q.ly, 6)));
     actions.select(men);
     actions.look((p.lx + q.lx) / 2, (p.ly + q.ly) / 2);
   });
   // na mesma ilha acerta na areia e na grama
-  add('Teixo: desembarque inimigo', (w) => {
+  add('Skadi: desembarque inimigo', (w) => {
     war(w);
     const [t] = townsOf(w, 0), { lx, ly } = t.dock;
-    const men = put(w, 'ull', 0, spots(w.map, t.region, t.tx, t.ty + 3, 4));
+    const men = put(w, 'skadi', 0, spots(w.map, t.region, t.tx, t.ty + 3, 4));
     orderMove(w, put(w, 'axe', 1, beach(w, t.region, lx, ly, 6)), t.x, t.y + 3, { attack: true });
     actions.select(men);
     actions.look((t.x + lx) / 2, (t.y + ly) / 2);

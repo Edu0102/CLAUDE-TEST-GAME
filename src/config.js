@@ -36,7 +36,7 @@ export const UNITS = {
   shield: { name: 'Escudo grande', short: 'Escudo', plural: 'Escudos grandes', hp: 150, dmg: 6, range: 1.1, speed: 1.9, cd: 1, cost: 60, train: 10, beats: null, needs: 'shields', pierced: 0.4, hint: 'Aguenta muito e bate pouco: flechas o ferem 60% menos' },
   // sand: em outra ilha, só acerta quem está pisando na areia. O alcance cobre o canal entre quase todas as ilhas vizinhas
   // draw: segundos puxando o arco antes de cada tiro
-  ull: { name: 'Braço de Teixo', short: 'Teixo', plural: 'Braços de Teixo', hp: 90, dmg: 32, range: 14, sight: 15, speed: 1.7, cd: 2.4, draw: 0.9, cost: 90, train: 16, beats: null, needs: 'longbows', sand: true, hint: 'Alcance enorme. Em outra ilha, só acerta quem está na areia' },
+  skadi: { name: 'Guarda Skadi', short: 'Skadi', plural: 'Guardas Skadi', hp: 90, dmg: 32, range: 14, sight: 15, speed: 1.7, cd: 2.4, draw: 0.9, cost: 90, train: 16, beats: null, needs: 'longbows', sand: true, hint: 'Alcance enorme. Em outra ilha, só acerta quem está na areia' },
   ship: { name: 'Drakkar', plural: 'Drakkars', hp: 240, dmg: 8, range: 5.5, speed: 4, cd: 1.1, cost: 90, train: 14, cap: 10 },
 };
 export const BONUS = 1.75;
@@ -94,6 +94,6 @@ export const RESEARCH = {
   feasts: { name: 'Banquetes', main: 'fertile', second: 'iron', gain: 0.15, hint: (n) => `Cidades crescem ${Math.round(n * 100)}% mais rápido` },
   longaxes: { name: 'Machado dinamarquês', cost: { silver: 150, iron: 40, timber: 20 }, gain: 1, hint: () => 'Libera a tropa de golpe pesado, fraca contra flechas' },
   shields: { name: 'Escudo grande', cost: { silver: 120, timber: 40, fertile: 20 }, gain: 1, hint: () => 'Libera a tropa resistente, que segura a frente e as flechas' },
-  longbows: { name: 'Braço de Teixo', cost: { silver: 150, timber: 50, iron: 20 }, gain: 1, hint: () => 'Libera o arqueiro que atira de uma praia à outra' },
+  longbows: { name: 'Guarda Skadi', cost: { silver: 150, timber: 50, iron: 20 }, gain: 1, hint: () => 'Libera o arqueiro que atira de uma praia à outra' },
 };
 export const techTop = (id) => (RESEARCH[id].cost ? 1 : TECH_MAX);
