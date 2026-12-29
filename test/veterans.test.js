@@ -13,7 +13,7 @@ function calm() {
 const run = (w, s) => { for (let t = 0; t < s; t += DT) tick(w); };
 const at = (w, o, type = 'axe') => { const t = townsOf(w, o)[0]; return spawn(w, type, o, t.tx + 0.5, t.ty + 3.5); };
 
-test('abates promovem: 2 para Guerreiro, 6 para Veterano, com mais vida e dano', () => {
+test('abates promovem: 2 para Guerreiro, 5 para Veterano, com mais vida e dano', () => {
   const w = calm(), u = at(w, 0), base = UNITS.axe.hp;
   const slay = () => damage(w, at(w, 1), 1e4, u);
   slay();
@@ -21,7 +21,9 @@ test('abates promovem: 2 para Guerreiro, 6 para Veterano, com mais vida e dano',
   slay();
   assert.equal(u.rank, 1);
   assert.ok(Math.abs(u.maxHp - base * 1.1) < 1e-6 && Math.abs(u.hp - u.maxHp) < 1e-6);
-  for (let i = 0; i < 4; i++) slay();
+  slay(); slay();
+  assert.equal(u.rank, 1);
+  slay();
   assert.equal(u.rank, 2);
   assert.ok(Math.abs(prowess(u) - 1.2) < 1e-9);
   assert.equal(ranksOf([u, at(w, 0)]), '1 veterano');

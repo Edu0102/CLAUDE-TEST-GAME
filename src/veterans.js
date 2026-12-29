@@ -4,7 +4,7 @@ import { DT, UNITS } from './config.js';
 export const RANKS = [
   { name: 'Recruta', plural: 'recrutas', kills: 0 },
   { name: 'Guerreiro', plural: 'guerreiros', kills: 2 },
-  { name: 'Veterano', plural: 'veteranos', kills: 6 },
+  { name: 'Veterano', plural: 'veteranos', kills: 5 },
 ];
 export const RANK_GAIN = 0.1; // de vida e de dano, por nível
 export const DRILL = 180; // segundos de treino até Guerreiro

@@ -15,7 +15,7 @@ const FRAIL = 0.1; // vida da torre no começo da obra
 export function initTowers(w) {
   w.towers = w.towns.flatMap((town) => town.pads.map(([x, y]) => ({
     id: w.nextId++, kind: 'tower', type: 'tower', town, get owner() { return this.town.owner; }, region: town.region,
-    tx: x, ty: y, x: x + 1, y: y + 1, altar: false, level: 0, hp: 0, work: 0, cd: 0, hurt: -9, lastHit: -99,
+    tx: x, ty: y, x: x + 1, y: y + 1, altar: false, level: 0, hp: 0, work: 0, cd: 0, hurt: -9, lastHit: -99, fire: 0,
   })));
 }
 
@@ -57,7 +57,7 @@ export function tickWorks(w, t) {
 export function raze(w, t, by, loser = t.owner) {
   const { altar } = t;
   if (altar && w.clans[loser]) w.clans[loser].faith /= 2;
-  Object.assign(t, { altar: false, level: 0, hp: 0, work: 0 });
+  Object.assign(t, { altar: false, level: 0, hp: 0, work: 0, fire: 0 });
   w.events.push({ type: 'razed', x: t.x, y: t.y, tower: t, altar, by });
 }
 
@@ -67,7 +67,7 @@ export function inherit(w, town, by, from) {
     if (t.hp <= 0) continue;
     if (t.level < 2) { raze(w, t, by, from); continue; }
     t.level--;
-    t.work = 0;
+    t.work = t.fire = 0;
     t.hp = towerHp(t) * 0.45;
   }
 }
