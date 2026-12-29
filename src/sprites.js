@@ -1095,6 +1095,10 @@ const ICONS = {
   urso(b) { b.art(2, 2, ['.##......##.', '#ll######ll#', '#llllllllll#', '.#llllllll#.', '.#lollllol#.', '.#llcccclL#.', '.#lcccnccl#.', '..#ccnnnc#..', '..#lcccccl#.', '...######...'], { '#': WOOD[1], l: WOOD[3], L: WOOD[3], c: CREAM[3], o: INK, n: INK }); },
   serpente(b) { b.art(2, 1, ['....#####...', '...#lllll#..', '..#lyllyl#..', '..#llllll#..', '...#lll##...', '...rr#ll#...', '....##ll#...', '..##lll#....', '.#lll##.....', '.#ll#.......', '.#lll#####..', '..#llllllll#', '...#######..'], { '#': '#2f5a35', l: '#7fcf6a', y: GOLD[4], r: FIRE[1] }); },
   formation(b) { for (const [x, y] of [[1, 10], [4, 5], [10, 5], [13, 10], [7, 3]]) { b.rect(x, y, 2, 2, CREAM[4]); b.rect(x, y + 2, 2, 3, clanRamp(0)[3]); } },
+  config(b) { // engrenagem
+    b.stamp((t) => { for (let i = 0; i < 8; i++) { const a = i * 0.785; t.ell(7.5 + Math.cos(a) * 5.6, 7.5 + Math.sin(a) * 5.6, 1.5, 1.5, STEEL[2]); } t.ell(7.5, 7.5, 5.2, 5.2, (x, y) => STEEL[x + y < 14 ? 4 : 3]); });
+    b.ell(7.5, 7.5, 2.2, 2.2, STEEL[0]);
+  },
   pause(b) { for (const x of [3, 9]) { b.rect(x, 2, 4, 12, CREAM[3]); b.rect(x + 3, 2, 1, 12, CREAM[1]); } },
 };
 export function iconSprite(name) {

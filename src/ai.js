@@ -16,6 +16,7 @@ const STYLES = {
   // o foco Defesa rende pouca prata; sob ataque a cidade já muda para ele sozinha
   defensivo: { focus: 'eco', ecoUntil: 1, ready: 8, warAt: 420, wars: 1, home: 2, rival: 22, neutral: 6 },
 };
+const WEARY = 0.35; // fração de vida em que uma tropa experiente recua
 const GRACE = 360; // segundos sem desembarcar na ilha natal dos outros
 const COUNTER = { spear: 'axe', bow: 'spear', axe: 'bow' };
 const EMBERS = 60; // madeira a partir da qual os arqueiros usam flechas incendiárias
@@ -38,10 +39,19 @@ export function think(w, me) {
     if (t.focus !== want) setFocus(t, want);
   }
   for (const [t, f] of raids) {
-    const guard = troops.filter((u) => u.region === t.region && (!u.order || dist(u, t) < 16) && u.order?.type !== 'board' && !u.order?.defend);
+    const guard = troops.filter((u) => u.region === t.region && (!u.order || dist(u, t) < 16) && u.order?.type !== 'board' && !u.order?.defend && !u.order?.rest);
     if (!guard.length) continue;
     orderMove(w, guard, f[0].x, f[0].y, { attack: true });
     for (const u of guard) if (u.order) u.order.defend = true;
+  }
+
+  // guerreiro ou veterano muito ferido volta para se curar, se há cidade do clã na ilha
+  for (const u of troops) {
+    if (!u.rank || u.hp > u.maxHp * WEARY || u.order?.rest || u.order?.type === 'board') continue;
+    const home = towns.filter((t) => t.region === u.region && !raids.some(([r]) => r === t)).sort((a, b) => dist(a, u) - dist(b, u))[0];
+    if (!home || dist(home, u) < 9) continue;
+    orderMove(w, [u], home.x, home.y + 3);
+    if (u.order) u.order.rest = true;
   }
 
   const lit = have(w, me, 'timber') >= EMBERS;
@@ -271,7 +281,8 @@ function chooseTarget(w, me, st, towns, troops, foes, raids) {
   for (const [region, all] of Map.groupBy(troops.filter((u) => !u.order && !u.scout), (u) => u.region)) {
     if (raids.some(([t]) => t.region === region)) continue;
     const homeland = towns.some((t) => t.region === region);
-    const group = all.slice(homeland ? st.home : 0);
+    // os mais feridos ficam de guarda e se curam
+    const group = homeland ? all.toSorted((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(st.home) : all;
     if (!group.length) continue;
     for (const t of map) {
       if (t.owner === me) continue;

@@ -1,3 +1,5 @@
+import { settings } from './settings.js';
+
 const D3 = 146.83;
 const STEP = 0.19; // semicolcheia: a mesma grade serve lira e tambor, então o crossfade nunca desalinha
 const LOOKAHEAD = 1.5; // abas ocultas só acordam timers a cada ~1 s
@@ -6,6 +8,7 @@ const MAX_VOICES = 24;
 const MASS_VOICES = 18; // sobra espaço para a trompa soar no meio de uma batalha cheia
 const MASS = new Set(['hit', 'arrow', 'death']);
 const STORAGE_KEY = 'skergard.muted';
+const MUSIC = 0.2, DRY = 1, HALL_GAIN = 0.9; // volumes com o controle no máximo
 
 const DORIAN = [0, 2, 3, 5, 7, 9, 10];
 const AEOLIAN = [0, 2, 3, 5, 7, 8, 10];
@@ -179,11 +182,12 @@ export function createSound() {
     }));
     reverb.connect(gainNode(0.35, master));
 
-    const music = gainNode(0.2, master, reverb);
+    const music = gainNode(MUSIC * settings.music, master, reverb);
     bus = {
+      music,
       output,
-      dry: gainNode(1, master),
-      hall: gainNode(0.9, master, reverb),
+      dry: gainNode(DRY * settings.fx, master),
+      hall: gainNode(HALL_GAIN * settings.fx, master, reverb),
       melody: gainNode(1.5, music),
       calm: gainNode(MOODS[mood].calm, music),
       battle: gainNode(MOODS[mood].battle, music),
@@ -378,7 +382,7 @@ export function createSound() {
     },
 
     play(name, volume = 1, pan = 0) {
-      if (!ctx || paused || muted || !Object.hasOwn(EFFECTS, name) || !(volume > 0)) return;
+      if (!ctx || paused || muted || !settings.fx || !Object.hasOwn(EFFECTS, name) || !(volume > 0)) return;
       const now = ctx.currentTime;
       if (now - lastPlayed[name] < MIN_GAP) return;
       if (voices >= (MASS.has(name) ? MASS_VOICES : MAX_VOICES)) return;
@@ -397,6 +401,12 @@ export function createSound() {
       drumsUntil = now + 5;
       bus.calm.gain.setTargetAtTime(MOODS[mood].calm, now, 1.3);
       bus.battle.gain.setTargetAtTime(MOODS[mood].battle, now, 1.3);
+    },
+
+    // aplica os volumes das configurações
+    mix() {
+      if (!ctx) return;
+      for (const [node, value] of [[bus.music, MUSIC * settings.music], [bus.dry, DRY * settings.fx], [bus.hall, HALL_GAIN * settings.fx]]) node.gain.setTargetAtTime(value, ctx.currentTime, 0.03);
     },
 
     toggleMute() {
