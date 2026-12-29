@@ -9,6 +9,7 @@ import { RANKS, DRILL, drills, ranksOf } from './veterans.js';
 import { ALTAR, statsOf, build, towersOf, nextTower } from './towers.js';
 import { RITES, devotion, ritesOf, FAITH, altarOf, faithRate, barred, offerFood } from './rituals.js';
 import { FIRE } from './fire.js';
+import { raiders } from './plunder.js';
 import { WEATHER } from './weather.js';
 import { iconSprite, logoSprite } from './sprites.js';
 import { MascoteViking } from './mascote-viking.js';
@@ -311,9 +312,10 @@ export function createHud(game, actions) {
     const by = Map.groupBy(sel, (u) => u.type);
     const cargo = sel.reduce((s, u) => s + (u.cargo?.length ?? 0), 0);
     const only = by.size === 1 ? UNITS[sel[0].type] : null;
+    const off = raiders(sel).length;
     return `<div class="row head"><h2>${sel.length === 1 ? only.name : only ? `${sel.length} ${only.plural}` : `${sel.length} tropas`}</h2><small data-army></small>${forUser('', `<span class="row"><button class="cmd ${game.chain ? 'on' : ''}" data-act="chain" aria-pressed="${game.chain}">Encadear</button>${[1, 2, 3].map((n) => `<button data-save="${n}" title="Guardar no grupo ${n}">+${n}</button>`).join('')}<button data-act="clear" aria-label="Limpar seleção">✕</button></span>`)}</div>
       <div class="row">${[...by].map(([k, us]) => `<button class="cmd" data-only="${k}" title="Selecionar só ${UNITS[k].plural}">${img(k)}<span>${us.length}<small>${UNITS[k].short ?? UNITS[k].name}</small></span></button>`).join('')}${sel.some((u) => u.rank) && sel.some((u) => !u.rank) ? `<button class="cmd" data-only="rank" title="Selecionar só guerreiros e veteranos">${img('honor')}<span>${sel.filter((u) => u.rank).length}<small>Experientes</small></span></button>` : ''}
-      <button class="cmd" data-act="attack">${img('attack')}Avançar<kbd>A</kbd></button>${sel.some((u) => u.type !== 'ship') ? `<button class="cmd ${game.drawing ? 'on' : ''}" data-act="draw" title="Arraste no mapa para traçar onde as tropas se posicionam">${img('formation')}Formação<kbd>D</kbd></button>` : ''}<button class="cmd" data-act="stop">${img('stop')}Parar<kbd>S</kbd></button>${by.has('bow') ? `<button class="cmd ${lit(sel) ? 'on' : ''}" data-act="torch" aria-pressed="${lit(sel)}" title="Flechas incendiárias contra cidades e torres: ${FIRE.cost.timber} de madeira cada. A chuva apaga, a ventania espalha">${img('fire')}Fogo<kbd>I</kbd></button>` : ''}${forUser(`<button class="cmd" data-act="recall" title="Voltar para as cidades: 3 para Defesa, 2 para Economia, 1 para Militar">${img('home')}Recolher<kbd>G</kbd></button>`, '')}</div>
+      <button class="cmd" data-act="attack">${img('attack')}Avançar<kbd>A</kbd></button>${sel.some((u) => u.type !== 'ship') ? `<button class="cmd ${game.drawing ? 'on' : ''}" data-act="draw" title="Arraste no mapa para traçar onde as tropas se posicionam">${img('formation')}Formação<kbd>D</kbd></button>` : ''}${off || sel.some((u) => u.type !== 'ship' || u.cargo.length) ? `<button class="cmd ${off || game.attack === 'raid' ? 'on' : ''}" data-act="raid" title="${off ? 'Embarcar todos e voltar para a sua cidade mais próxima' : 'Derrubar casas de uma cidade inimiga e levar a prata de drakkar'}">${img(off ? 'ship' : 'tribute')}${off ? 'Fugir' : 'Pilhar'}<kbd>L</kbd></button>` : ''}<button class="cmd" data-act="stop">${img('stop')}Parar<kbd>S</kbd></button>${by.has('bow') ? `<button class="cmd ${lit(sel) ? 'on' : ''}" data-act="torch" aria-pressed="${lit(sel)}" title="Flechas incendiárias contra cidades e torres: ${FIRE.cost.timber} de madeira cada. A chuva apaga, a ventania espalha">${img('fire')}Fogo<kbd>I</kbd></button>` : ''}${forUser(`<button class="cmd" data-act="recall" title="Voltar para as cidades: 3 para Defesa, 2 para Economia, 1 para Militar">${img('home')}Recolher<kbd>G</kbd></button>`, '')}</div>
       <p>${cargo ? `${cargo} a bordo. ${forUser('Botão direito', 'Toque')} em uma ilha para desembarcar.` : only?.beats || only?.hint ? `${only.hint ?? `Vence ${UNITS[only.beats].name}`}.` : ''}</p>`;
   }
 
@@ -362,7 +364,7 @@ export function createHud(game, actions) {
     const t = sel[0]?.kind === 'town' ? look(sel[0]) : null;
     // só recria o painel quando algo estrutural muda, para não engolir cliques
     const cl = !t && !sel.length && game.clan;
-    const k = game.touch + '' + game.chain + game.drawing + (tw ? ['w', tw.id, !!tw.real, tw.owner, tw.level, tw.altar, !!altarOf(w, 0), tw.altar && faithRate(w, 0), w.clans[0].silver >= ALTAR.cost.silver, !!tw.work, !!tw.hp, towersOf(w, tw.town).map((o) => o.level), tw.owner === 0 && nextTower(tw) && missing(w, 0, nextTower(tw).cost).map(([r, n]) => r + Math.ceil(n))].join() : cl ? ['c', cl, Math.round(w.clans[cl].honor), moodName(w.opinion[cl][0]), w.final, ...w.rel[cl].map((r) => r && stateOf(r))].join() : t ? ['t', t.id, !!t.real, locked(w, 0, 'dane'), locked(w, 0, 'shield'), t.owner, t.level, t.focus, townsOf(w, 0).length, t.owner > 0 && relation(w, 0, t.owner).state, t.queue.map((q) => q.type), towersOf(w, t).map((o) => o.level + ':' + !!o.work)].join() : 'u' + sel.map((u) => u.id + ':' + (u.cargo?.length ?? 0) + u.rank + !!u.torch).join());
+    const k = game.touch + '' + game.chain + game.drawing + (tw ? ['w', tw.id, !!tw.real, tw.owner, tw.level, tw.altar, !!altarOf(w, 0), tw.altar && faithRate(w, 0), w.clans[0].silver >= ALTAR.cost.silver, !!tw.work, !!tw.hp, towersOf(w, tw.town).map((o) => o.level), tw.owner === 0 && nextTower(tw) && missing(w, 0, nextTower(tw).cost).map(([r, n]) => r + Math.ceil(n))].join() : cl ? ['c', cl, Math.round(w.clans[cl].honor), moodName(w.opinion[cl][0]), w.final, ...w.rel[cl].map((r) => r && stateOf(r))].join() : t ? ['t', t.id, !!t.real, locked(w, 0, 'dane'), locked(w, 0, 'shield'), t.owner, t.level, t.focus, townsOf(w, 0).length, t.owner > 0 && relation(w, 0, t.owner).state, t.queue.map((q) => q.type), towersOf(w, t).map((o) => o.level + ':' + !!o.work)].join() : 'u' + sel.map((u) => u.id + ':' + (u.cargo?.length ?? 0) + u.rank + !!u.torch).join() + raiders(sel).length + (game.attack === 'raid'));
     $('panel').hidden = !cl && !sel.length && localStorage.getItem('semDica') === '1';
     if (k !== key) {
       key = k;
@@ -398,10 +400,11 @@ export function createHud(game, actions) {
 
   const HELP = () => forUser(HELP_MOUSE, `<dl><dt>Tocar em tropa, cidade ou torre</dt><dd>Selecionar (duas vezes: todas do tipo)</dd><dt>Tocar no mapa ou no inimigo</dt><dd>Mover ou atacar com as tropas selecionadas. Em outra ilha, chama um drakkar; no navio, embarca</dd>
     <dt>Arrastar</dt><dd>Mover a câmera</dd><dt>Segurar e arrastar</dt><dd>Caixa de seleção</dd><dt>Pinça</dt><dd>Zoom</dd><dt>Avançar e tocar</dt><dd>Ir atacando pelo caminho</dd><dt>Formação e arrastar</dt><dd>Traçar onde as tropas ficam</dd>
+    <dt>Pilhar e tocar</dt><dd>Roubar prata de uma cidade inimiga. Fugir: embarcar e voltar</dd>
     <dt>+1 +2 +3</dt><dd>Guardar as tropas em um grupo</dd></dl>`);
   const HELP_MOUSE = `<dl><dt>Arrastar</dt><dd>Selecionar tropas</dd><dt>Botão direito</dt><dd>Mover, atacar, embarcar. Em outra ilha, chama um drakkar</dd>
     <dt>A + clique</dt><dd>Avançar atacando</dd><dt>D + arrastar</dt><dd>Traçar a formação</dd><dt>Shift</dt><dd>Encadear ordens</dd>
-    <dt>I</dt><dd>Flechas incendiárias dos arcos</dd>
+    <dt>I</dt><dd>Flechas incendiárias dos arcos</dd><dt>L + clique</dt><dd>Pilhar uma cidade inimiga. L de novo: fugir</dd>
     <dt>Q W E Z N R</dt><dd>Recrutar na cidade</dd><dt>T · C · X · B</dt><dd>Treinar · relações · recursos · rituais</dd><dt>Shift + 1-9</dt><dd>Criar grupo (1-9 chama)</dd>
     <dt>F · H · .</dt><dd>Exército · capital · paradas</dd><dt>G</dt><dd>Recolher às cidades</dd><dt>Espaço</dt><dd>Ir ao último alerta</dd>
     <dt>Setas ou borda</dt><dd>Mover a câmera</dd><dt>Roda</dt><dd>Zoom</dd></dl>`;

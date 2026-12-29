@@ -213,7 +213,7 @@ body:not(.touch) .only-touch, .touch kbd, .views i[data-icon] { display: none; }
   #panel .cmd small { white-space: nowrap; }
   /* tropas: as ordens ficam sempre à vista, e os filtros por tipo rolam depois delas */
   #panel .row:has(> [data-act="attack"]) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  #panel .row > [data-act="attack"], #panel .row > [data-act="draw"], #panel .row > [data-act="stop"], #panel .row > [data-act="torch"] { order: -1; }
+  #panel .row > [data-act="attack"], #panel .row > [data-act="draw"], #panel .row > [data-act="raid"], #panel .row > [data-act="stop"], #panel .row > [data-act="torch"] { order: -1; }
   #panel .row:has(> [data-act="attack"]) .cmd { flex: none; }
   .meters { margin-bottom: 4px; gap: 2px 6px; }
   .queue { min-width: 0; }
