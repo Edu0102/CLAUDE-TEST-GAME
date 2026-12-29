@@ -5,6 +5,7 @@ import { maxHp } from './sim.js';
 import { settings } from './settings.js';
 import { relation } from './diplomacy.js';
 import { statsOf, nextTower } from './towers.js';
+import { FIRE } from './fire.js';
 import { RITES, WARN } from './rituals.js';
 import * as art from './sprites.js';
 
@@ -17,6 +18,8 @@ const VEIL = [255, 125, 0]; // opacidade da névoa: nunca visto, já visto, à v
 const RISE = 2.4; // segundos de obra quando a cidade sobe de nível ou ganha uma casa
 const YARD = { town: [-26, 24, 4, 17], house: [0, 30, 3, 14], tower: [-17, 12, 3, 15] };
 const HIGH = [10, 74, 80, 84]; // altura da barra de vida em cada nível de torre // andaime: esquerda, chão, postes e vão entre eles
+// pés das labaredas em cada construção, da primeira a pegar fogo à última
+const FLAMES = { town: [[-12, 2], [11, -4], [-2, -12], [20, 8], [-22, 10]], tower: [[-5, 6], [5, -8], [0, -24]], altar: [[-8, 0], [8, 0], [0, -12]] };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 function make(w, h, paint) {
@@ -212,6 +215,7 @@ export function createRenderer(canvas, overlay) {
       burst(e.x, e.y, 46, ['#ffe08a', '#fff6dc', clanOf(e.town.owner).color], 70, 1.1, 40);
     } else if (e.type === 'rank') burst(e.x, e.y - 0.8, 8, ['#ffd36b', '#fff6dc'], 26, 0.6);
     else if (e.type === 'tower') burst(e.x, e.y, 26, ['#ffe08a', '#fff6dc', clanOf(e.tower.owner).color], 60, 0.9, 40);
+    else if (e.type === 'blaze') burst(e.x, e.y, 24, ['#ffc24d', '#f08a35', '#d4552f'], 50, 0.8, 30);
     else if (e.type === 'razed') {
       burst(e.x, e.y, 50, ['#9a7046', '#50352f', '#8b8f98', '#c39a5f'], 70, 1);
       if (seen(e.x, e.y) && !calm.matches) shake = 0.25;
@@ -254,6 +258,17 @@ export function createRenderer(canvas, overlay) {
     g.fillRect(x - 1, y - 1, w + 2, 4);
     g.fillStyle = color;
     g.fillRect(x, y, Math.max(1, Math.round(w * frac)), 2);
+  }
+
+  // fogo à vista: o que o jogador só lembra não aparece queimando
+  const ablaze = (t) => t.fire > 0 && !t.real;
+  // labareda no ponto x, y do mapa, em pixels, com fumaça e brasas que o vento leva
+  function flame(items, x, y, z, time, big = true) {
+    const beat = calm.matches ? 0 : Math.floor(time * 9 + x * 0.7) % art.BEATS;
+    items.push({ s: art.fireSprite(big, beat), x, y, z });
+    if (calm.matches || Math.random() > 0.12) return;
+    const smoke = Math.random() < 0.5;
+    bits.push({ x: x + (Math.random() - 0.5) * 8, y: y - 12, vx: 4 + gust * 60, vy: -20, g: 0, t: 0, life: smoke ? 1.8 : 0.9, c: smoke ? (wet > 0.3 ? '#e6eff0' : '#4a4650') : '#ffc24d', s: smoke ? 2 : 1, smoke });
   }
 
   function chevron(x, y) {
@@ -501,6 +516,12 @@ export function createRenderer(canvas, overlay) {
       });
       const beat = calm.matches ? 0 : Math.floor(time * 6 + t.id * 1.37) % art.BEATS;
       items.push({ s: art.townSprite(t.level, t.owner, beat), p, old: p < 1 && art.townSprite(t.level - 1, t.owner, beat), yard: YARD.town, x: t.x * TILE, y: t.y * TILE, z: (t.y + 1.5) * TILE, flash: world.time - t.hurt < 0.07 });
+      if (ablaze(t)) {
+        const part = t.fire / FIRE.max;
+        FLAMES.town.slice(0, Math.ceil(part * 5)).forEach(([x, y]) => flame(items, t.x * TILE + x, t.y * TILE + y, (t.y + 1.5) * TILE + 0.1, time));
+        // as casas em volta também ardem, só no desenho
+        t.plots.slice(0, Math.floor(part * n)).forEach(([x, y]) => flame(items, (x + 1) * TILE, (y + 1) * TILE + 2, (y + 2) * TILE - 1.9, time, false));
+      }
       if (Math.random() < 0.05) bits.push({ x: t.x * TILE, y: t.y * TILE - 22, vx: 4, vy: -11, g: 0, t: 0, life: 2.2, c: '#c9ccd2', s: 2, smoke: true });
       if (t.hp < maxHp(t) * 0.5 && Math.random() < 0.3) bits.push({ x: t.x * TILE + (Math.random() - 0.5) * 34, y: t.y * TILE - Math.random() * 14, vx: 3, vy: -20, g: 0, t: 0, life: 0.8, c: Math.random() < 0.5 ? '#ff9a3d' : '#ffd36b', s: 2 });
     }
@@ -508,6 +529,7 @@ export function createRenderer(canvas, overlay) {
       if (!seen(t.x, t.y, 5)) continue;
       const beat = calm.matches ? 0 : Math.floor(time * 6 + t.id * 1.37) % art.BEATS, next = nextTower(t);
       items.push({ s: t.altar ? art.altarSprite(t.owner, beat) : art.towerSprite(t.work ? t.level + 1 : t.level, t.owner, beat), old: t.work && art.towerSprite(t.level, t.owner, beat), p: t.work && 1 - t.work / next.time, yard: YARD.tower, x: t.x * TILE, y: t.y * TILE, z: (t.y + (t.hp ? 0.8 : 0)) * TILE, flash: world.time - t.hurt < 0.07 });
+      if (ablaze(t)) FLAMES[t.altar ? 'altar' : 'tower'].slice(0, Math.ceil((t.fire / FIRE.max) * 3)).forEach(([x, y]) => flame(items, t.x * TILE + x, t.y * TILE + y, (t.y + 0.8) * TILE + 0.1, time));
       if (t.hp && t.hp < maxHp(t) * 0.5 && !t.work && Math.random() < 0.2) bits.push({ x: t.x * TILE + (Math.random() - 0.5) * 18, y: t.y * TILE - 20 - Math.random() * 14, vx: 3, vy: -20, g: 0, t: 0, life: 0.8, c: Math.random() < 0.5 ? '#ff9a3d' : '#ffd36b', s: 2 });
     }
     for (const u of allUnits) if (seen(u.x, u.y, 3)) items.push({ u, z: u.y * TILE });
@@ -543,7 +565,8 @@ export function createRenderer(canvas, overlay) {
       const d = Math.hypot(a.target.x - a.x0, a.target.y - a.y0), lift = (q) => Math.sin(Math.min(1, q) * Math.PI) * d * 2.4;
       const q = a.t / a.dur, dx = (a.target.x - a.x0) / d || 0, dy = (a.target.y - a.y0) / d || 0;
       const slope = (lift(q + 0.05) - lift(q)) / Math.max(0.05 * d * TILE, 0.1);
-      for (let i = 0; i < 6; i++) { g.fillStyle = i > 4 ? '#e9eef2' : '#5a4030'; g.fillRect(Math.round(a.x * TILE + dx * i), Math.round(a.y * TILE - 8 - lift(q) + (dy - slope) * i), 1, 1); }
+      for (let i = 0; i < 6; i++) { g.fillStyle = i > 4 ? (a.lit ? '#ffc24d' : '#e9eef2') : a.lit && i > 2 ? '#f08a35' : '#5a4030'; g.fillRect(Math.round(a.x * TILE + dx * i), Math.round(a.y * TILE - 8 - lift(q) + (dy - slope) * i), 1, 1); }
+      if (a.lit && !calm.matches) bits.push({ x: a.x * TILE, y: a.y * TILE - 8 - lift(q), vx: 0, vy: -6, g: 0, t: 0, life: 0.35, c: Math.random() < 0.5 ? '#ffc24d' : '#d4552f', s: 1 });
     }
 
     for (const b of bits) {
@@ -574,6 +597,14 @@ export function createRenderer(canvas, overlay) {
       }
       g.globalAlpha = 1;
     }
+    // o fogo ilumina em volta, mais ainda de noite
+    g.globalCompositeOperation = 'lighter';
+    for (const t of [...allTowns, ...allTowers]) {
+      if (!ablaze(t) || !seen(t.x, t.y, 5)) continue;
+      g.globalAlpha = (lr < 225 ? 1 : 0.5) * Math.min(1, 0.3 + t.fire / FIRE.max);
+      g.drawImage(glow, t.x * TILE - 56, t.y * TILE - 64, 112, 112);
+    }
+    g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
     if (fog) { drift(dt); g.drawImage(veil, 0, 0, WORLD_W, WORLD_H); }
     if (!calm.matches) drawSky(vx, vy, time);

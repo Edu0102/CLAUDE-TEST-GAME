@@ -39,6 +39,7 @@
         return c;
       });
     },
+    fogo: () => [...[true, false].flatMap((g) => range(S.BEATS).map((f) => big(6, S.fireSprite(g, f)))), big(6, S.iconSprite('fire')), big(1, S.iconSprite('fire'))],
     casas: () => [...range(4).flatMap((l) => range(4).map((v) => big(3, S.houseSprite(v, l)))), ...range(4).map((v) => big(4, S.plotSprite(v)))],
     natureza: () => [...range(4).map((v) => big(5, S.treeSprite(v))), ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map((d) => big(3, S.dockSprite(...d)))],
     icones: () => ['silver', 'pop', 'town', 'eco', 'mil', 'def', 'axe', 'spear', 'bow', 'dane', 'shield', 'ship', 'attack', 'stop', 'unload', 'time', 'sound', 'mute', 'pause', 'iron', 'timber', 'fertile', 'mine', 'war', 'neutral', 'pact', 'honor', 'tribute'].flatMap((n) => [big(6, S.iconSprite(n)), big(1, S.iconSprite(n))]),

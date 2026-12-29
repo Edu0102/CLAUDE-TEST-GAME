@@ -8,7 +8,7 @@ Nenhuma no momento.
 
 ## Ideias para depois
 
-- **Fogo**: flechas incendiárias contra construções, que gastam madeira. Tropas do dono apagam, a chuva extingue e a ventania espalha. Depois, talvez, floresta em chamas.
+- **Floresta em chamas**: o fogo das construções passa para as árvores.
 - **Marcas de batalha**: a chuva lava o sangue do chão e tinge as poças. Onde já houve muito sangue, as próximas batalhas deixam ossos, machados e escudos largados. Só visual.
 - **APK assinado**: o atual é de teste; para distribuir, falta a assinatura definitiva.
 
