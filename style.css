@@ -2,6 +2,7 @@
   --ink: #131b2c; --slate: #1f2a40; --slate-2: #2b3852; --edge: #46587a;
   --bone: #efe6cd; --dim: #a9b3c4; --gold: #f0c463; --bad: #ff8a72;
   --timber: #8a5a34; --hover: #374867; --toast: rgba(19, 27, 44, .92);
+  --ui: 1;
   font: 600 14px/1.35 "Trebuchet MS", "Segoe UI", sans-serif;
   color: var(--bone);
 }
@@ -48,7 +49,7 @@ button.off { opacity: .5; }
 
 .map { padding: 6px 6px 9px; line-height: 0; }
 #mini { width: 216px; height: 168px; cursor: pointer; }
-#panel { padding: 10px 14px 13px; min-height: 118px; width: min(880px, calc(100vw - 260px)); }
+#panel { padding: 10px 14px 13px; min-height: 118px; width: min(880px, calc(100vw / var(--ui) - 260px)); }
 #panel h2 { margin: 0; font-size: 18px; }
 #panel p { margin: 4px 0 0; color: var(--dim); font-weight: 500; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -117,8 +118,19 @@ button:disabled { opacity: .45; cursor: default; }
 @keyframes in { from { transform: translateX(-14px); opacity: 0; } }
 
 #screen { z-index: 2; position: fixed; inset: 0; display: grid; place-content: safe center; justify-items: center; gap: 14px; padding: 16px; background: rgba(13, 20, 36, .62); overflow: auto; }
-#logo img { image-rendering: pixelated; width: max(280px, min(945px, 90vw, (100vh - 610px) * 3.5)); display: block; }
-#card { background: var(--slate); border: 2px solid var(--ink); box-shadow: inset 0 2px 0 var(--edge), inset 0 -4px 0 var(--timber); padding: 20px 26px 26px; width: min(680px, 94vw); }
+#logo img { image-rendering: pixelated; width: max(280px, min(945px, 90vw, (100vh - 610px * var(--ui)) * 3.5)); display: block; }
+#card { background: var(--slate); border: 2px solid var(--ink); box-shadow: inset 0 2px 0 var(--edge), inset 0 -4px 0 var(--timber); padding: 20px 26px 26px; width: min(680px, 94vw / var(--ui)); }
+/* tamanho da interface, das configurações */
+.hud, #side, #toasts, #card, #config { zoom: var(--ui); }
+#config { color: inherit; background: var(--slate); border: 2px solid var(--ink); box-shadow: inset 0 2px 0 var(--edge), inset 0 -4px 0 var(--timber); padding: 16px 24px 22px; width: min(520px, 94vw / var(--ui)); max-height: calc(96vh / var(--ui)); overflow: auto; }
+#config::backdrop { background: rgba(13, 20, 36, .62); }
+#config h1 { margin: 0 0 12px; font-size: 24px; }
+#config p { margin: -4px 0 10px; color: var(--dim); font-weight: 500; }
+#config p:empty { display: none; }
+.slide { display: grid; grid-template-columns: 76px 1fr auto; gap: 12px; align-items: center; min-height: 40px; margin-bottom: 8px; }
+.slide output { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
+.slide input { width: 100%; height: 28px; margin: 0; accent-color: var(--gold); cursor: pointer; }
+#config .check { display: flex; gap: 10px; align-items: center; margin: 4px 0 16px; cursor: pointer; }
 #card h1 { margin: 0 0 6px; font-size: 26px; }
 #card p { margin: 0 0 14px; font-weight: 500; line-height: 1.5; }
 #card dl { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 6px 14px; margin: 0 0 18px; font-size: 13px; }
@@ -143,16 +155,17 @@ button:disabled { opacity: .45; cursor: default; }
 .modes span:hover { background: var(--hover); }
 .modes input:checked + span { border-color: var(--gold); box-shadow: inset 0 0 0 2px var(--ink); }
 .modes input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
-#card .big { font-size: 18px; padding: 8px 26px; background: var(--gold); color: var(--ink); box-shadow: inset 0 2px 0 #ffe3a0; }
-#card .big:hover { background: #ffd884; }
+#card .big, #config .big { font-size: 18px; padding: 8px 26px; background: var(--gold); color: var(--ink); box-shadow: inset 0 2px 0 #ffe3a0; }
+#card .big:hover, #config .big:hover { background: #ffd884; }
 #card table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-variant-numeric: tabular-nums; }
 #card th, #card td { text-align: right; padding: 5px 8px; border-bottom: 2px solid var(--slate-2); }
 #card th:first-child, #card td:first-child { text-align: left; }
 #card thead { color: var(--dim); font-size: 12px; }
-@media (max-width: 1180px) { #bonus small { display: none; } .stats { gap: 10px; } #clans button { padding: 2px 5px; } #clans button:not(:first-child) span { display: none; } }
+/* pouco espaço no topo: main.js liga estas classes, porque a largura útil depende do tamanho da interface */
+.slim #bonus small { display: none; } .slim .stats { gap: 10px; } .slim #clans button { padding: 2px 5px; } .slim #clans button:not(:first-child) span { display: none; }
 @media (max-width: 640px) { .modes, .houses { grid-template-columns: 1fr; } }
-@media (max-width: 900px) { #top { gap: 4px; } .stats, .tools { padding-inline: 6px; } .stats { gap: 8px; } .stats span { font-size: 14px; gap: 4px; } #bonus, #clans button:first-child span { display: none !important; } #clans, #clans button { gap: 3px; } #clans button { padding: 2px; } .tools button { min-width: 34px; padding: 4px; }
-  #card dl { grid-template-columns: auto 1fr; } }
+.tiny #top { gap: 4px; } .tiny .stats, .tiny .tools { padding-inline: 6px; } .tiny .stats { gap: 8px; } .tiny .stats span { font-size: 14px; gap: 4px; } .tiny #bonus, .tiny #clans button:first-child span { display: none !important; } .tiny #clans, .tiny #clans button { gap: 3px; } .tiny #clans button { padding: 2px; } .tiny .tools button { min-width: 34px; padding: 4px; }
+@media (max-width: 900px) { #card dl { grid-template-columns: auto 1fr; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 
 /* toque: sem atalhos de teclado, com os botões que os substituem */
@@ -191,7 +204,7 @@ body:not(.touch) .only-touch, .touch kbd, .views i[data-icon] { display: none; }
   .isle { display: none; }
   #idle { position: fixed; right: max(4px, env(safe-area-inset-right)); top: 54px; }
   #side { z-index: 1; top: 52px; bottom: 6px; right: max(4px, env(safe-area-inset-right)); }
-  #sheet { padding: 6px 10px 10px; max-width: calc(100vw - 100px); }
+  #sheet { padding: 6px 10px 10px; max-width: calc(100vw / var(--ui) - 100px); }
   #toasts { top: 54px; left: calc(max(4px, env(safe-area-inset-left)) + 92px); width: 270px; font-size: 12px; }
   .toast { padding: 3px 9px; }
   .toast:nth-last-child(n+4) { display: none; }
@@ -200,6 +213,11 @@ body:not(.touch) .only-touch, .touch kbd, .views i[data-icon] { display: none; }
   #card { padding: 10px 16px 14px; }
   #logo:not([hidden]) + #card > p:first-child { display: none; }
   #card h1 { font-size: 20px; }
+  #config { padding: 8px 16px 12px; }
+  #config h1 { margin-bottom: 6px; font-size: 18px; }
+  #config p { margin-bottom: 6px; }
+  #config .check { margin: 0 0 8px; }
+  .slide { margin-bottom: 2px; }
   #card p, #card .check, .modes { margin-bottom: 8px; }
   #card dl { margin-bottom: 10px; gap: 3px 12px; font-size: 12px; }
   .modes span { padding: 5px 9px; }

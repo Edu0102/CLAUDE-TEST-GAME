@@ -2,6 +2,7 @@ import { visible } from './stealth.js';
 import { TILE, W, H, FOREST, ROCK, DEEP, SHALLOW, SAND, LEVELS, UNITS, RESOURCES, clanOf } from './config.js';
 import { hash2, idx } from './map.js';
 import { maxHp } from './sim.js';
+import { settings } from './settings.js';
 import { relation } from './diplomacy.js';
 import { statsOf, nextTower } from './towers.js';
 import { RITES, WARN } from './rituals.js';
@@ -176,7 +177,7 @@ export function createRenderer(canvas, overlay) {
   // ---------- partículas ----------
   // sangue de tropas e cidadãos; drakkars e cidades não sangram
   function bleed(e, dead) {
-    if (!seen(e.x, e.y, 12)) return;
+    if (!settings.blood || !seen(e.x, e.y, 12)) return;
     burst(e.x, e.y, dead ? 16 : 5, RED, 42, dead ? 0.7 : 0.45, 130);
     if (!dead && Math.random() > 0.12) return;
     const s = art.stainSprite(dead, (Math.random() * 6) | 0);
@@ -194,7 +195,7 @@ export function createRenderer(canvas, overlay) {
     if (fog && e.x !== undefined && !fog.sees(e.x, e.y)) return;
     const body = e.type === 'hit' ? e.target : e.type === 'death' ? e.unit : e.type === 'slain' ? e.folk : null;
     if (body && body.kind !== 'town' && body.kind !== 'tower' && body.type !== 'ship') bleed(e, e.type !== 'hit');
-    if (e.type === 'hit') burst(e.x, e.y, e.target.kind.startsWith('tow') ? 4 : 3, e.target.kind.startsWith('tow') ? ['#b98a52', '#7d5a3a', '#d9c08c'] : e.target.type === 'ship' ? ['#a9733f', '#e8d4a0'] : ['#c9412f', '#f6e3b8'], 34, 0.35);
+    if (e.type === 'hit') burst(e.x, e.y, e.target.kind.startsWith('tow') ? 4 : 3, e.target.kind.startsWith('tow') ? ['#b98a52', '#7d5a3a', '#d9c08c'] : e.target.type === 'ship' ? ['#a9733f', '#e8d4a0'] : [settings.blood ? '#c9412f' : '#b8ab8c', '#f6e3b8'], 34, 0.35);
     else if (e.type === 'death') {
       const u = e.unit;
       ghosts.push({ s: art.unitSprite(u.type, u.owner, 'idle', u.flip), x: u.x * TILE, y: u.y * TILE, t: 0, ship: u.type === 'ship' });
@@ -209,7 +210,8 @@ export function createRenderer(canvas, overlay) {
     } else if (e.type === 'levelup') {
       if (!calm.matches) works.set(e.town, { level: e.town.level, at: world.time });
       burst(e.x, e.y, 46, ['#ffe08a', '#fff6dc', clanOf(e.town.owner).color], 70, 1.1, 40);
-    } else if (e.type === 'tower') burst(e.x, e.y, 26, ['#ffe08a', '#fff6dc', clanOf(e.tower.owner).color], 60, 0.9, 40);
+    } else if (e.type === 'rank') burst(e.x, e.y - 0.8, 8, ['#ffd36b', '#fff6dc'], 26, 0.6);
+    else if (e.type === 'tower') burst(e.x, e.y, 26, ['#ffe08a', '#fff6dc', clanOf(e.tower.owner).color], 60, 0.9, 40);
     else if (e.type === 'razed') {
       burst(e.x, e.y, 50, ['#9a7046', '#50352f', '#8b8f98', '#c39a5f'], 70, 1);
       if (seen(e.x, e.y) && !calm.matches) shake = 0.25;
@@ -252,6 +254,14 @@ export function createRenderer(canvas, overlay) {
     g.fillRect(x - 1, y - 1, w + 2, 4);
     g.fillStyle = color;
     g.fillRect(x, y, Math.max(1, Math.round(w * frac)), 2);
+  }
+
+  function chevron(x, y) {
+    x = Math.round(x); y = Math.round(y);
+    g.fillStyle = '#141a28';
+    g.fillRect(x - 2, y - 1, 4, 3); g.fillRect(x - 4, y, 8, 3);
+    g.fillStyle = '#ffd36b';
+    g.fillRect(x - 1, y, 2, 1); g.fillRect(x - 3, y + 1, 2, 1); g.fillRect(x + 1, y + 1, 2, 1);
   }
 
   function drawFolk(f, k, time) {
@@ -366,7 +376,7 @@ export function createRenderer(canvas, overlay) {
     for (const t of allTowns) if (seen(t.dock.lx, t.dock.ly, 4)) put(art.dockSprite(t.dock.wx - t.dock.lx, t.dock.wy - t.dock.ly, toil(time, 8, t.id * 5)), t.dock.lx * TILE + 8, t.dock.ly * TILE + 8);
 
     stains = stains.filter((m) => world.time - m.at < STAIN_LIFE);
-    for (const m of stains) {
+    if (settings.blood) for (const m of stains) {
       if (!seen(m.x / TILE, m.y / TILE)) continue;
       g.globalAlpha = 0.85 * Math.min(1, (STAIN_LIFE - world.time + m.at) / 12);
       put(m.s, m.x, m.y);
@@ -572,6 +582,12 @@ export function createRenderer(canvas, overlay) {
       if (!seen(u.x, u.y) || (u.hp >= u.maxHp && !selected.has(u) && u !== hover)) continue;
       const ship = u.type === 'ship';
       bar(u.x * TILE, u.y * TILE - (ship ? 42 : 23), ship ? 26 : 12, u.hp / u.maxHp, hp(u));
+    }
+    // uma divisa dourada por nível acima da tropa experiente, e da barra de vida quando ela aparece
+    for (const u of allUnits) {
+      if (!u.rank || !seen(u.x, u.y)) continue;
+      const top = u.y * TILE - (u.hp >= u.maxHp && !selected.has(u) && u !== hover ? 23 : 27);
+      for (let i = u.rank; i--;) chevron(u.x * TILE, top - i * 3);
     }
     for (const t of allTowns) if (seen(t.x, t.y, 4) && (t.hp < maxHp(t) - 1 || real(t) === hover || selected.has(real(t)))) bar(t.x * TILE, t.y * TILE - TOP[t.level], 40, t.hp / maxHp(t), hp(t));
 

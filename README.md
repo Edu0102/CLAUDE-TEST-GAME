@@ -49,6 +49,20 @@ Cada cidade tem 2 lugares para uma torre arqueira, marcados no mapa por uma base
 
 Só há uma obra por vez em cada cidade; durante a melhoria a torre continua atirando. Ela pode ser destruída, e refazer custa o preço inteiro. Fora de combate, conserta-se sozinha. Quem toma a cidade fica com as torres um nível abaixo, e as de nível 1 caem. Paliçadas a reforçam, flechas a ferem menos e ela não vê tropas escondidas. Os rivais também constroem; aldeias livres, não.
 
+## Veteranos
+
+Cada tropa ganha experiência. As divisas douradas sobre ela mostram o nível:
+
+| Nível | Como chega | Ganha |
+|---|---|---|
+| Recruta | ao nascer | – |
+| Guerreiro (1 divisa) | 2 abates, ou 3 minutos parada e fora de combate perto de uma cidade sua com foco Militar | +10% de vida e dano |
+| Veterano (2 divisas) | 6 abates | +20% de vida e dano |
+
+O abate conta para quem dá o golpe final; tomar cidades e derrubar torres não conta. Drakkars não ganham nível. Tropas feridas se curam perto das suas cidades, então vale recuar as experientes: o botão **Experientes** no painel seleciona só elas.
+
+Os rivais seguem as mesmas regras. Eles recuam tropas experientes muito feridas quando há cidade deles na ilha e deixam os feridos de guarda. O treino em cidade Militar é a especialidade do rival agressivo, que usa esse foco nas cidades grandes.
+
 ## Emboscadas
 
 Dentro da floresta e logo atrás dos picos, uma tropa fica escondida: os outros clãs não a veem nem a atacam até chegarem a 2,5 tiles dela. Quem ataca aparece por 4 segundos. Vale para todos os clãs, com ou sem névoa. As suas tropas escondidas ficam translúcidas, e o painel mostra quantas são.
@@ -160,6 +174,14 @@ Os clãs começam neutros. O painel `C` mostra todas as guerras e pactos. Clique
 Mandar tropas para outra ilha chama sozinho um drakkar livre: elas embarcam, atravessam e desembarcam. A partir dos 15 minutos começa o Ragnarök: todo pacto cai, todos entram em guerra e as muralhas enfraquecem e o limite de tropas encolhe aos poucos (até 40% do normal) até sobrar um clã.
 
 Para repetir um mapa, use `?seed=6` no endereço.
+
+## Configurações
+
+O botão **Configurações** fica na tela inicial e no menu de pausa (`P`). As escolhas ficam guardadas no aparelho.
+
+- **Interface:** Pequena, Normal, Grande ou Enorme. Em telas pequenas, o aumento para no que cabe.
+- **Sons** e **Música:** um volume para cada. O vento e os tambores contam como música. O botão de som (`M`) continua silenciando tudo.
+- **Sangue:** desligado, somem os respingos e as manchas no chão.
 
 ## Desenvolver
 
