@@ -41,6 +41,10 @@ const EFFECTS = {
     v.noise(t, 0.17, 1.1, { attack: 0.03, cut: 3200 * p, cutEnd: 900 * p, kind: 'bandpass', q: 2.5 });
     v.tone('triangle', 230 * p, t, 0.05, 0.2, { to: 140 * p });
   },
+  blaze(v, t, p) {
+    v.noise(t, 0.7, 0.9, { attack: 0.12, cut: 500 * p, cutEnd: 1600 * p });
+    for (let i = 0; i < 5; i++) v.noise(t + 0.2 + rand(0, 0.6), 0.03, 0.5, { cut: 2600 * p, kind: 'bandpass' });
+  },
   death(v, t, p) {
     v.tone('sawtooth', 190 * p, t, 0.3, 0.3, { to: 75 * p, attack: 0.02, cut: 800, cutEnd: 250 });
     v.noise(t + 0.16, 0.16, 0.6, { cut: 320 });

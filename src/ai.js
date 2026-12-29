@@ -1,9 +1,10 @@
 import { CLANS, W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES } from './config.js';
-import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf } from './sim.js';
+import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf, gap } from './sim.js';
 import { foe, others, wars, pacts, allyOf, leader, relation, declareWar, propose, willing, DISHONOR } from './diplomacy.js';
 import { visible } from './stealth.js';
 import { manage, missing, refuses, priceToBuy, buy, have } from './economy.js';
 import { build, nextTower, towersOf, ALTAR } from './towers.js';
+import { FIRE } from './fire.js';
 import { RITES, FAITH, altarOf, barred, cast, offerFood } from './rituals.js';
 
 // ecoUntil: nível até o qual a cidade fica em economia
@@ -17,6 +18,7 @@ const STYLES = {
 };
 const GRACE = 360; // segundos sem desembarcar na ilha natal dos outros
 const COUNTER = { spear: 'axe', bow: 'spear', axe: 'bow' };
+const EMBERS = 60; // madeira a partir da qual os arqueiros usam flechas incendiárias
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export function think(w, me) {
@@ -40,6 +42,15 @@ export function think(w, me) {
     if (!guard.length) continue;
     orderMove(w, guard, f[0].x, f[0].y, { attack: true });
     for (const u of guard) if (u.order) u.order.defend = true;
+  }
+
+  const lit = have(w, me, 'timber') >= EMBERS;
+  for (const u of troops) if (u.type === 'bow') u.torch = lit;
+  // sem inimigos por perto, até quatro tropas paradas vão apagar o fogo
+  for (const t of [...towns, ...w.towers.filter((o) => o.owner === me)]) {
+    if (!t.fire || raids.some(([r]) => r === (t.town ?? t))) continue;
+    const near = troops.filter((u) => u.region === t.region && !u.order && dist(u, t) < 20).sort((a, b) => dist(a, t) - dist(b, t)).slice(0, 4);
+    orderMove(w, near.filter((u) => gap(u, t) > FIRE.near), t.x, t.y + 2);
   }
 
   const plan = chooseTarget(w, me, st, towns, troops, foes, raids);
