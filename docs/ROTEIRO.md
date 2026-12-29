@@ -4,7 +4,7 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-- **Fogo** (`claude/project-thread-rlkgaq`): flechas incendiárias contra construções, que gastam madeira. Tropas do dono apagam, a chuva extingue e a ventania espalha.
+Nenhuma no momento.
 
 ## Ideias para depois
 
