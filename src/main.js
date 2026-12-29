@@ -538,14 +538,15 @@ function dress(house) {
 function play() {
   if (game.w.fog) r.setFog(game.fog = game.w.fog[0]);
   game.started = true;
-  savedAt = performance.now();
+  savedAt = -SAVE_EVERY; // salva já no começo
   // no celular, tela cheia e deitada; o navegador pode recusar, e o jogo segue igual
   if (game.touch) document.documentElement.requestFullscreen?.().then(() => screen.orientation.lock?.('landscape')).catch(() => {});
   hud.hide();
 }
 
 // ---------- partida salva ----------
-const SAVE_EVERY = 10000; // ms entre um salvamento e outro durante o jogo
+// ms entre um salvamento e outro. Curto porque o navegador pode descartar o que se grava com a página já fechando
+const SAVE_EVERY = 5000;
 let savedAt = 0, shape, warned = false;
 async function save(slot) {
   if (!game.started || game.over) return;

@@ -45,7 +45,11 @@ async function store(mode) {
   return (await db).transaction('partida', mode).objectStore('partida');
 }
 export const AUTO = 'auto', SLOTS = ['1', '2', '3'];
-export async function write(game, key = AUTO) { await wait((await store('readwrite')).put(pack(game), key)); }
+export async function write(game, key = AUTO) {
+  const s = await store('readwrite'), done = wait(s.put(pack(game), key));
+  s.transaction.commit(); // sem esperar resposta: com a página fechando, ela não chegaria
+  await done;
+}
 export async function forget() { await wait((await store('readwrite')).delete(AUTO)); }
 // { auto, 1, 2, 3 }, só com as que existem e servem para esta versão. Passar por unpack antes de jogar
 export async function readAll(shape) {

@@ -20,7 +20,7 @@ Abra http://localhost:5173.
 
 ## Partidas salvas
 
-O jogo salva sozinho a cada 10 segundos, ao pausar e ao sair, e o menu mostra **Continuar**. Vencer, perder ou zarpar de novo apaga essa partida. Na pausa há mais 3 espaços para salvar à mão; esses só mudam quando você salva por cima.
+O jogo salva sozinho a cada 5 segundos, ao pausar e ao sair, e o menu mostra **Continuar**. Vencer, perder ou zarpar de novo apaga essa partida. Na pausa há mais 3 espaços para salvar à mão; esses só mudam quando você salva por cima.
 
 As partidas ficam no aparelho. Uma versão nova do jogo que muda o que a partida guarda não abre as antigas: elas somem do menu.
 
