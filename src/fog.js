@@ -1,4 +1,4 @@
-import { W, H } from './config.js';
+import { W, H, UNITS } from './config.js';
 import { visible } from './stealth.js';
 import { statsOf } from './towers.js';
 
@@ -36,7 +36,7 @@ export function createFog(w, o = 0, saved = null) {
     for (const t of w.towns) if (t.owner === o) stamp(t.x, t.y, SIGHT.town);
     for (const t of w.towers) if (t.owner === o && t.level) stamp(t.x, t.y, statsOf(t).sight);
     for (const e of w.eyes) if (e.o === o) stamp(e.x, e.y, e.radius);
-    for (const u of w.units) if (u.owner === o && u.hp > 0) stamp(u.x, u.y, u.type === 'ship' ? SIGHT.ship : SIGHT.unit);
+    for (const u of w.units) if (u.owner === o && u.hp > 0) stamp(u.x, u.y, u.type === 'ship' ? SIGHT.ship : UNITS[u.type].sight ?? SIGHT.unit);
     remember();
   }
   if (!saved) update();

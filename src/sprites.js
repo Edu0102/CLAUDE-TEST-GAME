@@ -21,7 +21,7 @@ const FIRE = ['#9c2f2b', '#d4552f', '#f08a35', '#ffc24d', '#fff0a8'];
 const SEA = ['#132742', '#183553', '#1f4765', '#2a6078', '#3f808b', '#66a5a1'];
 const FOAM = '#d9ece4';
 const SKIN = ['#8a5148', '#c38467', '#ebb891'];
-const BEARD = { axe: ['#8c4526', '#c96d33', '#e8974a'], spear: ['#9a7036', '#d6a94d', '#f0d482'], bow: ['#432e2c', '#694434', '#8d6042'], dane: ['#6b6258', '#a39a8c', '#d3cbbb'], shield: ['#3a2a2a', '#5c3d33', '#7d5642'] };
+const BEARD = { axe: ['#8c4526', '#c96d33', '#e8974a'], spear: ['#9a7036', '#d6a94d', '#f0d482'], bow: ['#432e2c', '#694434', '#8d6042'], dane: ['#6b6258', '#a39a8c', '#d3cbbb'], shield: ['#3a2a2a', '#5c3d33', '#7d5642'], skadi: ['#7a2f1c', '#b04a26', '#d9733a'] };
 
 const memoAll = new Map();
 export const clearSprites = () => memoAll.clear(); // as cores dos clãs mudaram
@@ -875,6 +875,8 @@ const BODY = {
   bow: ['..CC......', '.LCCCc....', '.LCCCCCc..', 'LCCCCCCcc.', 'LCcccccCc.', 'CCcSeSeS..', '.CcSSSSS..', '.ccBBBBb..', '.CCcBBcCc.', '.QCCCCCQq.', '.QQCCCQQq.', '.WWWGWWw..', '.CCCCCcc..'],
   shield: ['..........', '...hHHh...', '..hHHhhk..', '.hHHhhhkk.', '.GGGGGGGg.', '.hSSeSeSh.', '.hBSSSSSh.', '.CbBBBBbc.', 'LCCbBBCCcc', 'LCCCbCCCcc', 'LCCCCCCCcc', '.WWWGWWWw.', 'LCCCCCCCcc'],
   dane: ['....hH....', '...hHHh...', '..hHHHhk..', '.hHHHhhhk.', '.kGGGGGGk.', '.bSGeGeG..', '.bBSSSSS..', 'LCBBBBBBc.', 'LCbBBBBbcc', 'LCCbBBbCcc', 'LCCCbCCCc.', '.WWWGWWw..', 'mMhMhMhm..'],
+  // mais largo que os outros, com pele de urso nos ombros
+  skadi: ['....hHHHhk..', '...hHHHHhhk.', '...GGGGGGGg.', '...bSSSeSeS.', '...bBSSSSSS.', '.FfbBBBBBBfF', 'FFFbBBBBBBFf', 'FfFfBBBBBfFf', 'LCCCbBBBbCcc', 'LCCCCbBbCCcc', 'LCCCCCbCCCcc', '.WWWWWGWWww.', 'LCCCCCCCCCcc'],
 };
 const LEGS = {
   idle: ['..PP.Pp...', '..PP.Pp...', '..OO.OOo..'],
@@ -937,7 +939,7 @@ export function stainSprite(big, look) {
 }
 
 function manPix(type, c, frame) {
-  const b = new Pix(38, 32), ax = 18, F = 28, hit = frame === 'attack';
+  const b = new Pix(38, 32), ax = 18, F = 28, hit = frame === 'attack', aiming = hit || frame === 'draw1' || frame === 'draw2' || frame === 'loose';
   const beard = BEARD[type];
   const key = {
     n: CREAM[3], h: STEEL[2], H: STEEL[4], k: STEEL[1], G: GOLD[3], g: GOLD[1], S: SKIN[2], e: INK, B: beard[2], b: beard[1],
@@ -946,11 +948,11 @@ function manPix(type, c, frame) {
   };
   const bob = frame === 'walk1' ? -1 : 0, lean = hit ? 1 : 0;
   const x = ax - 5, y = F - 16 + bob;
-  b.art(x, F - 3, LEGS[frame], key);
-  if (type === 'bow') { // aljava
+  b.art(x, F - 3, LEGS[aiming ? 'attack' : frame], key);
+  if (type === 'bow' || type === 'skadi') { // aljava
     b.rect(x - 1 + lean, y + 7, 2, 6, WOOD[3]); b.rect(x - 1 + lean, y + 5, 1, 2, CREAM[4]); b.set(x + lean, y + 6, c[3]);
   }
-  b.art(x + lean, y, BODY[type], key);
+  b.art(x + lean - (type === 'skadi' ? 2 : 0), y, BODY[type], key);
   const hx = ax + 5 + lean, hy = y + 10;
   if (type === 'axe') {
     if (hit) {
@@ -982,14 +984,30 @@ function manPix(type, c, frame) {
       b.line(hx + 1, F - 1, hx + 1, y - 3, WOOD[4]);
       b.art(hx, y - 8, ['.H.', '.H.', 'HHh', 'HHh', '.h.', 'LLL'], { H: STEEL[4], h: STEEL[2], L: c[3] });
     }
+  } else if (type === 'skadi') { // arco de teixo maior que ele; puxado, as pontas vergam e a corda vai até o queixo
+    const [pull, bend, tall] = { draw1: [4, 6, 11], draw2: [9, 8, 10], attack: [14, 10, 9] }[frame] ?? [0, 5, 11];
+    const aim = pull > 0 || frame === 'loose', grip = ax + (aim ? 12 : 11) + lean, my = y + 6, tip = grip - bend, nock = tip - Math.max(0, pull - bend + 5);
+    if (aim) { // braço da frente esticado, cotovelo de trás para fora
+      b.rect(ax + 3, my + 1, grip - ax - 3, 2, c[2]); b.rect(ax + 3, my + 2, grip - ax - 3, 1, c[1]);
+      if (pull > 5 || frame === 'loose') { b.rect(ax - 8, my, 7, 3, c[2]); b.rect(ax - 8, my + 2, 7, 1, c[1]); }
+    }
+    const limb = (j) => Math.round(grip - bend * (j / tall) ** 2);
+    for (let j = -tall; j < tall; j++) for (const [o, k] of [[0, 4], [-1, 2]]) b.line(limb(j) + o, my + j, limb(j + 1) + o, my + j + 1, WOOD[Math.abs(j) < 2 ? 1 : k]);
+    b.line(tip, my - tall, nock, my, CREAM[3]); b.line(nock, my, tip, my + tall, CREAM[3]);
+    if (pull) { // flecha comprida
+      b.line(nock, my, grip + 3, my, CREAM[4]); b.rect(nock + 1, my - 1, 3, 1, c[3]); b.rect(nock + 1, my + 1, 3, 1, c[3]);
+      b.art(grip + 3, my - 1, ['H..', 'HHH', 'H..'], { H: STEEL[4] });
+      b.rect(nock - 1, my, 2, 2, SKIN[2]);
+    } else if (aim) b.rect(ax - 2, my, 2, 2, SKIN[2]);
+    b.rect(grip - 1, my + (pull ? 1 : 0), 2, 2, SKIN[2]);
   } else {
     const bx = hx + 1, pull = hit ? 4 : 0;
     for (let j = -7; j <= 7; j++) b.set(bx + Math.round(4 * Math.sqrt(1 - (j / 7.4) ** 2)), hy - 1 + j, WOOD[Math.abs(j) < 2 ? 2 : 4]);
     b.line(bx, hy - 7, bx - pull, hy - 1, CREAM[3]); b.line(bx - pull, hy - 1, bx, hy + 5, CREAM[3]);
     if (hit) { b.line(bx - 4, hy - 1, bx + 5, hy - 1, CREAM[4]); b.set(bx + 6, hy - 1, STEEL[4]); b.set(bx + 5, hy - 2, STEEL[2]); b.set(bx + 5, hy, STEEL[2]); }
   }
-  b.set(hx - (type === 'bow' && hit ? 3 : 0), hy, SKIN[2]);
-  b.set(hx, hy - (type === 'bow' ? 1 : 0), SKIN[2]);
+  if (type !== 'skadi') b.set(hx - (type === 'bow' && hit ? 3 : 0), hy, SKIN[2]);
+  if (type !== 'skadi') b.set(hx, hy - (type === 'bow' ? 1 : 0), SKIN[2]);
   b.outline();
   if (hit && (type === 'axe' || type === 'dane')) b.under(() => { // rastro do golpe
     for (let a = -1.35; a < 0.1; a += 0.05) for (const r of [10, 11]) b.set(ax + 3 + Math.cos(a) * r, hy + 1 + Math.sin(a) * r, r === 10 ? 0x99f2f6f2 : 0xddf2f6f2);
@@ -1064,6 +1082,7 @@ const ICONS = {
   bow(b) { for (let a = -1.45; a <= 1.45; a += 0.05) { b.set(5 + Math.cos(a) * 7, 7.5 + Math.sin(a) * 6.6, WOOD[4]); b.set(4 + Math.cos(a) * 7, 7.5 + Math.sin(a) * 6.6, WOOD[2]); } b.line(5, 1, 5, 14, CREAM[3]); b.line(1, 7, 14, 7, CREAM[4]); b.rect(1, 6, 2, 3, FIRE[1]); b.rect(13, 6, 1, 3, STEEL[3]); },
   dane(b) { b.line(2, 15, 8, 1, WOOD[4]); b.line(3, 15, 9, 1, WOOD[2]); b.poly([[8, 4], [12, 0], [15, 1], [15, 11], [12, 11], [7, 7]], (x) => STEEL[x > 13 ? 4 : x > 10 ? 3 : 1]); b.rect(9, 5, 2, 1, GOLD[3]); },
   shield(b) { b.ell(7.5, 7.5, 7, 7, WOOD[1]); b.ell(7.5, 7.5, 6, 6, (x, y) => ((x < 8) === (y < 8) ? CREAM[3] : FIRE[0])); b.ell(7.5, 7.5, 2.4, 2.4, STEEL[1]); b.ell(7, 7, 1.4, 1.4, STEEL[4]); },
+  skadi(b) { for (let a = -1.5; a <= 1.5; a += 0.04) for (const [r, k] of [[9, 4], [8, 3], [7, 1]]) b.set(2 + Math.cos(a) * r, 7.5 + Math.sin(a) * 7.6, WOOD[k]); b.line(2, 0, 2, 15, CREAM[3]); b.line(0, 7, 15, 7, CREAM[4]); b.poly([[12, 4], [15, 7], [12, 11]], STEEL[4]); b.rect(9, 5, 2, 5, GOLD[3]); },
   ship(b) { b.rect(4, 2, 8, 6, (x) => (((x / 2) | 0) % 2 ? CREAM[3] : FIRE[1])); b.rect(7, 1, 1, 10, WOOD[3]); b.poly([[1, 9], [14, 9], [11, 13], [4, 13]], (x, y) => WOOD[y < 10 ? 4 : 3 - (y % 2)]); b.rect(1, 6, 2, 4, WOOD[4]); b.rect(13, 5, 2, 5, WOOD[4]); },
   attack(b) { blade(b, 13, 1, 5, 9); b.line(12, 1, 5, 8, STEEL[3]); b.line(2, 7, 8, 13, GOLD[3]); b.line(4, 11, 1, 14, WOOD[3]); },
   stop(b) { b.poly([[5, 1], [10, 1], [14, 5], [14, 10], [10, 14], [5, 14], [1, 10], [1, 5]], (x, y) => FIRE[x + y < 12 ? 1 : 0]); b.rect(4, 7, 8, 2, CREAM[4]); },

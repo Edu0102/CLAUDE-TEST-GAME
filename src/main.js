@@ -374,7 +374,7 @@ addEventListener('keydown', (e) => {
     if (e.shiftKey) actions.save(digit); else actions.group(digit);
     return;
   }
-  const hire = { KeyQ: 'axe', KeyW: 'spear', KeyE: 'bow', KeyZ: 'dane', KeyN: 'shield', KeyR: 'ship' }[e.code];
+  const hire = { KeyQ: 'axe', KeyW: 'spear', KeyE: 'bow', KeyZ: 'dane', KeyN: 'shield', KeyU: 'skadi', KeyR: 'ship' }[e.code];
   if (hire) return hud.hire(hire);
   if (e.code === 'KeyA') actions.attack();
   else if (e.code === 'KeyD') actions.draw();

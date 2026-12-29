@@ -17,7 +17,7 @@ const $ = (id) => document.getElementById(id);
 let url = {};
 const icon = (n) => (url[n] ??= iconSprite(n).canvas.toDataURL());
 const img = (n) => `<i data-icon style="background-image:url(${icon(n)})"></i>`;
-const KEYS = { axe: 'Q', spear: 'W', bow: 'E', dane: 'Z', shield: 'N', ship: 'R' };
+const KEYS = { axe: 'Q', spear: 'W', bow: 'E', dane: 'Z', shield: 'N', skadi: 'U', ship: 'R' };
 export const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 export function createHud(game, actions) {
@@ -483,7 +483,7 @@ export function createHud(game, actions) {
       <fieldset class="modes"><legend>Dificuldade</legend>${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="modo" value="${k}" ${k === now ? 'checked' : ''}><span>${img(m.icon)}<b>${m.name}</b><small>${m.hint}</small></span></label>`).join('')}</fieldset>
       <label class="check"><input type="checkbox" name="nevoa"><span><b>Névoa de guerra</b><small data-fog></small></span></label>
       <div class="row"><button class="big" data-new="1">Zarpar</button>${CONFIG}</div>
-      <details><summary>Como jogar</summary><p>Suas cidades crescem sozinhas; você escolhe o foco delas, recruta e comanda cada tropa. Vence o último clã de pé.</p><p>${img('axe')} vence ${img('spear')} vence ${img('bow')} vence ${img('axe')}</p>${['dane', 'shield'].map((k) => `<p>${img(k)} ${UNITS[k].hint}.</p>`).join('')}${HELP()}</details>`, auto ? () => onResume(auto) : launch);
+      <details><summary>Como jogar</summary><p>Suas cidades crescem sozinhas; você escolhe o foco delas, recruta e comanda cada tropa. Vence o último clã de pé.</p><p>${img('axe')} vence ${img('spear')} vence ${img('bow')} vence ${img('axe')}</p>${['dane', 'shield', 'skadi'].map((k) => `<p>${img(k)} ${UNITS[k].hint}.</p>`).join('')}${HELP()}</details>`, auto ? () => onResume(auto) : launch);
     $('card').querySelector('[data-new]').onclick = launch;
     for (const b of $('card').querySelectorAll('[data-load]')) b.onclick = () => onResume(saves[b.dataset.load]);
     const mode = () => $('card').querySelector('[name=modo]:checked').value;
