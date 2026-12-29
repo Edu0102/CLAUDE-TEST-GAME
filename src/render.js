@@ -315,12 +315,7 @@ export function createRenderer(canvas, overlay) {
     }
     for (const s of ships) {
       if ((!s.loot && s.order?.type !== 'haven') || !seen(s.x, s.y, 4)) continue;
-      const x = Math.round(s.x * TILE), y = Math.round(s.y * TILE) - 60, w = 40;
-      g.fillStyle = '#141a28'; g.fillRect(x - w / 2 - 1, y - 4, w + 2, 9);
-      g.fillStyle = '#3a4263'; g.fillRect(x - w / 2, y - 3, w, 7);
-      g.fillStyle = '#d6e2ec'; g.fillRect(x - w / 2, y - 3, Math.round(w * Math.min(1, s.loot / PLUNDER.hold)), 7);
-      g.fillStyle = '#141a28'; for (const k of [1, 2]) g.fillRect(x - w / 2 + Math.round((w * k) / 3), y - 3, 1, 7);
-      put(purse, x - w / 2 - 6, y);
+      put(art.lootSprite(s.loot / PLUNDER.hold), s.x * TILE, Math.round(s.y * TILE) - 60);
     }
     // o anel do baú encolhe até ele afundar
     for (const c of world.chests) {
