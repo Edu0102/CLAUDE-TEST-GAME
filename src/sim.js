@@ -1,5 +1,5 @@
 import {
-  DT, W, H, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, GUARD_SHARE, FOCUS, RESOURCES, MODES, RAGNAROK,
+  DT, W, H, SAND, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, GUARD_SHARE, FOCUS, RESOURCES, MODES, RAGNAROK,
 } from './config.js';
 import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
@@ -114,6 +114,14 @@ export function gap(a, b) {
   return Math.max(0, Math.hypot(a.x - b.x, a.y - b.y) - (b.type === 'ship' ? 0.9 : 0) - (a.type === 'ship' ? 0.9 : 0));
 }
 
+// a Guarda Skadi acerta qualquer um na própria ilha; fora dela, só quem está na areia (nunca navio ou cidade)
+const canHit = (w, u, t) => !UNITS[u.type]?.sand || t.region === u.region || w.map.tiles[idx(t.x | 0, t.y | 0)] === SAND;
+// da praia da própria ilha já alcança o alvo na outra, sem precisar de drakkar
+function overSea(w, u, t) {
+  const c = UNITS[u.type].sand && canHit(w, u, t) && nearestCoast(w.map, u.region, t.x, t.y);
+  return !!c && Math.hypot(c.lx + 0.5 - t.x, c.ly + 0.5 - t.y) < UNITS[u.type].range;
+}
+
 function field(w, region, key, seeds) {
   let f = w.fields.get(key);
   if (!f) {
@@ -206,7 +214,7 @@ export function orderFormation(w, units, path, queue = false) {
   if (lengthOf(path) < 1) return 'Arraste no mapa para traçar a formação';
   if (path.filter(([x, y]) => landAt(w, x | 0, y | 0) === region).length * 2 < path.length) return 'Trace na ilha onde as tropas estão';
   // escudos na frente, arcos atrás
-  const row = (u) => (u.type === 'shield' ? 0 : u.type === 'bow' ? 2 : 1);
+  const row = (u) => (u.type === 'shield' ? 0 : UNITS[u.type].range > 2 ? 2 : 1);
   const line = men.toSorted((a, b) => row(a) - row(b));
   const ranks = lineup(w.map, region, men, path);
   // caminhos compartilhados: um para cada 4 lugares da frente, senão seria um cálculo por tropa
@@ -228,17 +236,20 @@ export function orderFormation(w, units, path, queue = false) {
 
 export function orderAttack(w, units, target, queue = false) {
   if (!units.length) return null;
+  if (target.region === 0) units = units.filter((u) => canHit(w, u, target));
+  if (!units.length) return 'A Guarda Skadi não acerta navios';
   const me = units[0].owner;
+  const apart = (u) => target.region > 0 && u.region > 0 && u.region !== target.region && !overSea(w, u, target);
   // atacar quem não é inimigo abre a guerra sem aviso, mas só se alguém consegue ir
   if (me !== target.owner && !foe(w, me, target.owner)) {
-    const stuck = target.region > 0 && units.every((u) => u.region > 0 && u.region !== target.region) && !freeShips(w, me).length;
+    const stuck = units.every(apart) && !freeShips(w, me).length;
     if (stuck) return NO_SHIP;
     surprise(w, me, target.owner);
   }
   const away = [];
   for (const u of units) {
     if (target.region > 0 && u.type === 'ship' && u.cargo.length) give(u, unloadOrder(w, target.region, target.x, target.y, target), queue);
-    else if (target.region > 0 && u.region > 0 && u.region !== target.region) away.push(u);
+    else if (apart(u)) away.push(u);
     else give(u, { type: 'attack', target }, queue);
   }
   return away.length ? ferry(w, away, target.region, target.x, target.y, target) : null;
@@ -440,7 +451,7 @@ function capture(w, t, by) {
 function shoot(w, from, target, dmg, lit = false) {
   const d = Math.hypot(target.x - from.x, target.y - from.y);
   dmg *= UNITS[target.type]?.pierced ?? 1;
-  w.arrows.push({ x0: from.x, y0: from.y, x: from.x, y: from.y, target, dmg, lit, from: { owner: from.owner, unit: from }, t: 0, dur: Math.max(0.12, d / 13) });
+  w.arrows.push({ x0: from.x, y0: from.y, x: from.x, y: from.y, target, dmg, lit, from: { owner: from.owner, unit: from }, t: 0, dur: Math.max(0.12, d / (from.type === 'skadi' ? 20 : 13)) });
   w.events.push({ type: 'arrow', x: from.x, y: from.y });
 }
 
@@ -448,29 +459,30 @@ function strike(w, u, t) {
   const s = UNITS[u.type];
   u.cd = s.cd;
   u.struck = w.time;
+  if (s.draw) u.drawn = 0;
   u.hidden = false; // atacou, apareceu
   u.flip = t.x < u.x;
   let dmg = s.dmg * (s.beats === t.type ? BONUS : 1) * (1 + (w.clans[u.owner]?.bonus.iron ?? 0) * RESOURCES.iron.dmg) * (1 + tech(w, u.owner, 'blades')) * fury(w, u) * prowess(u);
   if (built(t) && s.range > 2) dmg *= 0.6;
   // no vento a flecha do arqueiro pode cair ao lado: mira um ponto do chão, que não sofre dano
-  const miss = u.type === 'bow' && w.rng() < (WEATHER[w.weather.type].miss ?? 0);
+  const miss = u.type !== 'ship' && s.range > 2 && w.rng() < (WEATHER[w.weather.type].miss ?? 0);
   if (s.range > 2) shoot(w, u, miss ? { x: t.x + 1.5, y: t.y + 0.4 } : t, dmg, built(t) && t.kind !== 'hut' && kindle(w, u, t));
   else damage(w, t, dmg, u);
 }
 
-export const hostile = (w, u, t) => t && alive(t) && foe(w, u.owner, t.owner) && visible(u.owner, t);
+export const hostile = (w, u, t) => t && alive(t) && foe(w, u.owner, t.owner) && visible(u.owner, t) && canHit(w, u, t);
 
 export function nearestEnemy(w, u, radius, reach) {
   let best = null, bd = radius;
   for (const e of w.units) {
-    if (e.hp <= 0 || !foe(w, u.owner, e.owner) || !visible(u.owner, e)) continue;
+    if (e.hp <= 0 || !foe(w, u.owner, e.owner) || !visible(u.owner, e) || !canHit(w, u, e)) continue;
     const d = gap(u, e);
     if (d < bd && reach(e, d)) { bd = d; best = e; }
   }
   if (best || built(u) || u.owner === NEUTRAL) return best;
   // sem tropas por perto: o que estiver mais próximo entre cidadãos, cidades e torres
   for (const e of [...w.folk, ...w.towns, ...w.towers]) {
-    if (!alive(e) || !foe(w, u.owner, e.owner)) continue;
+    if (!alive(e) || !foe(w, u.owner, e.owner) || !canHit(w, u, e)) continue;
     const d = gap(u, e);
     if (d < bd && reach(e, d)) { bd = d; best = e; }
   }
@@ -517,7 +529,11 @@ export function goTo(w, u, o, x, y, fx = Math.floor(x), fy = Math.floor(y)) {
 export function fight(w, u, o, t) {
   const s = UNITS[u.type], d = gap(u, t);
   if (d <= s.range) {
-    if (u.cd <= 0) strike(w, u, t);
+    if (s.draw) {
+      u.flip = t.x < u.x;
+      if (u.cd <= s.draw) Object.assign(u, { drawn: (u.drawn ?? 0) + DT, aimed: w.time });
+    }
+    if (u.cd <= 0 && !(u.drawn < s.draw)) strike(w, u, t);
     return true;
   }
   if (t.region !== u.region) {
@@ -547,16 +563,16 @@ export function finish(u) {
 }
 
 function act(w, u) {
-  const o = u.order, s = UNITS[u.type];
+  const o = u.order, s = UNITS[u.type], far = Math.max(AGGRO, s.range);
   const scan = () => {
-    if (hostile(w, u, u.target) && gap(u, u.target) < AGGRO + 2) return u.target;
+    if (hostile(w, u, u.target) && gap(u, u.target) < far + 2) return u.target;
     u.target = null;
     if (w.time < u.scan) return null;
     u.scan = w.time + 0.35;
     // sem ordem, navio não persegue; tropas ficam perto do posto
     const reach = (e, d) => d <= s.range || (e.region === u.region && u.region > 0
       && (o || Math.hypot(e.x - u.home.x, e.y - u.home.y) < AGGRO + 2) && (o || !built(e)));
-    return (u.target = nearestEnemy(w, u, AGGRO, reach));
+    return (u.target = nearestEnemy(w, u, far, reach));
   };
 
   if (!o) {
@@ -726,6 +742,7 @@ export function tick(w) {
     u.moving = false;
     u.cd -= DT;
     if (!panic(w, u, fires)) act(w, u);
+    if (u.drawn > 0 && u.aimed !== w.time) u.drawn = Math.max(0, u.drawn - 2 * DT); // sem alvo, afrouxa o arco
     heal(w, u);
   }
   tickDrill(w);

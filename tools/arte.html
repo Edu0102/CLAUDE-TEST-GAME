@@ -26,7 +26,7 @@
   const clamp = (v, n) => Math.max(0, Math.min(n - 1, v));
   const range = (n) => [...Array(n).keys()];
   const views = {
-    tropas: () => ['axe', 'spear', 'bow', 'dane', 'shield'].flatMap((t) => [...frames.map((f) => big(6, S.unitSprite(t, 0, f))), big(6, S.unitSprite(t, 1, 'idle', true)), ...owners.map((o) => big(2, S.unitSprite(t, o, 'idle')))]),
+    tropas: () => ['axe', 'spear', 'bow', 'dane', 'shield', 'skadi'].flatMap((t) => [...frames.map((f) => big(6, S.unitSprite(t, 0, f))), ...(t === 'skadi' ? ['draw1', 'draw2', 'loose'].map((f) => big(6, S.unitSprite(t, 0, f))) : []), big(6, S.unitSprite(t, 1, 'idle', true)), ...owners.map((o) => big(2, S.unitSprite(t, o, 'idle')))]),
     navios: () => [...frames.map((f) => big(4, S.unitSprite('ship', 0, f))), ...owners.map((o) => big(3, S.unitSprite('ship', o, 'idle', o % 2)))],
     cidades: () => [...range(4).map((l) => big(4, S.townSprite(l, 0))), ...owners.slice(1).flatMap((o) => range(4).map((l) => big(2, S.townSprite(l, o))))],
     torres: () => [...range(4).map((l) => big(5, S.towerSprite(l, 0))), ...owners.map((o) => big(5, S.altarSprite(o))), ...['altar', 'odin', 'freyr', 'tyr', 'thor', 'corvo', 'lobo', 'urso', 'serpente', 'formation'].map((n) => big(6, S.iconSprite(n))), ...owners.slice(1).flatMap((o) => range(3).map((l) => big(3, S.towerSprite(l + 1, o))))],
@@ -47,7 +47,7 @@
     }), big(6, S.iconSprite('fire')), big(1, S.iconSprite('fire'))],
     casas: () => [...range(4).flatMap((l) => range(4).map((v) => big(3, S.houseSprite(v, l)))), ...range(4).map((v) => big(4, S.plotSprite(v)))],
     natureza: () => [...range(4).map((v) => big(5, S.treeSprite(v))), ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map((d) => big(3, S.dockSprite(...d)))],
-    icones: () => ['silver', 'pop', 'town', 'eco', 'mil', 'def', 'axe', 'spear', 'bow', 'dane', 'shield', 'ship', 'attack', 'stop', 'unload', 'time', 'sound', 'mute', 'pause', 'iron', 'timber', 'fertile', 'mine', 'war', 'neutral', 'pact', 'honor', 'tribute'].flatMap((n) => [big(6, S.iconSprite(n)), big(1, S.iconSprite(n))]),
+    icones: () => ['silver', 'pop', 'town', 'eco', 'mil', 'def', 'axe', 'spear', 'bow', 'dane', 'shield', 'skadi', 'ship', 'attack', 'stop', 'unload', 'time', 'sound', 'mute', 'pause', 'iron', 'timber', 'fertile', 'mine', 'war', 'neutral', 'pact', 'honor', 'tribute'].flatMap((n) => [big(6, S.iconSprite(n)), big(1, S.iconSprite(n))]),
     logo: () => [big(3, S.logoSprite())],
     mapa: scene,
     montanhas: ridges,
