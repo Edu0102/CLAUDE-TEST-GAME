@@ -549,12 +549,6 @@ export function ruinSprite(look) {
     return b.sprite(4, 14);
   });
 }
-export const sackSprite = () => memo('sack', () => {
-  const b = new Pix(10, 11);
-  b.ell(4.5, 6.5, 3.4, 3, (x, y) => CREAM[x + y < 10 ? 2 : 1]); b.rect(3, 2, 4, 2, CREAM[1]); b.rect(3, 4, 4, 1, WOOD[2]); b.rect(4, 6, 2, 2, GOLD[3]);
-  b.outline();
-  return b.sprite(5, 8);
-});
 export const chestSprite = () => memo('chest', () => {
   const b = new Pix(26, 20);
   b.rect(5, 6, 15, 9, (x, y) => WOOD[y < 9 ? 4 : 3]); b.rect(5, 9, 15, 1, WOOD[1]); b.rect(7, 6, 2, 9, GOLD[2]); b.rect(16, 6, 2, 9, GOLD[2]); b.rect(11, 8, 3, 4, GOLD[4]);

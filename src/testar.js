@@ -46,7 +46,7 @@ export function testar(game, actions, hud) {
     flee(w, thief);
     actions.select([0, 1, 2].map(() => ship(w, 0, home)));
     orderMove(w, game.sel, home.dock.wx, home.dock.wy);
-    actions.look(home.dock.wx, home.dock.wy);
+    actions.look((home.dock.wx + x) / 2, (home.dock.wy + y) / 2);
   });
   document.body.append(bar);
 }

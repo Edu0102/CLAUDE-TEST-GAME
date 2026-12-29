@@ -57,7 +57,7 @@ export function wreck(w, h, by) {
   const n = clan && alive(by) && by.kind === 'unit' ? Math.floor(Math.min(PLUNDER.bag, (clan.silver * PLUNDER.share) / housesOf(t))) : 0;
   if (n) { clan.silver -= n; by.loot += n; by.robbed = t.owner; }
   if (clan && w.clans[by.owner]) like(w, t.owner, by.owner, -3);
-  w.events.push({ type: 'wreck', x: h.x, y: h.y, hut: h, by: by.owner, n });
+  w.events.push({ type: 'wreck', x: h.x, y: h.y, hut: h, by: by.owner, thief: by, n });
 }
 
 // quem levava prata morreu: em terra ela volta ao dono; no mar boia em um baú
@@ -156,10 +156,11 @@ export function raid(w, u, o) {
 
 export function stow(w, u, ship) {
   if (!u.loot) return;
-  ship.loot += u.loot;
+  const n = u.loot;
+  ship.loot += n;
   ship.robbed = u.robbed;
   u.loot = 0;
-  w.events.push({ type: 'stow', x: ship.x, y: ship.y, owner: ship.owner });
+  w.events.push({ type: 'stow', x: ship.x, y: ship.y, owner: ship.owner, ship, n, from: { x: u.x, y: u.y } });
 }
 
 // drakkar esperando na praia: defende-se e parte sozinho quando não há mais o que fazer ali
@@ -184,16 +185,17 @@ export function tickPlunder(w) {
     if (ship) for (const c of w.chests) if (Math.hypot(c.x - u.x, c.y - u.y) < 2.5) {
       u.loot += c.silver;
       u.robbed = c.robbed;
+      w.events.push({ type: 'stow', x: u.x, y: u.y, owner: u.owner, ship: u, n: c.silver, from: c });
       c.silver = 0;
-      w.events.push({ type: 'stow', x: u.x, y: u.y, owner: u.owner });
     }
     if (ship && !u.order && !u.loot) {
       const c = w.chests.find((v) => v.silver && Math.hypot(v.x - u.x, v.y - u.y) < 10);
       if (c) orderMove(w, [u], c.x, c.y);
     }
-    if (!u.loot || !townsOf(w, u.owner).some((t) => (ship ? Math.hypot(t.dock.wx + 0.5 - u.x, t.dock.wy + 0.5 - u.y) : gap(u, t)) < HOME)) continue;
+    const port = u.loot && townsOf(w, u.owner).find((t) => (ship ? Math.hypot(t.dock.wx + 0.5 - u.x, t.dock.wy + 0.5 - u.y) : gap(u, t)) < HOME);
+    if (!port) continue;
     w.clans[u.owner].silver += u.loot;
-    w.events.push({ type: 'spoils', x: u.x, y: u.y, by: u.owner, n: u.loot, robbed: u.robbed });
+    w.events.push({ type: 'spoils', x: u.x, y: u.y, by: u.owner, n: u.loot, robbed: u.robbed, town: port });
     u.loot = 0;
   }
   w.chests = w.chests.filter((c) => c.silver && c.until > w.time);
