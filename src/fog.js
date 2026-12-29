@@ -6,9 +6,10 @@ import { statsOf } from './towers.js';
 export const SIGHT = { town: 13, ship: 11, unit: 9 };
 
 // O que um clã enxerga. state: 0 nunca visto, 1 já visto, 2 à vista.
-export function createFog(w, o = 0) {
-  const state = new Uint8Array(W * H);
-  const memory = new Map(); // cidade -> como estava quando foi vista
+// saved: o que save() devolveu, ao retomar uma partida
+export function createFog(w, o = 0, saved = null) {
+  const state = saved?.state ?? new Uint8Array(W * H);
+  const memory = saved?.memory ?? new Map(); // cidade -> como estava quando foi vista
   const at = (x, y) => state[(y | 0) * W + (x | 0)] ?? 0;
   const sees = (x, y) => at(x, y) === 2;
 
@@ -38,10 +39,11 @@ export function createFog(w, o = 0) {
     for (const u of w.units) if (u.owner === o && u.hp > 0) stamp(u.x, u.y, u.type === 'ship' ? SIGHT.ship : SIGHT.unit);
     remember();
   }
-  update();
+  if (!saved) update();
 
   return {
     state, sees, update,
+    save: () => ({ state, memory }),
     known: (x, y) => at(x, y) > 0,
     // a cidade ou torre como o clã a conhece, ou null se nunca a viu
     look: (t) => (t.owner === o || spots(t) ? t : memory.get(t) ?? null),
