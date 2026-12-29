@@ -32,8 +32,8 @@ export const UNITS = {
   bow: { name: 'Arco', plural: 'Arcos', hp: 48, dmg: 9, range: 5, speed: 2.2, cd: 1.3, cost: 45, train: 8, beats: 'axe' },
   // short: nome nos botões estreitos; needs: pesquisa que libera a tropa; pierced: quanto cada flecha fere.
   // beats nulo, e não ausente: cidades e torres não têm tipo, e undefined === undefined daria a vantagem contra elas
-  dane: { name: 'Machado dinamarquês', short: 'Dinamarquês', plural: 'Machados dinamarqueses', hp: 110, dmg: 22, range: 1.4, speed: 1.9, cd: 1.3, cost: 75, train: 14, beats: null, needs: 'longaxes', pierced: 1.75, hint: 'Golpe pesado com as duas mãos, sem escudo: flechas o ferem 75% mais' },
-  shield: { name: 'Escudo grande', short: 'Escudo', plural: 'Escudos grandes', hp: 180, dmg: 6, range: 1.1, speed: 1.9, cd: 1, cost: 55, train: 10, beats: null, needs: 'shields', pierced: 0.4, hint: 'Aguenta muito e bate pouco: flechas o ferem 60% menos' },
+  dane: { name: 'Machado dinamarquês', short: 'Dinamarquês', plural: 'Machados dinamarqueses', hp: 90, dmg: 22, range: 1.4, speed: 1.9, cd: 1.3, cost: 85, train: 14, beats: null, needs: 'longaxes', pierced: 1.75, hint: 'Golpe pesado com as duas mãos, sem escudo: flechas o ferem 75% mais' },
+  shield: { name: 'Escudo grande', short: 'Escudo', plural: 'Escudos grandes', hp: 150, dmg: 6, range: 1.1, speed: 1.9, cd: 1, cost: 60, train: 10, beats: null, needs: 'shields', pierced: 0.4, hint: 'Aguenta muito e bate pouco: flechas o ferem 60% menos' },
   ship: { name: 'Drakkar', plural: 'Drakkars', hp: 240, dmg: 8, range: 5.5, speed: 4, cd: 1.1, cost: 90, train: 14, cap: 10 },
 };
 export const BONUS = 1.75;
