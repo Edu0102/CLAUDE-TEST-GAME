@@ -1,4 +1,4 @@
-// Só para testar o Arqueiro de Ull antes de aprovar: apagar este arquivo e as duas linhas dele em main.js antes de juntar na main
+// Só para testar o Braço de Teixo antes de aprovar: apagar este arquivo e as duas linhas dele em main.js antes de juntar na main
 import { spawn, townsOf, orderMove, orderStop } from './sim.js';
 import { spots } from './path.js';
 import { SAND, W, UNITS } from './config.js';
@@ -35,7 +35,7 @@ export function testar(game, actions, hud) {
     }));
     return best;
   };
-  add('Arqueiro: praia a praia', (w) => {
+  add('Teixo: praia a praia', (w) => {
     war(w);
     const { a, b, p, q } = channel(w);
     const men = put(w, 'ull', 0, beach(w, a, p.lx, p.ly, 4));
@@ -44,7 +44,7 @@ export function testar(game, actions, hud) {
     actions.look((p.lx + q.lx) / 2, (p.ly + q.ly) / 2);
   });
   // na mesma ilha acerta na areia e na grama
-  add('Arqueiro: desembarque inimigo', (w) => {
+  add('Teixo: desembarque inimigo', (w) => {
     war(w);
     const [t] = townsOf(w, 0), { lx, ly } = t.dock;
     const men = put(w, 'ull', 0, spots(w.map, t.region, t.tx, t.ty + 3, 4));

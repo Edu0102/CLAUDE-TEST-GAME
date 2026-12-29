@@ -1,5 +1,6 @@
 import { CLANS, HOUSES, UNITS, LEVELS, FOCUS, SHIP_MAX, RESOURCES, MODES, STOCKS, GOODS, RESEARCH, techTop, clanOf } from './config.js';
 import { maxHp, popCap, popUsed, fleetSize, income, costOf, townIncome, growth, townsOf, planTraining, train, recruit, cancelRecruit, setFocus } from './sim.js';
+import { SLOTS } from './partida.js';
 import { wars, relation, declareWar, propose, sendTribute, answer, foe, unsettled, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
 import { have, yieldOf, research, researchCost, missing, refuses, priceToBuy, priceToSell, buy, sell, answerTrade, locked } from './economy.js';
 import { jobs } from './folk.js';
@@ -458,22 +459,33 @@ export function createHud(game, actions) {
     box.showModal();
   }
   const MENU = '<button data-menu="1">Menu principal</button>';
-  const title = (go) => {
+  // o que identifica uma partida salva
+  const about = (s) => `${img(s.house)}${MODES[s.w.mode].name} · ${clock(s.w.time)}`;
+  // saves: partidas salvas por chave, auto e 1 a 3; onResume volta a uma delas
+  const title = (go, saves = {}, onResume) => {
+    const { auto } = saves, kept = SLOTS.filter((n) => saves[n]);
     $('logo').hidden = false;
     $('top').hidden = $('bottom').hidden = $('side').hidden = true;
-    const saved = localStorage.getItem('modo');
-    const now = MODES[saved] ? saved : 'normal';
+    const last = localStorage.getItem('modo');
+    const now = MODES[last] ? last : 'normal';
     const clan = (HOUSES.find((c) => c.id === localStorage.getItem('cla')) ?? HOUSES[0]).id;
-    show(`<fieldset class="modes houses"><legend>Seu clã</legend>${HOUSES.map((c) => `<label style="--c:${c.color}"><input type="radio" name="cla" value="${c.id}" ${c.id === clan ? 'checked' : ''}><span>${img(c.id)}<b>${c.name.replace(/^Clã d[oa] /, '')}</b><small>${c.about}</small></span></label>`).join('')}</fieldset>
-      <fieldset class="modes"><legend>Dificuldade</legend>${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="modo" value="${k}" ${k === now ? 'checked' : ''}><span>${img(m.icon)}<b>${m.name}</b><small>${m.hint}</small></span></label>`).join('')}</fieldset>
-      <label class="check"><input type="checkbox" name="nevoa"><span><b>Névoa de guerra</b><small data-fog></small></span></label>
-      <div class="row"><button class="big">Zarpar</button>${CONFIG}</div>
-      <details><summary>Como jogar</summary><p>Suas cidades crescem sozinhas; você escolhe o foco delas, recruta e comanda cada tropa. Vence o último clã de pé.</p><p>${img('axe')} vence ${img('spear')} vence ${img('bow')} vence ${img('axe')}</p>${['dane', 'shield', 'ull'].map((k) => `<p>${img(k)} ${UNITS[k].hint}.</p>`).join('')}${HELP()}</details>`, () => {
+    let sure = false;
+    const launch = () => {
+      const b = $('card').querySelector('[data-new]');
+      if (auto && !sure) { sure = true; b.textContent = 'Apagar a partida salva e zarpar'; return; }
       localStorage.setItem('modo', mode());
       const house = $('card').querySelector('[name=cla]:checked').value;
       localStorage.setItem('cla', house);
       go(mode(), fog.checked, house);
-    });
+    };
+    show(`${auto ? `<div class="row resume"><button class="big">Continuar</button><span>${about(auto)}</span></div>` : ''}
+      ${kept.length ? `<div class="row resume" role="group" aria-label="Partidas salvas">${kept.map((n) => `<button class="cmd" data-load="${n}"><b>${n}</b>${about(saves[n])}</button>`).join('')}</div>` : ''}<fieldset class="modes houses"><legend>Seu clã</legend>${HOUSES.map((c) => `<label style="--c:${c.color}"><input type="radio" name="cla" value="${c.id}" ${c.id === clan ? 'checked' : ''}><span>${img(c.id)}<b>${c.name.replace(/^Clã d[oa] /, '')}</b><small>${c.about}</small></span></label>`).join('')}</fieldset>
+      <fieldset class="modes"><legend>Dificuldade</legend>${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="modo" value="${k}" ${k === now ? 'checked' : ''}><span>${img(m.icon)}<b>${m.name}</b><small>${m.hint}</small></span></label>`).join('')}</fieldset>
+      <label class="check"><input type="checkbox" name="nevoa"><span><b>Névoa de guerra</b><small data-fog></small></span></label>
+      <div class="row"><button class="big" data-new="1">Zarpar</button>${CONFIG}</div>
+      <details><summary>Como jogar</summary><p>Suas cidades crescem sozinhas; você escolhe o foco delas, recruta e comanda cada tropa. Vence o último clã de pé.</p><p>${img('axe')} vence ${img('spear')} vence ${img('bow')} vence ${img('axe')}</p>${['dane', 'shield', 'ull'].map((k) => `<p>${img(k)} ${UNITS[k].hint}.</p>`).join('')}${HELP()}</details>`, auto ? () => onResume(auto) : launch);
+    $('card').querySelector('[data-new]').onclick = launch;
+    for (const b of $('card').querySelectorAll('[data-load]')) b.onclick = () => onResume(saves[b.dataset.load]);
     const mode = () => $('card').querySelector('[name=modo]:checked').value;
     const fog = $('card').querySelector('[name=nevoa]');
     const sync = () => {
@@ -485,7 +497,15 @@ export function createHud(game, actions) {
     fog.onchange = () => localStorage.setItem('nevoa', fog.checked ? '1' : '');
     sync();
   };
-  const pause = (go) => show(`<h1>Pausado</h1>${HELP()}<div class="row"><button class="big">Continuar</button>${CONFIG}${MENU}</div>`, go);
+  const pause = (go) => show(`<h1>Pausado</h1>${HELP()}<div class="row resume" id="slots" role="group" aria-label="Salvar"></div><div class="row"><button class="big">Continuar</button>${CONFIG}${MENU}</div>`, go);
+  // os três espaços da pausa; trocar uma partida já salva pede um segundo toque
+  const slots = (saves) => {
+    $('slots').innerHTML = `<span>Salvar em</span>${SLOTS.map((n) => `<button class="cmd" data-slot="${n}"><b>${n}</b>${saves[n] ? about(saves[n]) : 'vazio'}</button>`).join('')}`;
+    for (const b of $('slots').querySelectorAll('button')) b.onclick = () => {
+      if (saves[b.dataset.slot] && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Trocar por esta?'; return; }
+      actions.store(b.dataset.slot);
+    };
+  };
   const end = (won, go) => {
     show(`${won ? '<div id="mascote"></div>' : ''}<h1>${won ? 'O arquipélago é seu' : 'Seu clã caiu'}</h1><p>${won ? `Todos os clãs caíram em ${clock(game.w.time)}` : `Você resistiu por ${clock(game.w.time)}`}, na dificuldade ${MODES[game.w.mode].name}.</p>
     <table><thead><tr><th>Clã</th><th>Cidades</th><th>Conquistas</th><th>Inimigos mortos</th><th>Perdas</th></tr></thead><tbody>${CLANS.map((c, i) => {
@@ -496,5 +516,5 @@ export function createHud(game, actions) {
   };
   const hide = () => { semMascote(); $('screen').hidden = true; $('logo').hidden = true; $('top').hidden = $('bottom').hidden = $('side').hidden = false; };
 
-  return { paint, toast, say, hire, update, title, pause, end, hide, reset: () => { document.body.classList.remove('ragnarok'); key = offerKey = clansKey = sheetKey = ''; $('offers').innerHTML = ''; $('toasts').innerHTML = ''; } };
+  return { paint, toast, say, hire, update, title, pause, slots, end, hide, reset: () => { document.body.classList.remove('ragnarok'); key = offerKey = clansKey = sheetKey = ''; $('offers').innerHTML = ''; $('toasts').innerHTML = ''; } };
 }

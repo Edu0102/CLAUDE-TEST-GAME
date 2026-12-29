@@ -22,7 +22,7 @@ function shores() {
 }
 const run = (w, s, until = () => false) => { for (let t = 0; t < s && !until(); t += DT) tick(w); };
 
-test('o Arqueiro de Ull acerta da praia de uma ilha quem está na areia da outra; o arco comum não alcança', () => {
+test('o Braço de Teixo acerta da praia de uma ilha quem está na areia da outra; o arco comum não alcança', () => {
   for (const [type, hits] of [['ull', true], ['bow', false]]) {
     const { w, d, p, q, put } = shores();
     assert.ok(d > UNITS.bow.range && d < UNITS.ull.range, d);

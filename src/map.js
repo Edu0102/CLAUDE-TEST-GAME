@@ -3,12 +3,14 @@ import { W, H, DEEP, SHALLOW, SAND, GRASS, FOREST, ROCK, NEUTRAL, RESOURCES } fr
 // mulberry32
 export function makeRng(seed) {
   let a = seed >>> 0;
-  return () => {
+  const next = () => {
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  next.state = () => a; // makeRng(state) continua a sequência daqui
+  return next;
 }
 
 export function hash2(x, y, s = 0) {
