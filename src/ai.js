@@ -2,7 +2,7 @@ import { CLANS, W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES } from './co
 import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf } from './sim.js';
 import { foe, others, wars, pacts, allyOf, leader, relation, declareWar, propose, willing, DISHONOR } from './diplomacy.js';
 import { visible } from './stealth.js';
-import { manage, missing, refuses, priceToBuy, buy, have } from './economy.js';
+import { manage, missing, refuses, priceToBuy, buy, have, locked } from './economy.js';
 import { build, nextTower, towersOf, ALTAR } from './towers.js';
 import { RITES, FAITH, altarOf, barred, cast, offerFood } from './rituals.js';
 
@@ -17,7 +17,7 @@ const STYLES = {
 };
 const WEARY = 0.35; // fração de vida em que uma tropa experiente recua
 const GRACE = 360; // segundos sem desembarcar na ilha natal dos outros
-const COUNTER = { spear: 'axe', bow: 'spear', axe: 'bow' };
+const COUNTER = { spear: 'axe', bow: 'spear', axe: 'bow', dane: 'bow', shield: 'axe' };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export function think(w, me) {
@@ -257,7 +257,8 @@ function enlist(w, me, towns, foes) {
     if (t.queue.length >= 2) continue;
     // metade das tropas responde ao que o inimigo tem; o resto é variado
     const seen = near.length && w.rng() < 0.5 ? COUNTER[near[(w.rng() * near.length) | 0].type] : null;
-    const type = seen ?? ['axe', 'spear', 'bow'][(w.rng() * 3) | 0];
+    const known = ['axe', 'spear', 'bow', 'dane', 'shield'].filter((k) => !locked(w, me, k));
+    const type = seen ?? known[(w.rng() * known.length) | 0];
     if (w.clans[me].silver >= costOf(w, t, type)) recruit(w, t, type);
   }
 }
