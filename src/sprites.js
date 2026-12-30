@@ -108,6 +108,8 @@ class Pix {
   blit(o, x, y) { for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) { const v = o.get(i, j); if (v) this.set(x + i, y + j, v); } }
   // desenha com contorno próprio, para destacar sobre algo já pintado
   stamp(draw, c) { const t = new Pix(this.w, this.h); draw(t); t.outline(c); this.blit(t, 0, 0); }
+  // como stamp, mas só contorna o que cobre: por fora, o traço vem do outline() e não dobra
+  over(draw, c) { const t = new Pix(this.w, this.h); draw(t); const own = t.d.slice(); t.outline(c); t.d.forEach((v, i) => { if (own[i] || (v && this.d[i])) this.d[i] = v; }); }
   flip() { for (let y = 0; y < this.h; y++) this.d.subarray(y * this.w, (y + 1) * this.w).reverse(); }
   sprite(ax, ay) {
     const canvas = newCanvas(this.w, this.h);
@@ -404,18 +406,36 @@ export function towerSprite(level, owner, frame = 0) {
   return memo(`tower${level},${level && owner},${level && frame}`, () => {
     const b = new Pix(48, 92), X = 24, F = 82, c = clanRamp(owner);
     [footing, watchtower, logTower, stoneTower][level](b, c, X, F, frame);
-    b.outline();
-    b.under(() => b.ell(X + 2, F - 3, level ? 17 : 15, 5, SHADOW));
+    if (level) { b.outline(); b.under(() => b.ell(X + 2, F - 3, 17, 5, SHADOW)); }
     return b.sprite(X, F - 12);
   });
 }
+// chão pisado em volta da obra, com a sombra à direita e na frente
+const worn = (b, X, F) => b.rect(X - 20, F - 24, 41, 34, (x, y) => {
+  const d = 1.12 - Math.hypot((x - X) / 19, (y - F + 8) / 13.5) - noise(x / 3, y / 3, 64) * 0.3 + bayer(x, y) * 0.1;
+  const shade = x > X - 12 && x < X + 18 && Math.abs(x - X) > 3 && y > F - 13 && y < F + 4;
+  return d > 0 ? EARTH[d < 0.1 || shade ? 1 : noise(x / 5, y / 4, 62) > 0.6 ? 3 : 2] : null;
+});
+// alicerce de pedra seca com quatro esteios calçados nos cantos e o vão da porta: é dele que as três torres sobem
 function footing(b, c, X, F) {
-  b.ell(X, F - 9, 13, 8, (x, y) => EARTH[rnd(x, y) > 0.8 ? 1 : 2]);
-  for (let i = 0; i < 12; i++) {
-    const a = (i * Math.PI) / 6, x = X + Math.cos(a) * 12, y = F - 9 + Math.sin(a) * 7;
-    b.stamp((t) => { t.rect(x - 2, y - 2, 5, 4, STONE[2 + (i % 2)]); t.rect(x - 2, y - 2, 5, 1, STONE[4]); });
-  }
-  b.stamp((t) => { t.rect(X, F - 24, 1, 15, WOOD[4]); t.rect(X + 1, F - 24, 1, 15, WOOD[2]); t.rect(X - 4, F - 24, 10, 5, WOOD[3]); t.rect(X - 4, F - 24, 10, 1, WOOD[4]); t.line(X - 1, F - 21, X + 3, F - 21, WOOD[0]); });
+  b.rect(X - 14, F - 19, 29, 19, STONE[0]); b.rect(X - 13, F - 20, 27, 21, STONE[0]);
+  b.rect(X - 10, F - 14, 21, 8, (x, y) => EARTH[x < X - 8 || y < F - 12 ? 0 : 1]);
+  // [x, y, largura, altura, tom] de cada pedra, com a aresta de cima clara
+  for (const [x, y, w, h, k] of [
+    [-13, -20, 5, 3, 3], [-7, -20, 5, 3, 3], [-1, -20, 7, 3, 3], [7, -20, 3, 3, 2], [11, -20, 3, 3, 3],
+    [-10, -17, 4, 3, 1], [-5, -17, 6, 3, 1], [2, -17, 5, 3, 1], [8, -17, 3, 3, 1],
+    [-14, -16, 3, 4, 3], [-14, -11, 3, 4, 3], [12, -16, 3, 5, 2], [12, -10, 3, 3, 3],
+    [-14, -6, 5, 3, 3], [-8, -6, 4, 3, 3], [5, -6, 6, 3, 3], [12, -6, 3, 3, 2],
+    [-13, -2, 3, 3, 2], [-9, -2, 5, 3, 2], [5, -2, 3, 3, 2], [9, -2, 5, 3, 1],
+  ]) { b.rect(X + x, F + y, w, h, STONE[k]); if (k > 1) b.rect(X + x, F + y, w - 1, 1, STONE[k + 1]); }
+  for (const [x, y, h] of [[-8, -11, 17], [6, -11, 13], [-13, -2, 11], [11, -2, 8]]) b.over((t) => {
+    for (let i = 0; i < 3; i++) t.rect(X + x + i, F + y - h, 1, h, WOOD[[4, 3, 1][i]]);
+    t.rect(X + x, F + y - h, 3, 2, THATCH[3]); t.set(X + x + 1, F + y - h, THATCH[4]);
+  }, WOOD[0]);
+  for (const [x, y, w] of [[-7, -6, 3], [-14, -3, 2], [9, -2, 3], [0, -20, 3], [12, -13, 2]]) { b.rect(X + x, F + y, w, 1, LEAF[4]); b.rect(X + x, F + y + 1, w - 1, 1, LEAF[2]); } // musgo: a base espera há tempo
+  b.outline();
+  b.rect(X - 3, F - 10, 7, 12, (x, y) => EARTH[Math.abs(x - X) < 1 + (y - F + 10) / 4 ? 2 : 1]); // o vão da porta fica aberto para o chão
+  b.under(() => worn(b, X, F));
 }
 // arqueiro de vigia, da cintura para cima
 function lookout(b, x, y, c) {
@@ -515,9 +535,13 @@ export function houseSprite(variant, level) {
       door(b, cx - 3, F - 2, 5, 7, level > 0); if (level > 1) windowLit(b, cx - 2, F - 17);
       logs(b, x0 + 23, F, 2);
     } else if (variant === 2) {
-      sideHouse(b, x0 + 13, F - 9, 17, wH - 2, 9, wall, roof, { foot, lift: 1 });
-      sideHouse(b, x0, F - 2, 21, wH, 12, wall, roof, { foot, snow });
-      door(b, x0 + 12, F - 2, 4, 6); if (level) windowLit(b, x0 + 6, F - 8);
+      sideHouse(b, x0, F - 7, 21, wH, 10, wall, roof, { foot, snow });
+      if (level) windowLit(b, x0 + 7, F - 13);
+      b.over((t) => gableHouse(t, x0 + 23, F - 1, 8, wH, 10, 8, wall, roofOf(ramp, tex), { foot, snow }));
+      door(b, x0 + 21, F - 1, 4, 6, level > 0);
+      // carroça de feno no terreiro
+      b.over((t) => { t.line(x0 + 3, F - 4, x0 - 1, F - 1, WOOD[3]); t.poly([[x0 + 2, F - 5], [x0 + 12, F - 5], [x0 + 11, F - 2], [x0 + 3, F - 2]], (x, y) => WOOD[y < F - 4 ? 4 : 2]); t.ell(x0 + 7, F - 6, 4, 2.4, (x, y) => (y < F - 5 ? THATCH[x < x0 + 9 && y < F - 6 ? 4 : 3] : null)); });
+      b.over((t) => { t.ell(x0 + 8, F - 2, 2.4, 2.4, WOOD[1]); t.rect(x0 + 7, F - 2, 3, 1, WOOD[4]); t.rect(x0 + 8, F - 3, 1, 3, WOOD[4]); });
     } else {
       sideHouse(b, x0 + 1, F - 4, 21, wH, 12, wall, roof, { foot, snow });
       door(b, x0 + 6, F - 4, 4, 6, level > 0);
@@ -526,7 +550,7 @@ export function houseSprite(variant, level) {
       for (const x of [24, 26, 28]) b.rect(x0 + x + 0, F - 9, 1, 4, STEEL[x % 4 ? 3 : 2]);
     }
     if (level >= 2) { // chaminé
-      const hx = variant === 1 ? x0 + 7 : x0 + 6, hy = F - (variant === 1 ? 27 : 26);
+      const hx = variant === 1 ? x0 + 7 : x0 + 6, hy = F - [26, 27, 29, 26][variant];
       b.rect(hx, hy, 4, 7, mat(STONE, 'brick', 1)); b.rect(hx, hy, 4, 1, STONE[4]); b.rect(hx + 1, hy, 2, 1, INK);
     }
     b.outline();
@@ -598,6 +622,16 @@ function woodcutter(b, x, base, f) {
   if (f === 10 || f === 11) for (const [i, j] of [[-3, -7], [0, -9], [5, -8]]) b.set(x + i * (f - 9), base + j + (f - 10) * 3, THATCH[4]);
 }
 
+// horta em três canteiros: alho-poró, repolho e a leira nova, com o cesto da colheita e a enxada fincada
+function garden(b, x, y) {
+  for (const [j, i, w] of [[6, 3, 25], [15, 2, 27], [24, 4, 25]]) { b.rect(x + i, y + j, w, 5, EARTH[2]); b.rect(x + i + 1, y + j - 1, w - 2, 1, EARTH[4]); b.rect(x + i, y + j, w, 1, EARTH[3]); b.rect(x + i + 1, y + j + 5, w - 1, 2, EARTH[0]); }
+  const cabbage = (t, i, j) => t.art(x + i, y + j, ['..ll..', '.lwll.', 'dlllLd', 'dLllLd', '.dddd.'], { l: LEAF[4], w: CREAM[3], L: LEAF[3], d: LEAF[1] });
+  for (const i of [4, 9, 14, 19, 24]) b.stamp((t) => t.art(x + i, y + 3, ['l..L', 'lL.L', '.lL.', '.lL.', '.wv.', '.vv.'], { l: LEAF[4], L: LEAF[2], w: CREAM[4], v: CREAM[2] }), LEAF[0]);
+  for (const i of [3, 10, 17]) b.stamp((t) => cabbage(t, i, 12), LEAF[0]);
+  for (const i of [15, 19]) { b.rect(x + i, y + 23, 1, 2, LEAF[4]); b.rect(x + i + 1, y + 24, 1, 2, LEAF[2]); }
+  b.stamp((t) => { cabbage(t, 3, 20); cabbage(t, 7, 20); t.rect(x + 3, y + 23, 10, 5, (i, j) => THATCH[(j - y) % 2 ? 3 : 1 + (i - x) % 2]); t.rect(x + 3, y + 23, 10, 1, THATCH[4]); });
+  b.stamp((t) => { t.line(x + 22, y + 10, x + 27, y + 23, WOOD[4]); t.line(x + 23, y + 10, x + 28, y + 23, WOOD[2]); t.rect(x + 23, y + 23, 6, 2, STEEL[3]); t.rect(x + 23, y + 25, 5, 1, STEEL[1]); });
+}
 export function plotSprite(variant, frame = 0) {
   if (variant < 2) frame = 0;
   return memo(`plot${variant},${frame}`, () => {
@@ -616,13 +650,10 @@ export function plotSprite(variant, frame = 0) {
             for (let j = top; j < 18; j++) t.set(x0 + i, y0 + j, THATCH[j > 15 ? 1 : clamp(4 - (((j - top) / 3) | 0) % 2 - (rnd(i, j, 33) > 0.6 ? 1 : 0), 2, 4)]);
           }
         }, THATCH[0]);
-      }
-      for (let j = variant ? 5 : 22; j < 28; j += 5) for (let i = 4; i < 27; i += 5) {
-        if (variant && rnd(i, j, 34) > 0.55) { b.set(x0 + i + 1, y0 + j, LEAF[4]); b.set(x0 + i + 1, y0 + j + 1, LEAF[2]); continue; }
-        if (variant) continue;
-        b.rect(x0 + i, y0 + j, 3, 3, LEAF[2]); b.rect(x0 + i, y0 + j, 2, 2, LEAF[4]); b.rect(x0 + i, y0 + j + 3, 3, 1, EARTH[0]);
-      }
-      if (variant) b.stamp((t) => { t.line(x0 + 20, y0 + 14, x0 + 25, y0 + 23, WOOD[4]); t.rect(x0 + 24, y0 + 23, 4, 2, STEEL[3]); });
+        for (const j of [22, 27]) for (let i = 4; i < 27; i += 5) {
+          b.rect(x0 + i, y0 + j, 3, 3, LEAF[2]); b.rect(x0 + i, y0 + j, 2, 2, LEAF[4]); b.rect(x0 + i, y0 + j + 3, 3, 1, EARTH[0]);
+        }
+      } else garden(b, x0, y0);
     } else if (variant === 2) {
       const s = new Pix(36, 38);
       s.rect(x0, y0, 32, 32, 0);
@@ -1166,6 +1197,26 @@ export function iconSprite(name) {
     ICONS[name](b);
     b.outline();
     return b.sprite(8, 8);
+  });
+}
+
+// medidor da pilhagem: calha de madeira com cintas de ferro nos terços e a bolsa presa na ponta; fill de 0 a 1
+export function lootSprite(fill) {
+  const w = 42, n = Math.round(w * Math.min(1, fill));
+  return memo('loot' + n, () => {
+    const b = new Pix(66, 18), x0 = 17, y0 = 5;
+    b.rect(x0 - 2, y0 - 2, w + 5, 11, WOOD[3]); b.rect(x0 - 2, y0 - 2, w + 5, 1, WOOD[4]); b.rect(x0 - 2, y0 + 8, w + 5, 1, WOOD[1]);
+    b.rect(x0, y0, w, 7, WOOD[0]); b.rect(x0, y0, w, 1, INK);
+    b.rect(x0, y0 + 1, n, 6, (x, y) => STEEL[y === y0 + 6 || ((x - x0) % 4 === 3 && y > y0 + 2) ? 2 : y < y0 + 3 ? 4 : 3]); // moedas em pé, lado a lado
+    for (const k of [1, 2, 3]) {
+      const x = x0 + (w * k) / 3 - (k < 3 ? 1 : 0);
+      b.rect(x, y0 - 2, 2, 11, (i) => STEEL[i === x ? 1 : 0]);
+      for (const y of [y0 - 1, y0 + 7]) b.set(x, y, STEEL[n >= (w * k) / 3 ? 4 : 2]); // o cravo acende no terço cheio
+    }
+    for (const y of [y0 - 2, y0 + 8]) b.set(x0 + w + 2, y, 0);
+    b.outline();
+    b.stamp((t) => ICONS.tribute(t));
+    return b.sprite(37, 9);
   });
 }
 
