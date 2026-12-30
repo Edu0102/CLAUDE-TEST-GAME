@@ -14,7 +14,7 @@ Abra http://localhost:5173.
 
 ## Dificuldades
 
-- **Guiada:** para a primeira partida. Quatro objetivos no topo, em ordem: recrutar tropas, tomar a aldeia da sua ilha, construir um drakkar e tomar uma cidade em outra ilha. Uma seta mostra o próximo alvo, com o gesto ao lado, e o botão a apertar brilha. Os rivais ganham 40% menos prata, crescem 40% mais devagar e esperam o dobro do tempo antes de atacar. Sem névoa. Vem marcada só na primeira vez.
+- **Tutorial:** para a primeira partida. Quatro objetivos no topo, em ordem: recrutar tropas, tomar a aldeia da sua ilha, construir um drakkar e tomar uma cidade em outra ilha. Uma seta mostra o próximo alvo, com o gesto ao lado, e o botão a apertar brilha. Os rivais ganham 40% menos prata, crescem 40% mais devagar e esperam o dobro do tempo antes de atacar. Sem névoa. Vem marcado só na primeira vez.
 - **Normal:** rivais nas mesmas condições que você.
 - **Difícil:** rivais ganham 35% mais prata, crescem 35% mais rápido e atacam mais cedo.
 - **Viking:** Difícil com o Ragnarök desde o começo. A honra de todos cai enquanto ele dura. Fazer as pazes com todos os rivais que restam o encerra por 15 minutos; o próximo é definitivo.

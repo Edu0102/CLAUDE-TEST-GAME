@@ -1,4 +1,4 @@
-// Primeira partida guiada: quatro objetivos em ordem. O passo atual fica em w.guide, que só existe no modo Guiada
+// Tutorial: quatro objetivos em ordem. O passo atual fica em w.guide, que só existe no modo Tutorial
 import { NEUTRAL, UNITS } from './config.js';
 import { START_ARMY, townsOf, popUsed, popCap } from './sim.js';
 import { foe } from './diplomacy.js';

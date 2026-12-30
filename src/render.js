@@ -739,7 +739,7 @@ export function createRenderer(canvas, overlay) {
     labels(state);
   }
 
-  // partida guiada: a seta sobre o alvo ou, com ele fora da vista, na borda da tela, e ao lado o gesto pedido
+  // tutorial: a seta sobre o alvo ou, com ele fora da vista, na borda da tela, e ao lado o gesto pedido
   function guide({ x, y, act, box, town }, touch, time) {
     if (!act) return;
     const still = calm.matches, z = view.zoom, pressed = !still && time % 1 > 0.6;

@@ -6,7 +6,7 @@ import { pack, unpack } from '../src/partida.js';
 
 const guided = (seed) => { const w = createWorld(seed); setMode(w, 'guia'); return w; };
 
-test('só a partida guiada tem objetivos', () => {
+test('só o tutorial tem objetivos', () => {
   const w = createWorld(3);
   assert.equal(advance(w), false);
   assert.equal(STEPS[w.guide], undefined);

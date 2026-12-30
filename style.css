@@ -176,7 +176,7 @@ button:disabled { opacity: .45; cursor: default; }
 @media (max-width: 640px) { .modes { grid-template-columns: 1fr; } }
 .tiny #top { gap: 4px; } .tiny .stats, .tiny .tools { padding-inline: 6px; } .tiny .stats { gap: 8px; } .tiny .stats span { font-size: 14px; gap: 4px; } .tiny #bonus, .tiny #clans button:first-child span { display: none !important; } .tiny #clans, .tiny #clans button { gap: 3px; } .tiny #clans button { padding: 2px; } .tiny .tools button { min-width: 34px; padding: 4px; }
 @media (max-width: 900px) { #card dl { grid-template-columns: auto 1fr; } }
-/* partida guiada: objetivos no topo e brilho no botão a apertar */
+/* tutorial: objetivos no topo e brilho no botão a apertar */
 #guide { position: fixed; top: 66px; left: 8px; display: flex; align-items: center; gap: 4px; padding: 5px 12px 8px 7px; text-align: left; }
 #guide span { padding: 2px; border-bottom: 3px solid transparent; opacity: .35; line-height: 0; }
 #guide .done { opacity: 1; border-color: var(--gold); }

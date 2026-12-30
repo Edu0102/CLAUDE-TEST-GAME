@@ -629,7 +629,7 @@ function start(mode, fog, house = CLANS[0].id) {
   play();
   const home = townsOf(game.w, 0)[0];
   r.center(home.x, home.y);
-  // na guiada, escolher a cidade já é o primeiro gesto
+  // no tutorial, escolher a cidade já é o primeiro gesto
   if (mode === 'guia') return;
   game.sel = [home];
   hud.toast('Tome a aldeia livre da sua ilha para crescer mais rápido', { life: 10000 });

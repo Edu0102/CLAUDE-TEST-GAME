@@ -1290,7 +1290,7 @@ export function iconSprite(name) {
   });
 }
 
-// partida guiada: seta de ouro que aponta o alvo, e o gesto que ele pede
+// tutorial: seta de ouro que aponta o alvo, e o gesto que ele pede
 const TURN = { down: (x, y) => [x, y], up: (x, y) => [18 - x, 18 - y], right: (x, y) => [y, x], left: (x, y) => [18 - y, 18 - x] };
 export const pointerSprite = (way) => memo('seta ' + way, () => {
   const b = new Pix(19, 19), at = (pts) => pts.map(([x, y]) => TURN[way](x, y));

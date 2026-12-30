@@ -328,7 +328,7 @@ export function createHud(game, actions) {
       <p>${cargo ? `${cargo} a bordo. ${forUser('Botão direito', 'Toque')} em uma ilha para desembarcar.` : only?.beats || only?.hint ? `${only.hint ?? `Vence ${UNITS[only.beats].name}`}.` : ''}</p>`;
   }
 
-  // partida guiada: o objetivo atual no topo, e game.tip diz ao mapa o que apontar
+  // tutorial: o objetivo atual no topo, e game.tip diz ao mapa o que apontar
   let glow = null;
   function updateGuide() {
     const { w } = game, step = STEPS[w.guide], el = $('guide');
@@ -511,7 +511,7 @@ export function createHud(game, actions) {
     const launch = () => {
       const b = $('card').querySelector('[data-new]');
       if (auto && !sure) { sure = true; b.textContent = 'Apagar a partida salva e zarpar'; return; }
-      // a guiada só vem marcada na primeira vez
+      // o tutorial só vem marcado na primeira vez
       localStorage.setItem('modo', mode() !== 'guia' ? mode() : last ?? 'normal');
       const house = $('card').querySelector('[name=cla]:checked').value;
       localStorage.setItem('cla', house);
@@ -519,7 +519,7 @@ export function createHud(game, actions) {
     };
     show(`${auto ? `<div class="row resume"><button class="big">Continuar</button><span>${about(auto)}</span></div>` : ''}
       ${kept.length ? `<div class="row resume" role="group" aria-label="Partidas salvas">${kept.map((n) => `<button class="cmd" data-load="${n}"><b>${n}</b>${about(saves[n])}</button>`).join('')}</div>` : ''}<fieldset class="modes houses"><legend>Seu clã</legend>${HOUSES.map((c) => `<label style="--c:${c.color}"><input type="radio" name="cla" value="${c.id}" ${c.id === clan ? 'checked' : ''}><span>${img(c.id)}<b>${c.name.replace(/^Clã d[oa] /, '')}</b><small>${c.about}</small></span></label>`).join('')}</fieldset>
-      <fieldset class="modes"><legend>Dificuldade</legend>${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="modo" value="${k}" ${k === now ? 'checked' : ''}><span>${img(m.icon)}<b>${m.name}</b><small>${m.hint}</small></span></label>`).join('')}</fieldset>
+      <fieldset class="modes"><legend>Dificuldade</legend>${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="modo" value="${k}" ${k === now ? 'checked' : ''}><span>${img(m.icon)}<b>${m.name}</b></span></label>`).join('')}</fieldset>
       <label class="check"><input type="checkbox" name="nevoa"><span><b>Névoa de guerra</b><small data-fog></small></span></label>
       <div class="row"><button class="big" data-new="1">Zarpar</button>${CONFIG}</div>
       <details><summary>Como jogar</summary><p>Suas cidades crescem sozinhas; você escolhe o foco delas, recruta e comanda cada tropa. Vence o último clã de pé, ou quem mantiver um Grande Salão por ${HALL.hold / 60} minutos, junto com o aliado.</p><p>${img('axe')} vence ${img('spear')} vence ${img('bow')} vence ${img('axe')}</p>${['dane', 'shield', 'skadi'].map((k) => `<p>${img(k)} ${UNITS[k].hint}.</p>`).join('')}${HELP()}</details>`, auto ? () => onResume(auto) : launch);
@@ -531,7 +531,7 @@ export function createHud(game, actions) {
       const viking = mode() === 'viking', guided = mode() === 'guia';
       fog.disabled = viking || guided;
       fog.checked = viking || !guided && localStorage.getItem('nevoa') === '1';
-      $('card').querySelector('[data-fog]').textContent = viking ? 'Sempre ligada no Viking.' : guided ? 'Desligada na Guiada.' : 'Cada clã, inclusive os rivais, só vê o que está perto das suas tropas e cidades.';
+      $('card').querySelector('[data-fog]').textContent = viking ? 'Sempre ligada no Viking.' : guided ? 'Desligada no Tutorial.' : 'Cada clã, inclusive os rivais, só vê o que está perto das suas tropas e cidades.';
     };
     $('card').querySelector('.modes:not(.houses)').onchange = sync;
     fog.onchange = () => localStorage.setItem('nevoa', fog.checked ? '1' : '');

@@ -3,7 +3,7 @@ import { STEPS } from './guide.js';
 
 export function testar(game, actions, hud) {
   const bar = document.createElement('div');
-  bar.style.cssText = 'position:fixed;top:100px;right:8px;display:flex;flex-direction:column;gap:4px;z-index:5';
+  bar.style.cssText = 'position:fixed;top:100px;right:8px;display:flex;flex-direction:column;gap:4px;z-index:1';
   const add = (text, run) => {
     const b = document.createElement('button');
     b.textContent = text;
@@ -12,7 +12,7 @@ export function testar(game, actions, hud) {
     bar.append(b);
   };
   const guided = (run) => () => {
-    if (!game.started || game.paused || game.over || game.w.mode !== 'guia') return hud.say('Comece uma partida Guiada para testar');
+    if (!game.started || game.paused || game.over || game.w.mode !== 'guia') return hud.say('Comece o Tutorial para testar');
     run(game.w);
   };
   add('Pular objetivo', guided((w) => { if (STEPS[w.guide]) w.guide++; }));
