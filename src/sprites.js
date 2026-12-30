@@ -1000,7 +1000,7 @@ const LEGS = {
   attack: ['..PP.Pp...', '.PP...Pp..', '.OO...OO..'],
 };
 
-// long: nível de Casco longo do clã, só para drakkars
+// long: quantas vezes o drakkar foi alongado
 export function unitSprite(type, owner, frame, flip, long = 0) {
   return memo(`${type},${owner},${frame},${flip ? 1 : 0},${long}`, () => {
     const [b, ax, ay] = (type === 'ship' ? shipPix : manPix)(type, clanRamp(owner), frame, long);
@@ -1133,7 +1133,7 @@ function manPix(type, c, frame) {
 }
 
 const PROW = ['...GG....', '..hhhh...', '.hhehhhh.', '.hhhhhhhH', 'dhhd..tt.', 'dhhhHH...', 'dhhd.....', 'dhhd.....'];
-export const STRETCH = 5; // pixels a mais em cada ponta do drakkar por nível de Casco longo
+export const STRETCH = 5; // pixels a mais em cada ponta do drakkar a cada alongada
 function shipPix(type, c, frame, long) {
   const E = STRETCH * long, n = 6 + Math.round((2 * E) / 7); // n: escudos no costado
   const b = new Pix(72 + 2 * E, 64), X = 36 + E, WL = 50;

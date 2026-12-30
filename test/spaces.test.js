@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DT } from '../src/config.js';
-import { createWorld, tick, spawn, orderBoard, orderMove, recruit, planTraining, popCap, popUsed, seats, townsOf } from '../src/sim.js';
+import { createWorld, tick, spawn, orderBoard, orderMove, recruit, planTraining, popCap, popUsed, seats, lengthen, townsOf } from '../src/sim.js';
 import { flee } from '../src/plunder.js';
 import { nearestCoast } from '../src/map.js';
 
@@ -31,21 +31,28 @@ test('a bordo a tropa grande ocupa dois espaços, e uma pequena aproveita a sobr
   const w = calm(), t = townsOf(w, 0)[0];
   const men = crowd(w, ['axe', 'shield', 'shield', 'shield', 'dane', 'dane', 'spear'], t);
   const ship = spawn(w, 'ship', 0, t.dock.wx + 0.5, t.dock.wy + 0.5);
-  assert.match(orderBoard(w, men, ship), /^1 ficaram em terra: cada drakkar tem 10 espaços/);
+  assert.match(orderBoard(w, men, ship), /^1 ficaram em terra: o drakkar tem 10 espaços/);
   run(w, 90, () => ship.cargo.length === 6);
   assert.deepEqual(ship.cargo.map((u) => u.type).sort(), ['axe', 'dane', 'shield', 'shield', 'shield', 'spear']);
   assert.equal(popUsed(w, 0), 12);
 });
 
-test('Casco longo aumenta na hora o espaço de todos os drakkars do clã', () => {
+test('Casco longo só libera: cada drakkar é alongado por 5 de madeira', () => {
   const w = calm(), t = townsOf(w, 0)[0], goal = townsOf(w, 1)[0];
-  spawn(w, 'ship', 0, t.dock.wx + 0.5, t.dock.wy + 0.5);
+  const ship = spawn(w, 'ship', 0, t.dock.wx + 0.5, t.dock.wy + 0.5), other = spawn(w, 'ship', 0, t.dock.wx + 0.5, t.dock.wy + 0.5);
+  other.order = { type: 'move', x: other.x, y: other.y };
   const men = crowd(w, Array(11).fill('shield'), t);
   assert.match(orderMove(w, men, goal.tx, goal.ty + 5), /6 sem lugar/);
   for (const u of w.units) u.order = null;
+  w.clans[0].stock.timber = 17;
+  assert.equal(lengthen(w, [ship]), 0, 'sem a pesquisa não cresce');
   w.clans[0].tech.hull = 3;
-  assert.equal(seats(w, 0), 22);
-  assert.equal(seats(w, 1), 10);
+  assert.equal(seats(ship), 10);
+  for (let i = 0; i < 3; i++) assert.equal(lengthen(w, [ship]), 1);
+  assert.equal(lengthen(w, [ship]), 0, 'nem passa do nível pesquisado');
+  assert.deepEqual([seats(ship), seats(other), w.clans[0].stock.timber], [22, 10, 2]);
+  assert.equal(lengthen(w, [other]), 0, 'falta madeira');
+  other.hp = 0;
   assert.equal(orderMove(w, men, goal.tx, goal.ty + 5), null);
   assert.ok(run(w, 240, () => men.every((u) => !u.aboard && u.region === goal.region)), 'todos atravessam');
 });

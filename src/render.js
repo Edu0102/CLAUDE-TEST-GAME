@@ -341,8 +341,8 @@ export function createRenderer(canvas, overlay) {
     sacks = sacks.filter((s) => s.t < s.life + (s.n ? 1 : 0));
   }
 
-  // drakkar cresce com o nível de Casco longo do clã
-  const long = (u) => (u.type === 'ship' ? world.clans[u.owner].tech.hull : 0);
+  // quanto o drakkar já foi alongado
+  const long = (u) => (u.type === 'ship' ? u.hull : 0);
   const girth = (u) => (u.type === 'ship' ? 22 + art.STRETCH * long(u) : 7);
   function chevron(x, y) {
     x = Math.round(x); y = Math.round(y);
@@ -766,7 +766,7 @@ export function createRenderer(canvas, overlay) {
       const waiting = u.order?.type === 'pickup';
       if (!u.cargo.length && !waiting) continue;
       const [x, y] = toScreen(u.x, u.y);
-      label(`${spaceOf(u.cargo)}/${seats(world, u.owner)}`, x, y - 45 * view.zoom, waiting ? '#ffe08a' : '#ffffff', 13);
+      label(`${spaceOf(u.cargo)}/${seats(u)}`, x, y - 45 * view.zoom, waiting ? '#ffe08a' : '#ffffff', 13);
     }
     for (const s of sacks) if (s.done && s.n) { const [x, y] = toScreen(s.to.x, s.to.y); label(`+${s.n}`, x, y - (48 + (s.t - s.life) * 16) * view.zoom, '#ffffff', 16); }
     for (const [n, group] of Object.entries(state.groups)) for (const u of group) if (u.hp > 0 && !u.aboard && seen(u.x, u.y)) { const [x, y] = toScreen(u.x, u.y); label(n, x + 9 * view.zoom, y + 2, '#fff0b8', 11); }

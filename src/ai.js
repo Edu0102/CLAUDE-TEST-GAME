@@ -1,5 +1,5 @@
 import { CLANS, W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES, spaceOf, fitting } from './config.js';
-import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf, gap, seats } from './sim.js';
+import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf, gap, seats, lengthen } from './sim.js';
 import { foe, others, wars, pacts, allyOf, leader, relation, declareWar, propose, willing, DISHONOR } from './diplomacy.js';
 import { visible } from './stealth.js';
 import { manage, missing, refuses, priceToBuy, buy, have, locked } from './economy.js';
@@ -68,7 +68,11 @@ export function think(w, me) {
   const plan = chooseTarget(w, me, st, towns, troops, foes, raids);
   const ships = mine.filter((u) => u.type === 'ship' && !u.scout && !u.loot);
   const eyeing = fog && explore(w, me, fog, towns, troops, ships);
-  const wantShips = plan?.sea ? Math.ceil(Math.min(spaceOf(plan.group), 40) / seats(w, me)) : 0;
+  lengthen(w, ships.filter((s) => !s.order));
+  // os maiores levam primeiro; o que não couber neles pede navios novos, de casco curto
+  let load = plan?.sea ? Math.min(spaceOf(plan.group), 40) : 0, wantShips = 0;
+  for (const s of ships.toSorted((a, b) => b.hull - a.hull)) if (load > 0) { load -= seats(s); wantShips++; }
+  wantShips += Math.max(0, Math.ceil(load / UNITS.ship.cap));
   const building = towns.flatMap((t) => t.queue).filter((q) => q.type === 'ship').length;
   const saving = ships.length + building < wantShips;
   if (saving) {
@@ -82,9 +86,9 @@ export function think(w, me) {
 
   if (!plan || plan.wait) return;
   if (plan.sea) {
-    const free = ships.filter((s) => !s.order && !s.cargo.length).length;
-    if (free < wantShips) return;
-    plan.group = fitting(plan.group, free * seats(w, me));
+    const free = ships.filter((s) => !s.order && !s.cargo.length);
+    if (free.length < wantShips) return;
+    plan.group = fitting(plan.group, free.reduce((s, v) => s + seats(v), 0));
   }
   if (plan.target.owner !== plan.owner) {
     // mudou de dono sem o clã saber: vai até lá e descobre
@@ -137,7 +141,7 @@ function seafare(w, me, st, towns, mine, foes, fog) {
   if (!town || worth(town) < 20) return;
   if (!idle().length) { if (!towns.some((t) => t.queue.some((q) => q.type === 'ship'))) recruit(w, towns.find((t) => t.region === band[0].region), 'ship'); return; }
   // os mais inteiros vão; o resto fica
-  if (!orderRaid(w, fitting(band.toReversed(), seats(w, me)), town)) clan.raidAt = w.time + RAID.rest * (0.7 + w.rng() * 0.6);
+  if (!orderRaid(w, fitting(band.toReversed(), Math.min(...idle().map(seats))), town)) clan.raidAt = w.time + RAID.rest * (0.7 + w.rng() * 0.6);
 }
 
 // Torres: a partir de `at` segundos o clã junta recursos até ter `n`; além disso, só com o que sobra

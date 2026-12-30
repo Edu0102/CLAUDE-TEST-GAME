@@ -37,7 +37,7 @@ export const UNITS = {
   // sand: em outra ilha, só acerta quem está pisando na areia. O alcance cobre o canal entre quase todas as ilhas vizinhas
   // draw: segundos puxando o arco antes de cada tiro
   skadi: { name: 'Guarda Skadi', short: 'Skadi', plural: 'Guardas Skadi', hp: 90, dmg: 32, range: 14, sight: 15, speed: 1.7, cd: 2.4, draw: 0.9, cost: 125, size: 2, train: 16, beats: null, needs: 'longbows', sand: true, hint: 'Alcance enorme. Em outra ilha, só acerta quem está na areia' },
-  ship: { name: 'Drakkar', plural: 'Drakkars', hp: 240, dmg: 8, range: 5.5, speed: 4, cd: 1.1, cost: 90, train: 14, cap: 10 },
+  ship: { name: 'Drakkar', plural: 'Drakkars', hp: 240, dmg: 8, range: 5.5, speed: 4, cd: 1.1, cost: 90, train: 14, cap: 10, longer: { timber: 5 } },
 };
 // espaços que a tropa ocupa, no limite do clã e a bordo
 export const sizeOf = (type) => UNITS[type].size ?? 1;
@@ -95,7 +95,7 @@ export const RESEARCH = {
   blades: { name: 'Lâminas', main: 'iron', second: 'fertile', gain: 0.08, hint: (n) => `+${Math.round(n * 100)}% de dano das tropas` },
   walls: { name: 'Paliçadas', main: 'timber', second: 'iron', gain: 0.15, hint: (n) => `Cidades resistem ${Math.round(n * 100)}% mais` },
   sails: { name: 'Velas', main: 'timber', second: 'fertile', gain: 0.12, hint: (n) => `Drakkars ${Math.round(n * 100)}% mais rápidos` },
-  hull: { name: 'Casco longo', main: 'timber', second: 'iron', gain: 4, hint: (n) => `Drakkars mais longos: +${Math.round(n)} espaços a bordo` },
+  hull: { name: 'Casco longo', main: 'timber', second: 'iron', gain: 4, hint: (n) => `Libera alongar cada drakkar até +${Math.round(n)} espaços, por ${UNITS.ship.longer.timber} de madeira o nível` },
   barns: { name: 'Celeiros', main: 'fertile', second: 'timber', gain: 6, hint: (n) => `+${Math.round(n)} espaços no limite de tropas` },
   feasts: { name: 'Banquetes', main: 'fertile', second: 'iron', gain: 0.15, hint: (n) => `Cidades crescem ${Math.round(n * 100)}% mais rápido` },
   longaxes: { name: 'Fúria Thor', cost: { silver: 150, iron: 40, timber: 20 }, gain: 1, hint: () => 'Libera a tropa de golpe pesado, fraca contra flechas' },

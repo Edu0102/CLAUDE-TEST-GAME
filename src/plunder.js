@@ -98,7 +98,7 @@ export function orderRaid(w, units, town) {
     const { region, x, y } = left[0], free = freeShips(w, o), to = region === town.region ? { x: pair.wx, y: pair.wy } : { x, y };
     if (!free.length) break;
     const ship = free.reduce((a, b) => (Math.hypot(a.x - to.x, a.y - to.y) <= Math.hypot(b.x - to.x, b.y - to.y) ? a : b));
-    const crew = fitting(left.filter((u) => u.region === region), seats(w, o));
+    const crew = fitting(left.filter((u) => u.region === region), seats(ship));
     left = left.filter((u) => !crew.includes(u));
     if (region === town.region) startRaid(w, ship, crew, town, pair); else sendCrew(w, crew, ship, then());
   }

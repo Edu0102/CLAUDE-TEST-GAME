@@ -1,12 +1,12 @@
 import {
-  DT, W, H, SAND, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, GUARD_SHARE, FOCUS, RESOURCES, MODES, RAGNAROK, sizeOf, spaceOf, fitting,
+  DT, W, H, SAND, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, GUARD_SHARE, FOCUS, RESOURCES, MODES, RAGNAROK, sizeOf, spaceOf, fitting, RESEARCH,
 } from './config.js';
 import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
 import { lineup, lengthOf } from './formation.js';
 import { think } from './ai.js';
 import { initDiplomacy, tickDiplomacy, foe, surprise, trade, like, others, startDoom } from './diplomacy.js';
-import { initEconomy, tickEconomy, tech, locked } from './economy.js';
+import { initEconomy, tickEconomy, tech, locked, missing, pay } from './economy.js';
 import { initFolk, tickFolk, staff, worked } from './folk.js';
 import { initStealth, tickStealth, visible } from './stealth.js';
 import { WEATHER, setWeather, tickWeather } from './weather.js';
@@ -81,7 +81,7 @@ export function spawn(w, type, owner, x, y) {
     id: w.nextId++, kind: 'unit', type, owner, x, y, hp: UNITS[type].hp, maxHp: UNITS[type].hp,
     region: type === 'ship' ? 0 : w.map.region[idx(x | 0, y | 0)],
     order: null, queue: [], target: null, home: { x, y }, cd: 0, scan: w.rng() * 0.4,
-    flip: false, moving: false, struck: -9, hurt: -9, rank: 0, kills: 0, drill: 0, loot: 0, cargo: type === 'ship' ? [] : null,
+    flip: false, moving: false, struck: -9, hurt: -9, rank: 0, kills: 0, drill: 0, loot: 0, cargo: type === 'ship' ? [] : null, hull: 0,
   };
   w.units.push(u);
   return u;
@@ -99,8 +99,20 @@ export const popCap = (w, o) => Math.min(POP_MAX, Math.floor(hunger(w) * (4 + te
   + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].pop, 0))));
 export const popUsed = (w, o) => w.units.reduce((s, u) => s + (u.owner === o ? spaceOf(u.cargo ?? [u]) : 0), 0)
   + townsOf(w, o).reduce((s, t) => s + spaceOf(t.queue.filter((q) => q.type !== 'ship')), 0);
-// espaços a bordo de cada drakkar do clã
-export const seats = (w, o) => UNITS.ship.cap + tech(w, o, 'hull');
+export const seats = (ship) => UNITS.ship.cap + ship.hull * RESEARCH.hull.gain;
+// drakkars que a pesquisa Casco longo ainda deixa crescer
+export const growable = (w, units) => units.filter((s) => s.type === 'ship' && s.hp > 0 && s.hull < w.clans[s.owner].tech.hull);
+// Alonga um nível cada drakkar da lista, os mais curtos antes, até acabar a madeira. Devolve quantos cresceram
+export function lengthen(w, units) {
+  let n = 0;
+  for (const s of growable(w, units).sort((a, b) => a.hull - b.hull)) {
+    if (missing(w, s.owner, UNITS.ship.longer).length) break;
+    pay(w, s.owner, UNITS.ship.longer);
+    s.hull++;
+    n++;
+  }
+  return n;
+}
 export const fleetSize = (w, o) => w.units.filter((u) => u.owner === o && u.type === 'ship').length
   + townsOf(w, o).reduce((s, t) => s + t.queue.filter((q) => q.type === 'ship').length, 0);
 export const income = (w, o) => 1 + worked(w, o, 'silver') * RESOURCES.silver.silver + trade(w, o)
@@ -267,7 +279,7 @@ export function orderBoard(w, units, ship, then = null) {
     && Math.hypot(s.x - ship.x, s.y - ship.y) < 10)];
   let left = troops;
   for (const s of fleet) {
-    const room = seats(w, s.owner) - spaceOf(s.cargo) - spaceOf(boarding(w, s).filter((u) => !troops.includes(u)));
+    const room = seats(s) - spaceOf(s.cargo) - spaceOf(boarding(w, s).filter((u) => !troops.includes(u)));
     if (room <= 0 || !left.length) continue;
     const region = left[0].region;
     const crew = fitting(left.filter((u) => u.region === region), room);
@@ -275,7 +287,7 @@ export function orderBoard(w, units, ship, then = null) {
     left = left.filter((u) => !crew.includes(u));
     sendCrew(w, crew, s, then);
   }
-  return left.length ? `${left.length} ficaram em terra: cada drakkar tem ${seats(w, ship.owner)} espaços` : null;
+  return left.length ? `${left.length} ficaram em terra: o drakkar tem ${seats(ship)} espaços` : null;
 }
 
 export function sendCrew(w, crew, ship, then) {
@@ -297,7 +309,7 @@ export function ferry(w, troops, region, x, y, target) {
     const free = freeShips(w, owner);
     if (!free.length) break;
     const ship = free.reduce((a, b) => (Math.hypot(a.x - from.x, a.y - from.y) <= Math.hypot(b.x - from.x, b.y - from.y) ? a : b));
-    const crew = fitting(left.filter((u) => u.region === from.region), seats(w, owner));
+    const crew = fitting(left.filter((u) => u.region === from.region), seats(ship));
     left = left.filter((u) => !crew.includes(u));
     sendCrew(w, crew, ship, unloadOrder(w, region, x, y, target));
   }
@@ -606,7 +618,7 @@ function act(w, u) {
     if (!fight(w, u, o, o.target)) finish(u);
   } else if (o.type === 'board') {
     const ship = o.ship;
-    if (ship.hp <= 0 || spaceOf(ship.cargo) + sizeOf(u.type) > seats(w, ship.owner) || (ship.order?.pair !== o.pair && gap(u, ship) > 3)) return finish(u);
+    if (ship.hp <= 0 || spaceOf(ship.cargo) + sizeOf(u.type) > seats(ship) || (ship.order?.pair !== o.pair && gap(u, ship) > 3)) return finish(u);
     // a praia lota: quem chegou o mais perto que dá também sobe
     const reach = goTo(w, u, o, o.pair.lx + 0.5, o.pair.ly + 0.5) ? 7 : 3.2;
     if (Math.hypot(u.x - ship.x, u.y - ship.y) < reach) {

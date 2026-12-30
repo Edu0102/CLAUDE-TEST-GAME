@@ -2,7 +2,7 @@ import { WEATHER } from './weather.js';
 import { settings, change, fitUi } from './settings.js';
 import { DT, TILE, W, H, CLANS, playAs, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH, techTop } from './config.js';
 import {
-  createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall, drawable, orderFormation } from './sim.js';
+  createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall, drawable, orderFormation, lengthen } from './sim.js';
 import { orderRaid, flee, raiders, PLUNDER } from './plunder.js';
 import { lengthOf, lineup } from './formation.js';
 import { clearSprites } from './sprites.js';
@@ -83,6 +83,11 @@ const actions = {
     if (!bows.length) return hud.say('Selecione arcos para usar flechas incendiárias');
     const on = bows.some((u) => !u.torch);
     for (const u of bows) u.torch = on;
+    game.sound.play('select');
+    hud.update();
+  },
+  lengthen() {
+    if (!lengthen(game.w, troopsSel())) return hud.say('Falta madeira');
     game.sound.play('select');
     hud.update();
   },
