@@ -1349,6 +1349,35 @@ export function iconSprite(name) {
   });
 }
 
+// tutorial: seta de ouro que aponta o alvo, e o gesto que ele pede
+const TURN = { down: (x, y) => [x, y], up: (x, y) => [18 - x, 18 - y], right: (x, y) => [y, x], left: (x, y) => [18 - y, 18 - x] };
+export const pointerSprite = (way) => memo('seta ' + way, () => {
+  const b = new Pix(19, 19), at = (pts) => pts.map(([x, y]) => TURN[way](x, y));
+  const shape = (pts, c) => b.poly(at(pts), c);
+  shape([[6, 1], [12, 1], [12, 9], [17, 9], [9, 17], [1, 9], [6, 9]], GOLD[1]);
+  shape([[7, 2], [11, 2], [11, 10], [15, 10], [9, 16], [3, 10], [7, 10]], (x, y) => GOLD[x + y < 16 ? 4 : x + y < 21 ? 3 : 2]);
+  b.outline();
+  return b.sprite(9, 9);
+});
+// act: select (botão esquerdo) ou order (direito); no toque, o dedo. pressed: o quadro do aperto
+export const gestureSprite = (act, touch, pressed) => memo(`gesto ${act}${touch}${pressed}`, () => {
+  const b = new Pix(17, 19);
+  if (touch) {
+    const y = pressed ? 2 : 0;
+    if (pressed) for (const [x0, y0, x1, y1] of [[3, 1, 4, 2], [10, 1, 9, 2], [2, 5, 3, 5], [10, 5, 11, 5]]) b.line(x0, y0, x1, y1, GOLD[4]);
+    b.art(3, y + 1, ['...oo......', '...oo......', '...ohs.....', '...ohs.....', '...ohsss...', '...ohshshs.', 'oo.ohhhhhhs', 'ohhohhhhhhs', '.ohhhhhhhhs', '..ohhhhhhs.', '...ohhhhhs.', '...ohhhhs..', '...RRRRRR..', '...rrrrrr..'], { o: SKIN[2], h: SKIN[2], s: SKIN[1], R: clanRamp(0)[3], r: clanRamp(0)[2] });
+  } else {
+    const side = act === 'order' ? 1 : 0;
+    const body = (c) => b.poly([[5, 4], [11, 4], [13, 6], [13, 15], [11, 17], [5, 17], [3, 15], [3, 6]], c);
+    b.line(8, 3, 8, 2, STEEL[2]); b.line(9, 1, 11, 1, STEEL[2]);
+    body((x, y) => CREAM[y > 15 || x > 12 ? 1 : x + y < 17 ? 4 : x + y < 23 ? 3 : 2]);
+    body((x, y) => (y < 10 && (side ? x > 8 : x < 8) ? (pressed ? FIRE[y < 6 ? 0 : 1] : GOLD[y < 6 ? 4 : 3]) : null));
+    b.rect(8, 4, 1, 6, INK); b.rect(3, 10, 11, 1, INK); b.rect(8, 6, 1, 2, STEEL[4]);
+  }
+  b.outline();
+  return b.sprite(8, 9);
+});
+
 // medidor da pilhagem: calha de madeira com cintas de ferro nos terços e a bolsa presa na ponta; fill de 0 a 1
 export function lootSprite(fill) {
   const w = 42, n = Math.round(w * Math.min(1, fill));

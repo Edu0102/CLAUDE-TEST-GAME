@@ -14,6 +14,7 @@ import { HALL, victors } from './hall.js';
 import { visible } from './stealth.js';
 import { foe, relation, sealed } from './diplomacy.js';
 import { RITES, barred, cast, altarOf } from './rituals.js';
+import { STEPS, advance } from './guide.js';
 import { write, readAll, unpack, forget, shapeOf } from './partida.js';
 
 const $ = (id) => document.getElementById(id);
@@ -559,7 +560,7 @@ function onEvent(e) {
 const newWorld = (seed) => enter(createWorld(seed));
 function enter(w) {
   game.w = w;
-  Object.assign(game, { sel: [], clan: null, view: null, groups: {}, over: false, paused: false, attack: false, rite: null, drag: null, drawing: false, path: null });
+  Object.assign(game, { sel: [], clan: null, view: null, groups: {}, over: false, paused: false, attack: false, rite: null, drag: null, drawing: false, path: null, tip: null });
   for (const u of [...game.w.units, ...game.w.folk]) { u.px = u.x; u.py = u.y; }
   alerts = [];
   pings = [];
@@ -627,6 +628,8 @@ function start(mode, fog, house = CLANS[0].id) {
   play();
   const home = townsOf(game.w, 0)[0];
   r.center(home.x, home.y);
+  // no tutorial, escolher a cidade já é o primeiro gesto
+  if (mode === 'guia') return;
   game.sel = [home];
   hud.toast('Tome a aldeia livre da sua ilha para crescer mais rápido', { life: 10000 });
 }
@@ -692,6 +695,10 @@ function frame(now) {
   hudT -= dt;
   if (hudT <= 0 && game.started) {
     hudT = 0.12;
+    if (playing && advance(game.w)) {
+      game.sound.play('levelup');
+      if (!STEPS[game.w.guide]) hud.toast('Agora derrube os três clãs rivais', { color: '#f0c463', life: 10000 });
+    }
     hud.update();
     pings = pings.filter((p) => p.until > now);
     r.drawMini(mini.getContext('2d'), pings, now / 1000);
