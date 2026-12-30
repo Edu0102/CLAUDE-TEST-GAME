@@ -405,7 +405,7 @@ function fortress(b, c, X, F, f) {
 export function towerSprite(level, owner, frame = 0) {
   return memo(`tower${level},${level && owner},${level && frame}`, () => {
     const b = new Pix(48, 92), X = 24, F = 82, c = clanRamp(owner);
-    [prova.b ? footingB : footing, watchtower, logTower, stoneTower][level](b, c, X, F, frame);
+    [footing, watchtower, logTower, stoneTower][level](b, c, X, F, frame);
     if (level) { b.outline(); b.under(() => b.ell(X + 2, F - 3, 17, 5, SHADOW)); }
     return b.sprite(X, F - 12);
   });
@@ -435,23 +435,6 @@ function footing(b, c, X, F) {
   for (const [x, y, w] of [[-7, -6, 3], [-14, -3, 2], [9, -2, 3], [0, -20, 3], [12, -13, 2]]) { b.rect(X + x, F + y, w, 1, LEAF[4]); b.rect(X + x, F + y + 1, w - 1, 1, LEAF[2]); } // musgo: a base espera há tempo
   b.outline();
   b.rect(X - 3, F - 10, 7, 12, (x, y) => EARTH[Math.abs(x - X) < 1 + (y - F + 10) / 4 ? 2 : 1]); // o vão da porta fica aberto para o chão
-  b.under(() => worn(b, X, F));
-}
-// SÓ PARA TESTAR: opção B da base, trocada pelo botão rosa
-export const prova = { b: false };
-// anel de pedra seca com a última pedra içada por uma cabrilha: dois paus cruzados e amarrados
-function footingB(b, c, X, F) {
-  b.ell(X, F - 9, 12, 8, (x, y) => EARTH[y < F - 10 ? 0 : 1]);
-  const rock = (x, y, w, h, k, ink) => b.over((t) => { t.rect(X + x, F + y, w, h, STONE[k]); t.rect(X + x, F + y, w - 1, 1, STONE[k + 1]); t.rect(X + x + 1, F + y + h - 1, w - 1, 1, STONE[k - 1]); }, ink);
-  for (const [x, y, w, k] of [[-10, -18, 5, 2], [-4, -19, 4, 1], [1, -19, 5, 2], [7, -18, 4, 1], [-14, -14, 4, 3], [11, -14, 4, 2]]) rock(x, y, w, 4, k, STONE[0]);
-  const pole = (x0, x1) => b.over((t) => { t.line(X + x0, F - 2, X + x1, F - 30, WOOD[4]); t.line(X + x0 + 1, F - 2, X + x1 + 1, F - 30, WOOD[2]); });
-  pole(15, -4); pole(-16, 4);
-  b.over((t) => { t.rect(X - 2, F - 26, 5, 3, CREAM[3]); t.rect(X - 2, F - 25, 5, 1, CREAM[1]); });
-  for (const [x, y, w, k] of [[-13, -8, 6, 3], [8, -8, 6, 2], [-9, -3, 6, 2], [4, -3, 6, 3]]) rock(x, y, w, 5, k, STONE[0]); // o vão da frente espera a pedra
-  rock(-3, -14, 7, 6, 3);
-  b.rect(X, F - 23, 1, 14, CREAM[3]);
-  b.outline();
-  b.rect(X - 2, F - 5, 5, 6, EARTH[1]);
   b.under(() => worn(b, X, F));
 }
 // arqueiro de vigia, da cintura para cima
