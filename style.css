@@ -150,8 +150,7 @@ button:disabled { opacity: .45; cursor: default; }
 #card summary { cursor: pointer; color: var(--dim); }
 #card details[open] summary { margin-bottom: 10px; }
 #card details dl { margin-bottom: 0; }
-.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; border: 0; margin: 0 0 18px; padding: 0; }
-.houses { grid-template-columns: repeat(4, 1fr); }
+.modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; border: 0; margin: 0 0 18px; padding: 0; }
 .houses b { color: color-mix(in srgb, var(--c), white 45%); }
 .modes legend { color: var(--gold); margin-bottom: 6px; padding: 0; }
 .modes label { cursor: pointer; display: grid; position: relative; }
@@ -170,10 +169,19 @@ button:disabled { opacity: .45; cursor: default; }
 #card thead { color: var(--dim); font-size: 12px; }
 /* pouco espaço no topo: main.js liga estas classes, porque a largura útil depende do tamanho da interface */
 .slim #bonus small { display: none; } .slim .stats { gap: 10px; } .slim #clans button { padding: 2px 5px; } .slim #clans button:not(:first-child) span { display: none; }
-@media (max-width: 640px) { .modes, .houses { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .modes { grid-template-columns: 1fr; } }
 .tiny #top { gap: 4px; } .tiny .stats, .tiny .tools { padding-inline: 6px; } .tiny .stats { gap: 8px; } .tiny .stats span { font-size: 14px; gap: 4px; } .tiny #bonus, .tiny #clans button:first-child span { display: none !important; } .tiny #clans, .tiny #clans button { gap: 3px; } .tiny #clans button { padding: 2px; } .tiny .tools button { min-width: 34px; padding: 4px; }
 @media (max-width: 900px) { #card dl { grid-template-columns: auto 1fr; } }
-@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+/* partida guiada: objetivos no topo e brilho no botão a apertar */
+#guide { position: fixed; top: 66px; left: 8px; display: flex; align-items: center; gap: 4px; padding: 5px 12px 8px 7px; text-align: left; }
+#guide span { padding: 2px; border-bottom: 3px solid transparent; opacity: .35; line-height: 0; }
+#guide .done { opacity: 1; border-color: var(--gold); }
+#guide .now { opacity: 1; background: var(--slate-2); outline: 2px solid var(--gold); }
+#guide b { margin-left: 8px; }
+body:has(#guide:not([hidden])) #toasts { top: 122px; }
+.here { outline: 3px solid var(--gold) !important; outline-offset: -1px; animation: here .7s ease-in-out infinite alternate; }
+@keyframes here { to { background-color: #8a6a2c; } }
+@media (prefers-reduced-motion: reduce) { .here { animation: none; } .toast { animation: none; } }
 
 /* toque: sem atalhos de teclado, com os botões que os substituem */
 /* só rolar: a pinça é do mapa, nunca amplia a página */
@@ -222,6 +230,8 @@ body:not(.touch) .only-touch, .touch kbd, .views i[data-icon] { display: none; }
   #side { z-index: 1; top: 52px; bottom: 6px; right: max(4px, env(safe-area-inset-right)); }
   #sheet { padding: 6px 10px 10px; max-width: calc(100vw / var(--ui) - 100px); }
   #toasts { top: 54px; left: calc(max(4px, env(safe-area-inset-left)) + 92px); width: 270px; font-size: 12px; }
+  #guide { top: 54px; left: calc(max(4px, env(safe-area-inset-left)) + 92px); padding: 2px 9px 5px 4px; }
+  body:has(#guide:not([hidden])) #toasts { top: 100px; }
   .toast { padding: 3px 9px; }
   .toast:nth-last-child(n+4) { display: none; }
   #screen { gap: 6px; padding: 8px; place-content: start center; }

@@ -53,6 +53,7 @@ export const POP_MAX = 100;
 export const RAGNAROK = 15 * 60;
 // boost: renda e crescimento dos rivais; rush: fração dos prazos de paciência deles
 export const MODES = {
+  guia: { name: 'Guiada', icon: 'home', hint: 'Quatro objetivos ensinam o jogo. Rivais lentos e pacientes.', boost: 0.6, rush: 2 },
   normal: { name: 'Normal', icon: 'eco', hint: 'Rivais nas mesmas condições que você. Ragnarök aos 15 minutos.', boost: 1, rush: 1 },
   hard: { name: 'Difícil', icon: 'mil', hint: 'Rivais ganham mais prata, crescem mais rápido e atacam mais cedo.', boost: 1.35, rush: 0.6 },
   viking: { name: 'Viking', icon: 'war', hint: 'Difícil, e o Ragnarök vale desde o começo.', boost: 1.35, rush: 0.6 },

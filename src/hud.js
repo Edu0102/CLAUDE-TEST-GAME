@@ -10,6 +10,7 @@ import { ALTAR, statsOf, build, towersOf, nextTower } from './towers.js';
 import { RITES, devotion, ritesOf, FAITH, altarOf, faithRate, barred, offerFood } from './rituals.js';
 import { FIRE } from './fire.js';
 import { raiders } from './plunder.js';
+import { STEPS } from './guide.js';
 import { WEATHER } from './weather.js';
 import { iconSprite, logoSprite } from './sprites.js';
 import { MascoteViking } from './mascote-viking.js';
@@ -26,7 +27,7 @@ export function createHud(game, actions) {
   const paint = () => { url = {}; for (const el of document.querySelectorAll('i[data-icon]')) if (el.dataset.icon) el.style.backgroundImage = `url(${icon(el.dataset.icon)})`; };
   paint();
   $('logo').innerHTML = `<img alt="Skergard" src="${logoSprite().canvas.toDataURL()}">`;
-  let key = '', offerKey = '', clansKey = '', sheetKey = '';
+  let key = '', guideKey = '', offerKey = '', clansKey = '', sheetKey = '';
   const shop = { clan: 1, mode: 'buy', good: 'iron', lot: 20, pay: 'silver' }; // troca montada no painel de recursos
   const order = { type: 'axe', n: 5 }; // pedido montado no painel de treinamento
 
@@ -307,7 +308,7 @@ export function createHud(game, actions) {
     return ` · ${RANKS[u.rank].name}, ${next ? `${u.kills} de ${next.kills} abates para ${next.name}` : `${u.kills} abates`}${drills(game.w, u) ? ` · treinando ${Math.floor((u.drill / DRILL) * 100)}%` : ''}`;
   }
 
-  const lit = (sel) => sel.every((u) => u.type !== 'bow' || u.torch);
+  const torched = (sel) => sel.every((u) => u.type !== 'bow' || u.torch);
   function armyPanel(sel) {
     const by = Map.groupBy(sel, (u) => u.type);
     const cargo = sel.reduce((s, u) => s + (u.cargo?.length ?? 0), 0);
@@ -315,9 +316,28 @@ export function createHud(game, actions) {
     const off = raiders(sel).length;
     return `<div class="row head"><h2>${sel.length === 1 ? only.name : only ? `${sel.length} ${only.plural}` : `${sel.length} tropas`}</h2><small data-army></small>${forUser('', `<span class="row"><button class="cmd ${game.chain ? 'on' : ''}" data-act="chain" aria-pressed="${game.chain}">Encadear</button>${[1, 2, 3].map((n) => `<button data-save="${n}" title="Guardar no grupo ${n}">+${n}</button>`).join('')}<button data-act="clear" aria-label="Limpar seleção">✕</button></span>`)}</div>
       <div class="row">${[...by].map(([k, us]) => `<button class="cmd" data-only="${k}" title="Selecionar só ${UNITS[k].plural}">${img(k)}<span>${us.length}<small>${UNITS[k].short ?? UNITS[k].name}</small></span></button>`).join('')}${sel.some((u) => u.rank) && sel.some((u) => !u.rank) ? `<button class="cmd" data-only="rank" title="Selecionar só guerreiros e veteranos">${img('honor')}<span>${sel.filter((u) => u.rank).length}<small>Experientes</small></span></button>` : ''}
-      <button class="cmd" data-act="attack">${img('attack')}Avançar<kbd>A</kbd></button>${sel.some((u) => u.type !== 'ship') ? `<button class="cmd ${game.drawing ? 'on' : ''}" data-act="draw" title="Arraste no mapa para traçar onde as tropas se posicionam">${img('formation')}Formação<kbd>D</kbd></button>` : ''}${off || sel.some((u) => u.type !== 'ship' || u.cargo.length) ? `<button class="cmd ${off || game.attack === 'raid' ? 'on' : ''}" data-act="raid" title="${off ? 'Embarcar todos e voltar para a sua cidade mais próxima' : 'Derrubar casas de uma cidade inimiga e levar a prata de drakkar'}">${img(off ? 'ship' : 'tribute')}${off ? 'Fugir' : 'Pilhar'}<kbd>L</kbd></button>` : ''}<button class="cmd" data-act="stop">${img('stop')}Parar<kbd>S</kbd></button>${by.has('bow') ? `<button class="cmd ${lit(sel) ? 'on' : ''}" data-act="torch" aria-pressed="${lit(sel)}" title="Flechas incendiárias contra cidades e torres: ${FIRE.cost.timber} de madeira cada. A chuva apaga, a ventania espalha">${img('fire')}Fogo<kbd>I</kbd></button>` : ''}${forUser(`<button class="cmd" data-act="recall" title="Voltar para as cidades: 3 para Defesa, 2 para Economia, 1 para Militar">${img('home')}Recolher<kbd>G</kbd></button>`, '')}</div>
+      <button class="cmd" data-act="attack">${img('attack')}Avançar<kbd>A</kbd></button>${sel.some((u) => u.type !== 'ship') ? `<button class="cmd ${game.drawing ? 'on' : ''}" data-act="draw" title="Arraste no mapa para traçar onde as tropas se posicionam">${img('formation')}Formação<kbd>D</kbd></button>` : ''}${off || sel.some((u) => u.type !== 'ship' || u.cargo.length) ? `<button class="cmd ${off || game.attack === 'raid' ? 'on' : ''}" data-act="raid" title="${off ? 'Embarcar todos e voltar para a sua cidade mais próxima' : 'Derrubar casas de uma cidade inimiga e levar a prata de drakkar'}">${img(off ? 'ship' : 'tribute')}${off ? 'Fugir' : 'Pilhar'}<kbd>L</kbd></button>` : ''}<button class="cmd" data-act="stop">${img('stop')}Parar<kbd>S</kbd></button>${by.has('bow') ? `<button class="cmd ${torched(sel) ? 'on' : ''}" data-act="torch" aria-pressed="${torched(sel)}" title="Flechas incendiárias contra cidades e torres: ${FIRE.cost.timber} de madeira cada. A chuva apaga, a ventania espalha">${img('fire')}Fogo<kbd>I</kbd></button>` : ''}${forUser(`<button class="cmd" data-act="recall" title="Voltar para as cidades: 3 para Defesa, 2 para Economia, 1 para Militar">${img('home')}Recolher<kbd>G</kbd></button>`, '')}</div>
       <p>${cargo ? `${cargo} a bordo. ${forUser('Botão direito', 'Toque')} em uma ilha para desembarcar.` : only?.beats || only?.hint ? `${only.hint ?? `Vence ${UNITS[only.beats].name}`}.` : ''}</p>`;
   }
+
+  // partida guiada: o objetivo atual no topo, e game.tip diz ao mapa o que apontar
+  let lit = null;
+  function updateGuide() {
+    const { w } = game, step = STEPS[w.guide], el = $('guide');
+    game.tip = step?.aim(w, game.sel) ?? null;
+    el.hidden = !step;
+    if (step) {
+      const html = `${STEPS.map((s, i) => `<span class="${i < w.guide ? 'done' : i === w.guide ? 'now' : ''}">${img(s.icon)}</span>`).join('')}<b>${step.text(w)}</b>`;
+      if (html !== guideKey) { guideKey = html; el.innerHTML = html; }
+    }
+    const to = game.tip?.button ? document.querySelector(game.tip.button) : null;
+    if (to === lit) return;
+    lit?.classList.remove('here');
+    to?.classList.add('here');
+    to?.scrollIntoView({ block: 'nearest', inline: 'center' }); // no celular a fila de tropas rola
+    lit = to;
+  }
+  $('guide').onclick = () => { if (game.tip) actions.look(game.tip.x, game.tip.y); $('guide').blur(); };
 
   const look = (t) => (game.fog ? game.fog.look(t) : t);
   const known = (i) => game.w.towns.filter((t) => look(t)?.owner === i).length;
@@ -396,6 +416,7 @@ export function createHud(game, actions) {
       const ablaze = sel.filter((u) => u.blaze > 0).length;
       $('panel').querySelector('[data-army]').textContent = `${Math.round(hp * 100)}% de vida${hid ? ` · ${hid} escondida${hid > 1 ? 's' : ''}` : ''}${ablaze ? ` · ${ablaze} em pânico` : ''}${career(sel)}`;
     }
+    updateGuide();
   }
 
   const HELP = () => forUser(HELP_MOUSE, `<dl><dt>Tocar em tropa, cidade ou torre</dt><dd>Selecionar (duas vezes: todas do tipo)</dd><dt>Tocar no mapa ou no inimigo</dt><dd>Mover ou atacar com as tropas selecionadas. Em outra ilha, chama um drakkar; no navio, embarca</dd>
@@ -470,13 +491,14 @@ export function createHud(game, actions) {
     $('logo').hidden = false;
     $('top').hidden = $('bottom').hidden = $('side').hidden = true;
     const last = localStorage.getItem('modo');
-    const now = MODES[last] ? last : 'normal';
+    const now = MODES[last] ? last : 'guia';
     const clan = (HOUSES.find((c) => c.id === localStorage.getItem('cla')) ?? HOUSES[0]).id;
     let sure = false;
     const launch = () => {
       const b = $('card').querySelector('[data-new]');
       if (auto && !sure) { sure = true; b.textContent = 'Apagar a partida salva e zarpar'; return; }
-      localStorage.setItem('modo', mode());
+      // a guiada só vem marcada na primeira vez
+      localStorage.setItem('modo', mode() !== 'guia' ? mode() : last ?? 'normal');
       const house = $('card').querySelector('[name=cla]:checked').value;
       localStorage.setItem('cla', house);
       go(mode(), fog.checked, house);
@@ -492,9 +514,10 @@ export function createHud(game, actions) {
     const mode = () => $('card').querySelector('[name=modo]:checked').value;
     const fog = $('card').querySelector('[name=nevoa]');
     const sync = () => {
-      fog.disabled = mode() === 'viking';
-      fog.checked = fog.disabled || localStorage.getItem('nevoa') === '1';
-      $('card').querySelector('[data-fog]').textContent = fog.disabled ? 'Sempre ligada no Viking.' : 'Cada clã, inclusive os rivais, só vê o que está perto das suas tropas e cidades.';
+      const viking = mode() === 'viking', guided = mode() === 'guia';
+      fog.disabled = viking || guided;
+      fog.checked = viking || !guided && localStorage.getItem('nevoa') === '1';
+      $('card').querySelector('[data-fog]').textContent = viking ? 'Sempre ligada no Viking.' : guided ? 'Desligada na Guiada.' : 'Cada clã, inclusive os rivais, só vê o que está perto das suas tropas e cidades.';
     };
     $('card').querySelector('.modes:not(.houses)').onchange = sync;
     fog.onchange = () => localStorage.setItem('nevoa', fog.checked ? '1' : '');

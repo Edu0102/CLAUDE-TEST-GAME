@@ -731,7 +731,37 @@ export function createRenderer(canvas, overlay) {
       const [x0, y0, x1, y1] = [Math.min(drag.x0, drag.x1), Math.min(drag.y0, drag.y1), Math.max(drag.x0, drag.x1), Math.max(drag.y0, drag.y1)].map((v) => Math.round(v * TILE));
       g.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0, y1 - y0);
     }
+    if (state.tip) guide(state.tip, state.touch, time);
     labels(state);
+  }
+
+  // partida guiada: a seta sobre o alvo ou, com ele fora da vista, na borda da tela, e ao lado o gesto pedido
+  function guide({ x, y, act, box, town }, touch, time) {
+    if (!act) return;
+    const still = calm.matches, z = view.zoom, pressed = !still && time % 1 > 0.6;
+    const px = x * TILE;
+    let py = y * TILE - (town ? TOP[town.level] + 26 : 34);
+    // a área livre entre os painéis do topo e de baixo
+    const low = innerHeight < 520;
+    const [left, right, top, bottom] = [view.x + (low ? 110 : 40) / z, view.x + view.w - 60 / z, view.y + (low ? 100 : 130) / z, view.y + view.h - (low ? 130 : 240) / z];
+    // com o alvo à vista mas sem espaço acima dele, a seta desce sobre ele em vez de apontar para fora
+    if (y * TILE > top) py = Math.max(top, py);
+    const cx = Math.max(left, Math.min(right, px)), cy = Math.max(top, Math.min(bottom, py));
+    const [dx, dy] = [px - cx, py - cy];
+    const way = !dx && !dy ? 'down' : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+    const bob = still ? 0 : Math.round(Math.sin(time * 5) * 2);
+    if (box && !touch && !dx && !dy) {
+      // mostra o arrasto: a caixa se abre em volta das tropas, com o mouse no canto
+      const k = still ? 1 : Math.min(1, (time % 2) / 1.3), [x0, y0, x1, y1] = box.map((v) => Math.round(v * TILE));
+      const [w, h] = [Math.round((x1 - x0) * k), Math.round((y1 - y0) * k)];
+      g.strokeStyle = '#f3c95c';
+      g.lineWidth = 1;
+      g.strokeRect(x0 + 0.5, y0 + 0.5, w, h);
+      return put(art.gestureSprite(act, touch, k < 1), x0 + w + 9, y0 + h + 8);
+    }
+    const side = way === 'down' || way === 'up';
+    put(art.pointerSprite(way), cx + (side ? 0 : bob), cy + (side ? bob : 0));
+    if (way === 'down' && !dy) put(art.gestureSprite(act, touch, pressed), cx + 20, cy);
   }
 
   function label(text, x, y, color, size) {

@@ -18,7 +18,7 @@ import { credit, prowess, tickDrill } from './veterans.js';
 import { initPlunder, tickPlunder, startRaid, raid, haven, stow, spill, wreck, burden } from './plunder.js';
 import { statsOf, initTowers, towerHp, tickWorks, raze, inherit } from './towers.js';
 
-const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
+export const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
 const TOWN_RANGE = 6.5;
 const REPAIR_DELAY = 8;
 const GUARD_RANGE = 4;
@@ -62,6 +62,7 @@ export function setMode(w, name, fog = false) {
   w.fog = fog ? w.clans.map((_, o) => createFog(w, o)) : null;
   w.clans.forEach((c, o) => { c.boost = o ? MODES[name].boost : 1; });
   if (name === 'viking') startDoom(w);
+  if (name === 'guia') w.guide = 0;
 }
 
 // Pontos de cada recurso por clã; só muda quando uma cidade troca de dono
