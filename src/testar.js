@@ -1,5 +1,5 @@
 // Só para testar as tropas grandes e o Casco longo antes de aprovar: apagar este arquivo e a chamada em main.js antes de juntar na main
-import { spawn, townsOf, popCap, popUsed, seats } from './sim.js';
+import { spawn, townsOf, popCap, popUsed } from './sim.js';
 
 export function testar(game, actions, hud) {
   const bar = document.createElement('div');
@@ -23,11 +23,11 @@ export function testar(game, actions, hud) {
     actions.select(men);
     actions.look(ship.x, ship.y);
   });
-  add('Drakkar mais longo', (w, home) => {
-    const { tech } = w.clans[0];
-    tech.hull = (tech.hull + 1) % 4;
-    hud.say(`Casco longo nível ${tech.hull}: ${seats(w, 0)} espaços`);
+  add('Liberar Casco longo e madeira', (w, home) => {
+    w.clans[0].tech.hull = 3;
+    w.clans[0].stock.timber += 30;
     const ship = w.units.find((u) => u.owner === 0 && u.type === 'ship') ?? spawn(w, 'ship', 0, home.dock.wx + 0.5, home.dock.wy + 0.5);
+    actions.select([ship]);
     actions.look(ship.x, ship.y);
   });
   add('Deixar só 1 espaço', (w, home) => {
