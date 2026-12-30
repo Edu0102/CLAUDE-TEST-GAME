@@ -10,6 +10,7 @@ import { housesOf, fallen, PLUNDER } from './plunder.js';
 import { makeFlames, burn, still, strength } from './flames.js';
 import { RITES, WARN } from './rituals.js';
 import { wear, stick, stuck } from './scars.js';
+import { lookOf } from './veterans.js';
 import * as art from './sprites.js';
 
 const WORLD_W = W * TILE, WORLD_H = H * TILE;
@@ -217,7 +218,7 @@ export function createRenderer(canvas, overlay) {
     if (e.type === 'hit') burst(e.x, e.y, solid(e.target) ? 4 : 3, solid(e.target) ? ['#b98a52', '#7d5a3a', '#d9c08c'] : e.target.type === 'ship' ? ['#a9733f', '#e8d4a0'] : [settings.blood ? '#c9412f' : '#b8ab8c', '#f6e3b8'], 34, 0.35);
     else if (e.type === 'death') {
       const u = e.unit;
-      ghosts.push({ s: art.unitSprite(u.type, u.owner, 'idle', u.flip), x: u.x * TILE, y: u.y * TILE, t: 0, ship: u.type === 'ship' });
+      ghosts.push({ s: art.unitSprite(u.type, u.owner, 'idle', u.flip, u.rank, lookOf(world, u)), x: u.x * TILE, y: u.y * TILE, t: 0, ship: u.type === 'ship' });
       burst(e.x, e.y, u.type === 'ship' ? 26 : 7, u.type === 'ship' ? ['#a9733f', '#e8f4f4', '#7fb6bf'] : [clanOf(u.owner).color, '#e8e0cc', '#6b4a35'], u.type === 'ship' ? 55 : 32, 0.7);
     } else if (e.type === 'slain') {
       const f = e.folk;
@@ -341,14 +342,6 @@ export function createRenderer(canvas, overlay) {
     sacks = sacks.filter((s) => s.t < s.life + (s.n ? 1 : 0));
   }
 
-  function chevron(x, y) {
-    x = Math.round(x); y = Math.round(y);
-    g.fillStyle = '#141a28';
-    g.fillRect(x - 2, y - 1, 4, 3); g.fillRect(x - 4, y, 8, 3);
-    g.fillStyle = '#ffd36b';
-    g.fillRect(x - 1, y, 2, 1); g.fillRect(x - 3, y + 1, 2, 1); g.fillRect(x + 1, y + 1, 2, 1);
-  }
-
   function drawFolk(f, k, time) {
     const x = (f.px + (f.x - f.px) * k) * TILE + ((f.id * 7) % 9) - 4, y = (f.py + (f.y - f.py) * k) * TILE + ((f.id * 5) % 5) - 2;
     // parado no campo ou na mina, balança a ferramenta
@@ -364,7 +357,7 @@ export function createRenderer(canvas, overlay) {
     const ship = u.type === 'ship';
     const pull = u.moving ? 0 : (u.drawn ?? 0) / UNITS[u.type].draw;
     const frame = pull > 0 ? (pull > 0.6 ? 'attack' : pull > 0.3 ? 'draw2' : 'draw1') : world.time - u.struck < 0.28 ? (u.type === 'skadi' ? 'loose' : 'attack') : u.moving ? (Math.floor(time * (ship ? 3 : 6.5) + u.id * 0.37) % 2 ? 'walk1' : 'walk2') : 'idle';
-    const s = art.unitSprite(u.type, u.owner, frame, u.flip);
+    const s = art.unitSprite(u.type, u.owner, frame, u.flip, u.rank, lookOf(world, u));
     const bob = ship ? Math.round(Math.sin(time * 1.8 + u.id)) : 0;
     put(s, x, y + bob);
     if (world.time - u.hurt < 0.08) g.drawImage(silhouette(s.canvas), Math.round(x) - s.ax, Math.round(y + bob) - s.ay);
@@ -706,12 +699,6 @@ export function createRenderer(canvas, overlay) {
       if (!seen(u.x, u.y) || (u.hp >= u.maxHp && !selected.has(u) && u !== hover)) continue;
       const ship = u.type === 'ship';
       bar(u.x * TILE, u.y * TILE - (ship ? 42 : 23), ship ? 26 : 12, u.hp / u.maxHp, hp(u));
-    }
-    // uma divisa dourada por nível acima da tropa experiente, e da barra de vida quando ela aparece
-    for (const u of allUnits) {
-      if (!u.rank || !seen(u.x, u.y)) continue;
-      const top = u.y * TILE - (u.hp >= u.maxHp && !selected.has(u) && u !== hover ? 23 : 27);
-      for (let i = u.rank; i--;) chevron(u.x * TILE, top - i * 3);
     }
     for (const t of allTowns) if (seen(t.x, t.y, 4) && (t.hp < maxHp(t) - 1 || real(t) === hover || selected.has(real(t)))) bar(t.x * TILE, t.y * TILE - TOP[t.level], 40, t.hp / maxHp(t), hp(t));
 

@@ -1,4 +1,5 @@
 import { DT, UNITS } from './config.js';
+import { hash2 } from './map.js';
 
 // Experiência: abates promovem; treinar parado em cidade Militar leva só até Guerreiro
 export const RANKS = [
@@ -11,6 +12,14 @@ export const DRILL = 180; // segundos de treino até Guerreiro
 const DRILL_RANGE = 11, DRILL_CALM = 10;
 
 export const prowess = (u) => 1 + RANK_GAIN * (u.rank ?? 0);
+
+// Marcas de batalha e nome saem do id e do mapa: sorteados por tropa, sempre os mesmos e fora da partida salva
+export const LOOKS = 27; // 3 chifres x 3 cortes x 3 enfeites de arma
+export const lookOf = (w, u) => (u.rank ? Math.floor(hash2(u.id, w.seed, 61) * LOOKS) : 0);
+const NAMES = ['Ulf', 'Bjorn', 'Ragnar', 'Sigurd', 'Leif', 'Erik', 'Ivar', 'Harald', 'Gunnar', 'Torsten', 'Halfdan', 'Orm', 'Knut', 'Egil', 'Hakon', 'Sven', 'Rolf', 'Asger', 'Kettil', 'Frode'];
+const EPITHETS = ['Quebra-Escudos', 'Barba de Ferro', 'Olho de Corvo', 'Mão Pesada', 'Dente de Lobo', 'Pele de Urso', 'Racha-Elmos', 'Pé de Gelo', 'Sem-Medo', 'Cara Cortada', 'Punho de Pedra', 'Sangue-Frio', 'Fura-Ondas', 'Voz de Trovão', 'Sete Vidas', 'Osso Duro'];
+const pick = (list, r) => list[Math.floor(r * list.length)];
+export const nameOf = (w, u) => (u.rank === 2 ? `${pick(NAMES, hash2(u.id, w.seed, 62))} ${pick(EPITHETS, hash2(u.id, w.seed, 63))}` : null);
 
 function promote(w, u, rank) {
   if (rank <= u.rank) return;

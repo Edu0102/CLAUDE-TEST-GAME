@@ -5,7 +5,7 @@ import { wars, relation, declareWar, propose, sendTribute, answer, foe, unsettle
 import { have, yieldOf, research, researchCost, missing, refuses, priceToBuy, priceToSell, buy, sell, answerTrade, locked } from './economy.js';
 import { jobs } from './folk.js';
 import { settings, SIZES } from './settings.js';
-import { RANKS, DRILL, drills, ranksOf } from './veterans.js';
+import { RANKS, DRILL, drills, ranksOf, nameOf } from './veterans.js';
 import { ALTAR, statsOf, build, towersOf, nextTower } from './towers.js';
 import { RITES, devotion, ritesOf, FAITH, altarOf, faithRate, barred, offerFood } from './rituals.js';
 import { FIRE } from './fire.js';
@@ -304,7 +304,7 @@ export function createHud(game, actions) {
     if (sel.length > 1) return ranksOf(sel) && ` · ${ranksOf(sel)}`;
     if (u.type === 'ship') return '';
     const next = RANKS[u.rank + 1];
-    return ` · ${RANKS[u.rank].name}, ${next ? `${u.kills} de ${next.kills} abates para ${next.name}` : `${u.kills} abates`}${drills(game.w, u) ? ` · treinando ${Math.floor((u.drill / DRILL) * 100)}%` : ''}`;
+    return ` · ${nameOf(game.w, u) ? `${UNITS[u.type].name} · ` : ''}${RANKS[u.rank].name}, ${next ? `${u.kills} de ${next.kills} abates para ${next.name}` : `${u.kills} abates`}${drills(game.w, u) ? ` · treinando ${Math.floor((u.drill / DRILL) * 100)}%` : ''}`;
   }
 
   const lit = (sel) => sel.every((u) => u.type !== 'bow' || u.torch);
@@ -313,7 +313,7 @@ export function createHud(game, actions) {
     const cargo = sel.reduce((s, u) => s + (u.cargo?.length ?? 0), 0);
     const only = by.size === 1 ? UNITS[sel[0].type] : null;
     const off = raiders(sel).length;
-    return `<div class="row head"><h2>${sel.length === 1 ? only.name : only ? `${sel.length} ${only.plural}` : `${sel.length} tropas`}</h2><small data-army></small>${forUser('', `<span class="row"><button class="cmd ${game.chain ? 'on' : ''}" data-act="chain" aria-pressed="${game.chain}">Encadear</button>${[1, 2, 3].map((n) => `<button data-save="${n}" title="Guardar no grupo ${n}">+${n}</button>`).join('')}<button data-act="clear" aria-label="Limpar seleção">✕</button></span>`)}</div>
+    return `<div class="row head"><h2>${sel.length === 1 ? nameOf(game.w, sel[0]) ?? only.name : only ? `${sel.length} ${only.plural}` : `${sel.length} tropas`}</h2><small data-army></small>${forUser('', `<span class="row"><button class="cmd ${game.chain ? 'on' : ''}" data-act="chain" aria-pressed="${game.chain}">Encadear</button>${[1, 2, 3].map((n) => `<button data-save="${n}" title="Guardar no grupo ${n}">+${n}</button>`).join('')}<button data-act="clear" aria-label="Limpar seleção">✕</button></span>`)}</div>
       <div class="row">${[...by].map(([k, us]) => `<button class="cmd" data-only="${k}" title="Selecionar só ${UNITS[k].plural}">${img(k)}<span>${us.length}<small>${UNITS[k].short ?? UNITS[k].name}</small></span></button>`).join('')}${sel.some((u) => u.rank) && sel.some((u) => !u.rank) ? `<button class="cmd" data-only="rank" title="Selecionar só guerreiros e veteranos">${img('honor')}<span>${sel.filter((u) => u.rank).length}<small>Experientes</small></span></button>` : ''}
       <button class="cmd" data-act="attack">${img('attack')}Avançar<kbd>A</kbd></button>${sel.some((u) => u.type !== 'ship') ? `<button class="cmd ${game.drawing ? 'on' : ''}" data-act="draw" title="Arraste no mapa para traçar onde as tropas se posicionam">${img('formation')}Formação<kbd>D</kbd></button>` : ''}${off || sel.some((u) => u.type !== 'ship' || u.cargo.length) ? `<button class="cmd ${off || game.attack === 'raid' ? 'on' : ''}" data-act="raid" title="${off ? 'Embarcar todos e voltar para a sua cidade mais próxima' : 'Derrubar casas de uma cidade inimiga e levar a prata de drakkar'}">${img(off ? 'ship' : 'tribute')}${off ? 'Fugir' : 'Pilhar'}<kbd>L</kbd></button>` : ''}<button class="cmd" data-act="stop">${img('stop')}Parar<kbd>S</kbd></button>${by.has('bow') ? `<button class="cmd ${lit(sel) ? 'on' : ''}" data-act="torch" aria-pressed="${lit(sel)}" title="Flechas incendiárias contra cidades e torres: ${FIRE.cost.timber} de madeira cada. A chuva apaga, a ventania espalha">${img('fire')}Fogo<kbd>I</kbd></button>` : ''}${forUser(`<button class="cmd" data-act="recall" title="Voltar para as cidades: 3 para Defesa, 2 para Economia, 1 para Militar">${img('home')}Recolher<kbd>G</kbd></button>`, '')}</div>
       <p>${cargo ? `${cargo} a bordo. ${forUser('Botão direito', 'Toque')} em uma ilha para desembarcar.` : only?.beats || only?.hint ? `${only.hint ?? `Vence ${UNITS[only.beats].name}`}.` : ''}</p>`;
