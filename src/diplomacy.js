@@ -1,4 +1,4 @@
-import { NEUTRAL, RAGNAROK } from './config.js';
+import { NEUTRAL, RAGNAROK, spaceOf } from './config.js';
 import { topHall, hallOf, menace } from './hall.js';
 
 // Relação entre dois clãs: 'neutral' | 'war' | 'pact'. warAt marca guerra declarada que ainda vai começar.
@@ -48,7 +48,7 @@ export function leader(w) {
   if (hall) return hall.owner;
   const alive = CLANS4.filter((c) => w.clans[c].alive);
   if (alive.length < 3 || w.time < 300) return undefined;
-  const power = (o) => w.units.reduce((s, u) => s + (u.owner === o ? u.cargo?.length || 1 : 0), 0) + w.towns.filter((t) => t.owner === o).length * 4;
+  const power = (o) => w.units.reduce((s, u) => s + (u.owner === o ? spaceOf(u.cargo ?? [u]) || 1 : 0), 0) + w.towns.filter((t) => t.owner === o).length * 4;
   const list = alive.map((o) => ({ o, p: power(o) })).sort((a, b) => b.p - a.p);
   return list[0].p * (alive.length - 1) > LEAD * list.slice(1).reduce((s, c) => s + c.p, 0) ? list[0].o : undefined;
 }

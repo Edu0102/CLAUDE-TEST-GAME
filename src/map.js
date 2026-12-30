@@ -104,7 +104,15 @@ function layout(rng) {
   return best;
 }
 
+// poucas sementes dão uma ilha sem lugar para tudo: aí vale o mapa da próxima
 export function makeMap(seed) {
+  for (;; seed++) {
+    try { return drawMap(seed); } catch (e) { if (!(e instanceof Cramped)) throw e; }
+  }
+}
+class Cramped extends Error {}
+
+function drawMap(seed) {
   const rng = makeRng(seed);
   const tiles = new Uint8Array(W * H).fill(DEEP);
   const blocked = new Uint8Array(W * H);
@@ -240,7 +248,7 @@ function placeSite(is, tiles, blocked) {
     }
     return best;
   }
-  throw new Error('ilha sem espaço para o recurso');
+  throw new Cramped('ilha sem espaço para o recurso');
 }
 
 // Dois lugares 2x2 para torres, em lados diferentes da cidade; mato e pedra em volta são limpos.
@@ -257,7 +265,7 @@ function placePads(t, towns, tiles, blocked, reach, seed) {
   list.sort((a, b) => a.cost - b.cost);
   const [one] = list, away = (p) => Math.hypot(p.x - one?.x, p.y - one?.y);
   const two = list.find((p) => away(p) > 11) ?? list.reduce((a, b) => (away(b) > away(a) ? b : a), one);
-  if (!one || away(two) < 3) throw new Error('cidade sem espaço para torres');
+  if (!one || away(two) < 3) throw new Cramped('cidade sem espaço para torres');
   return [one, two].map(({ x, y }) => {
     around(x, y, (n, core) => { if (tiles[n] > GRASS) tiles[n] = GRASS; if (core) blocked[n] = 1; return true; });
     return [x, y];

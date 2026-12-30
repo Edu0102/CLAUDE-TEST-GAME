@@ -1,7 +1,7 @@
-import { DT, UNITS, LEVELS, NEUTRAL } from './config.js';
+import { DT, UNITS, LEVELS, NEUTRAL, PORT, fitting } from './config.js';
 import { foe, like } from './diplomacy.js';
 import { statsOf } from './towers.js';
-import { townsOf, freeShips, sendCrew, unloadOrder, give, goTo, fight, finish, hostile, nearestEnemy, orderMove, gap, alive } from './sim.js';
+import { townsOf, freeShips, sendCrew, unloadOrder, give, goTo, fight, finish, hostile, nearestEnemy, orderMove, gap, alive, seats } from './sim.js';
 
 // hold: prata que enche um drakkar; bag: máximo de um saco; share: fração da prata do dono dividida entre as casas da cidade;
 // slow: quanto o navio cheio perde de velocidade; hp: vida de cada casa;
@@ -10,7 +10,6 @@ export const PLUNDER = { hold: 150, bag: 50, share: 1 / 3, slow: 0.3, hp: 180, r
 const CALM = 8; // segundos sem ataque para a casa começar a ser refeita
 const GUARDS = 4; // guardas a esta distância são enfrentados antes das casas
 const CLEAR = 8.5; // o drakkar espera fora do alcance das flechas da cidade
-const HOME = 7; // a esta distância do porto ou da cidade a prata está em casa; navios param a até 4 tiles do destino
 
 // o último lote é a mini mina, que nunca vira casa
 export const housesOf = (t) => Math.min(t.plots.length - 1, Math.floor(((t.level + (t.level < 3 ? t.grow / LEVELS[t.level].grow : 0)) / 3) * t.plots.length + 0.35));
@@ -98,7 +97,7 @@ export function orderRaid(w, units, town) {
     const { region, x, y } = left[0], free = freeShips(w, o), to = region === town.region ? { x: pair.wx, y: pair.wy } : { x, y };
     if (!free.length) break;
     const ship = free.reduce((a, b) => (Math.hypot(a.x - to.x, a.y - to.y) <= Math.hypot(b.x - to.x, b.y - to.y) ? a : b));
-    const crew = left.filter((u) => u.region === region).slice(0, UNITS.ship.cap);
+    const crew = fitting(left.filter((u) => u.region === region), seats(ship));
     left = left.filter((u) => !crew.includes(u));
     if (region === town.region) startRaid(w, ship, crew, town, pair); else sendCrew(w, crew, ship, then());
   }
@@ -124,7 +123,7 @@ export function flee(w, ship) {
   const home = homeOf(w, ship);
   if (!home) return;
   const { pair } = ship.order ?? {}, crew = ship.order?.type === 'haven' ? inRaid(ship) : [];
-  const then = { ...unloadOrder(w, home.region, home.x, home.y, null), home };
+  const then = { ...unloadOrder(w, home.region, home.x, home.y, null), pair: home.dock, home };
   if (ship.loot || crew.some((u) => u.loot)) w.events.push({ type: 'escape', x: ship.x, y: ship.y, by: ship.owner, robbed: ship.robbed ?? crew.find((u) => u.loot).robbed, n: ship.loot + crew.reduce((s, u) => s + u.loot, 0) });
   if (!crew.length) return give(ship, then);
   give(ship, { type: 'pickup', pair, then });
@@ -192,7 +191,7 @@ export function tickPlunder(w) {
       const c = w.chests.find((v) => v.silver && Math.hypot(v.x - u.x, v.y - u.y) < 10);
       if (c) orderMove(w, [u], c.x, c.y);
     }
-    const port = u.loot && townsOf(w, u.owner).find((t) => (ship ? Math.hypot(t.dock.wx + 0.5 - u.x, t.dock.wy + 0.5 - u.y) : gap(u, t)) < HOME);
+    const port = u.loot && townsOf(w, u.owner).find((t) => (ship ? Math.hypot(t.dock.wx + 0.5 - u.x, t.dock.wy + 0.5 - u.y) : gap(u, t)) < PORT);
     if (!port) continue;
     w.clans[u.owner].silver += u.loot;
     w.events.push({ type: 'spoils', x: u.x, y: u.y, by: u.owner, n: u.loot, robbed: u.robbed, town: port });

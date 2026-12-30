@@ -1,4 +1,4 @@
-import { W, H, UNITS } from './config.js';
+import { W, H, UNITS, spaceOf } from './config.js';
 import { visible } from './stealth.js';
 import { statsOf } from './towers.js';
 import { HALL } from './hall.js';
@@ -24,7 +24,7 @@ export function createFog(w, o = 0, saved = null) {
   }
   // basta ver um pedaço da cidade, não só o centro
   const spots = (t) => [-2, 0, 2].some((dy) => [-2, 0, 2].some((dx) => sees(t.x + dx, t.y + dy)));
-  const guards = (t) => w.units.filter((u) => u.owner === t.owner && u.type !== 'ship' && visible(o, u) && Math.hypot(u.x - t.x, u.y - t.y) < 12).length;
+  const guards = (t) => spaceOf(w.units.filter((u) => u.owner === t.owner && u.type !== 'ship' && visible(o, u) && Math.hypot(u.x - t.x, u.y - t.y) < 12));
   const remember = () => {
     for (const t of w.towns) if (spots(t)) memory.set(t, { ...t, real: t, guards: guards(t), seenAt: w.time });
     for (const t of w.towers) if (spots(t)) memory.set(t, { ...t, real: t });

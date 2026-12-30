@@ -32,14 +32,20 @@ export const UNITS = {
   bow: { name: 'Arco', plural: 'Arcos', hp: 48, dmg: 9, range: 5, speed: 2.2, cd: 1.3, cost: 45, train: 8, beats: 'axe' },
   // short: nome nos botões estreitos; needs: pesquisa que libera a tropa; pierced: quanto cada flecha fere.
   // beats nulo, e não ausente: cidades e torres não têm tipo, e undefined === undefined daria a vantagem contra elas
-  dane: { name: 'Machado dinamarquês', short: 'Dinamarquês', plural: 'Machados dinamarqueses', hp: 90, dmg: 22, range: 1.4, speed: 1.9, cd: 1.3, cost: 85, train: 14, beats: null, needs: 'longaxes', pierced: 1.75, hint: 'Golpe pesado com as duas mãos, sem escudo: flechas o ferem 75% mais' },
-  shield: { name: 'Escudo grande', short: 'Escudo', plural: 'Escudos grandes', hp: 150, dmg: 6, range: 1.1, speed: 1.9, cd: 1, cost: 60, train: 10, beats: null, needs: 'shields', pierced: 0.4, hint: 'Aguenta muito e bate pouco: flechas o ferem 60% menos' },
+  dane: { name: 'Fúria Thor', short: 'Fúria', plural: 'Fúrias Thor', hp: 90, dmg: 22, range: 1.4, speed: 1.9, cd: 1.3, cost: 95, size: 2, train: 14, beats: null, needs: 'longaxes', pierced: 1.75, hint: 'Golpe pesado com as duas mãos, sem escudo: flechas a ferem 75% mais' },
+  shield: { name: 'Muralha Heimdall', short: 'Muralha', plural: 'Muralhas Heimdall', hp: 150, dmg: 6, range: 1.1, speed: 1.9, cd: 1, cost: 70, size: 2, train: 10, beats: null, needs: 'shields', pierced: 0.4, hint: 'Aguenta muito e bate pouco: flechas a ferem 60% menos' },
   // sand: em outra ilha, só acerta quem está pisando na areia. O alcance cobre o canal entre quase todas as ilhas vizinhas
   // draw: segundos puxando o arco antes de cada tiro
-  skadi: { name: 'Guarda Skadi', short: 'Skadi', plural: 'Guardas Skadi', hp: 90, dmg: 32, range: 14, sight: 15, speed: 1.7, cd: 2.4, draw: 0.9, cost: 110, train: 16, beats: null, needs: 'longbows', sand: true, hint: 'Alcance enorme. Em outra ilha, só acerta quem está na areia' },
-  ship: { name: 'Drakkar', plural: 'Drakkars', hp: 240, dmg: 8, range: 5.5, speed: 4, cd: 1.1, cost: 90, train: 14, cap: 10 },
+  skadi: { name: 'Guarda Skadi', short: 'Skadi', plural: 'Guardas Skadi', hp: 90, dmg: 32, range: 14, sight: 15, speed: 1.7, cd: 2.4, draw: 0.9, cost: 125, size: 2, train: 16, beats: null, needs: 'longbows', sand: true, hint: 'Alcance enorme. Em outra ilha, só acerta quem está na areia' },
+  ship: { name: 'Drakkar', plural: 'Drakkars', hp: 240, dmg: 8, range: 5.5, speed: 4, cd: 1.1, cost: 90, train: 14, cap: 10, longer: { timber: 5 } },
 };
+// espaços que a tropa ocupa, no limite do clã e a bordo
+export const sizeOf = (type) => UNITS[type].size ?? 1;
+export const spaceOf = (units) => units.reduce((s, u) => s + sizeOf(u.type), 0);
+// quem da lista cabe em `room` espaços, na ordem; uma tropa pequena ainda entra onde a grande não coube
+export const fitting = (units, room) => units.filter((u) => sizeOf(u.type) <= room && ((room -= sizeOf(u.type)), true));
 export const BONUS = 1.75;
+export const PORT = 7; // a esta distância do cais o drakkar está no porto; navios param a até 4 tiles do destino
 export const AGGRO = 6.5;
 
 export const LEVELS = [
@@ -91,10 +97,11 @@ export const RESEARCH = {
   blades: { name: 'Lâminas', main: 'iron', second: 'fertile', gain: 0.08, hint: (n) => `+${Math.round(n * 100)}% de dano das tropas` },
   walls: { name: 'Paliçadas', main: 'timber', second: 'iron', gain: 0.15, hint: (n) => `Cidades resistem ${Math.round(n * 100)}% mais` },
   sails: { name: 'Velas', main: 'timber', second: 'fertile', gain: 0.12, hint: (n) => `Drakkars ${Math.round(n * 100)}% mais rápidos` },
-  barns: { name: 'Celeiros', main: 'fertile', second: 'timber', gain: 6, hint: (n) => `+${Math.round(n)} tropas no limite` },
+  hull: { name: 'Casco longo', main: 'timber', second: 'iron', gain: 4, hint: (n) => `Por ${UNITS.ship.longer.timber} de madeira cada vez, libera alongar o drakkar até +${Math.round(n)} espaços` },
+  barns: { name: 'Celeiros', main: 'fertile', second: 'timber', gain: 6, hint: (n) => `+${Math.round(n)} espaços no limite de tropas` },
   feasts: { name: 'Banquetes', main: 'fertile', second: 'iron', gain: 0.15, hint: (n) => `Cidades crescem ${Math.round(n * 100)}% mais rápido` },
-  longaxes: { name: 'Machado dinamarquês', cost: { silver: 150, iron: 40, timber: 20 }, gain: 1, hint: () => 'Libera a tropa de golpe pesado, fraca contra flechas' },
-  shields: { name: 'Escudo grande', cost: { silver: 120, timber: 40, fertile: 20 }, gain: 1, hint: () => 'Libera a tropa resistente, que segura a frente e as flechas' },
+  longaxes: { name: 'Fúria Thor', cost: { silver: 150, iron: 40, timber: 20 }, gain: 1, hint: () => 'Libera a tropa de golpe pesado, fraca contra flechas' },
+  shields: { name: 'Muralha Heimdall', cost: { silver: 120, timber: 40, fertile: 20 }, gain: 1, hint: () => 'Libera a tropa resistente, que segura a frente e as flechas' },
   longbows: { name: 'Guarda Skadi', cost: { silver: 150, timber: 50, iron: 20 }, gain: 1, hint: () => 'Libera o arqueiro que atira de uma praia à outra' },
 };
 export const techTop = (id) => (RESEARCH[id].cost ? 1 : TECH_MAX);

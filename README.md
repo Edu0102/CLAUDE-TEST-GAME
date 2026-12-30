@@ -164,7 +164,7 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Pilhar uma cidade inimiga; durante a pilhagem, fugir | `L` + clique; `L` |
 | Exército inteiro / capital | `F` / `H` |
 | Recolher às cidades as tropas selecionadas, ou todas (3 para Defesa, 2 para Economia, 1 para Militar) | `G` |
-| Recrutar na cidade selecionada: machado, lança, arco, machado dinamarquês, escudo grande, Guarda Skadi, drakkar | `Q` `W` `E` `Z` `N` `U` `R` |
+| Recrutar na cidade selecionada: machado, lança, arco, Fúria Thor, Muralha Heimdall, Guarda Skadi, drakkar | `Q` `W` `E` `Z` `N` `U` `R` |
 | Treinar o clã inteiro / relações entre os clãs / recursos / rituais | `T` / `C` / `X` / `B` |
 | Criar grupo (cada tropa fica em um só) / chamar grupo | `Shift`+`1`-`9` / `1`-`9` |
 | Câmera | Setas, borda da tela, botão do meio, minimapa |
@@ -180,9 +180,11 @@ Três tropas ficam fora desse triângulo e precisam ser liberadas no painel `X`,
 
 | Tropa | Pesquisa | Custo | Como luta |
 |---|---|---|---|
-| Machado dinamarquês | 150 prata, 40 ferro, 20 madeira | 85 prata | Vence qualquer tropa corpo a corpo uma contra uma. Sem escudo: flechas o ferem 75% mais |
-| Escudo grande | 120 prata, 40 madeira, 20 comida | 60 prata | Muita vida e pouco dano; flechas o ferem 60% menos. Fica à frente na formação |
-| Guarda Skadi | 150 prata, 50 madeira, 20 ferro | 110 prata | Alcance de 14 tiles, de uma praia à outra. Na própria ilha acerta qualquer inimigo; em outra ilha, só quem está na areia. Não acerta navios |
+| Fúria Thor | 150 prata, 40 ferro, 20 madeira | 95 prata | Machado dinamarquês, de duas mãos: vence qualquer tropa corpo a corpo uma contra uma. Sem escudo: flechas a ferem 75% mais |
+| Muralha Heimdall | 120 prata, 40 madeira, 20 comida | 70 prata | Escudo grande: muita vida e pouco dano; flechas a ferem 60% menos. Fica à frente na formação |
+| Guarda Skadi | 150 prata, 50 madeira, 20 ferro | 125 prata | Alcance de 14 tiles, de uma praia à outra. Na própria ilha acerta qualquer inimigo; em outra ilha, só quem está na areia. Não acerta navios |
+
+As três são grandes: cada uma ocupa **dois espaços**, no limite de tropas e no drakkar.
 
 "Flechas" são as de arcos, cidades, torres e drakkars.
 
@@ -219,7 +221,7 @@ Cada ilha tem um recurso, com riqueza de 1 a 3 estrelas. Ter cidades nela dá o 
 
 O arquipélago muda a cada partida: de 6 a 9 ilhas, com tamanhos e posições diferentes. Os quatro clãs começam em ilhas do mesmo tamanho e riqueza, a distâncias parecidas dos rivais, da ilha livre mais próxima e da mais rica. Para repetir um mapa, abra o jogo com `?seed=5` (ou outro número) no endereço.
 
-Ferro, madeira e comida também enchem um estoque. As roças, os lenhadores e a mini mina em volta das cidades dão uma produção básica de cada um: 3 por minuto com a primeira cidade e mais 1,5 por cidade extra. A ilha do recurso soma a isso de 15 (1 estrela) a 45 por minuto quando é toda sua. No painel `X` você gasta esse estoque em seis pesquisas de três níveis (treinamento, dano, cidades, drakkars, limite de tropas e crescimento) e em duas que liberam tropas, e troca recursos com os outros clãs. O preço sobe quando falta estoque ao vendedor e quando ele não gosta de você. Não há comércio com quem está em guerra com você ou odeia você. Os rivais pesquisam, trocam entre si e às vezes propõem comprar de você.
+Ferro, madeira e comida também enchem um estoque. As roças, os lenhadores e a mini mina em volta das cidades dão uma produção básica de cada um: 3 por minuto com a primeira cidade e mais 1,5 por cidade extra. A ilha do recurso soma a isso de 15 (1 estrela) a 45 por minuto quando é toda sua. No painel `X` você gasta esse estoque em sete pesquisas de três níveis (treinamento, dano, cidades, velocidade e tamanho dos drakkars, limite de tropas e crescimento) e em três que liberam tropas, e troca recursos com os outros clãs. O preço sobe quando falta estoque ao vendedor e quando ele não gosta de você. Não há comércio com quem está em guerra com você ou odeia você. Os rivais pesquisam, trocam entre si e às vezes propõem comprar de você.
 
 ## Cidadãos
 
@@ -237,7 +239,9 @@ Os clãs começam neutros. O painel `C` mostra todas as guerras e pactos. Clique
 
 ## Travessia e fim de jogo
 
-Mandar tropas para outra ilha chama sozinho um drakkar livre: elas embarcam, atravessam e desembarcam. A partir dos 15 minutos começa o Ragnarök: todo pacto cai, todos entram em guerra e as muralhas enfraquecem e o limite de tropas encolhe aos poucos (até 40% do normal) até sobrar um clã.
+Mandar tropas para outra ilha chama sozinho um drakkar livre: elas embarcam, atravessam e desembarcam. Cada drakkar tem 10 espaços. A pesquisa **Casco longo** (painel `X`) libera alongar: deixe o drakkar parado em um porto seu, ou de um clã com pacto ou aliança, e use **Alongar**, por 5 de madeira. Cada vez soma 4 espaços e deixa aquele drakkar mais comprido, uma por nível da pesquisa, até 22.
+
+A partir dos 15 minutos começa o Ragnarök: todo pacto cai, todos entram em guerra e as muralhas enfraquecem e o limite de tropas encolhe aos poucos (até 40% do normal) até sobrar um clã.
 
 Para repetir um mapa, use `?seed=6` no endereço.
 
