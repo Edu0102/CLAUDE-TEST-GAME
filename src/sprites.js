@@ -309,11 +309,11 @@ function logs(b, x, y, n = 3) {
 export function townSprite(level, owner, frame = 0, wear = 0) {
   return memo(`town${level},${owner},${frame},${wear}`, () => {
     const b = new Pix(80, 96), c = clanRamp(owner), X = 40, F = 87;
-    [camp, village, hall, fortress][level](b, c, X, F, frame);
+    [camp, village, hall, fortress, greatHall][level](b, c, X, F, frame);
     BREACH[level].slice(0, wear * 2).forEach(([x, y, r], i) => breach(b, X + x, F + y, r, i));
     b.outline();
     if (wear) rubble(b, X, F, wear);
-    b.under(() => b.ell(X + 3, F - 4, 31, 7, SHADOW));
+    b.under(() => b.ell(X + 3, F - 4, level === 4 ? 36 : 31, 7, SHADOW));
     return b.sprite(X, F - 24);
   });
 }
@@ -324,6 +324,7 @@ const BREACH = [
   [[-8, -29, 4], [6, -25, 3.5], [18, -27, 3.5], [-18, -24, 3], [2, -33, 4], [-12, -12, 3]],
   [[-9, -42, 4], [9, -36, 4], [-19, -32, 3], [11, -49, 4], [18, -32, 3.5], [-10, -50, 4]],
   [[-20, -17, 3], [9, -45, 4], [19, -42, 3], [-8, -52, 4], [21, -20, 3.5], [-19, -44, 3]],
+  [[-24, -26, 3.5], [9, -44, 4], [23, -24, 3.5], [-9, -52, 4], [27, -30, 3], [-28, -20, 3]],
 ];
 // rombo: breu dentro, borda lascada em cima e uma viga partida atravessada; nunca passa do que já está pintado
 function breach(b, cx, cy, r, seed) {
@@ -354,6 +355,7 @@ const FACES = [
   [[-18, -33, 36, 12], [-18, -33, 36, 12], [-17, -16, 12, 6], [6, -16, 12, 6]],
   [[-14, -48, 11, 16], [4, -48, 11, 16], [-14, -18, 9, 7], [6, -18, 9, 7], [-23, -33, 6, 8], [17, -33, 6, 8]],
   [[-11, -56, 9, 14], [3, -56, 9, 14], [-25, -24, 9, 20], [16, -24, 9, 20], [-14, -15, 8, 12], [8, -15, 7, 12]],
+  [[-13, -54, 10, 16], [4, -54, 10, 16], [-30, -32, 13, 10], [18, -32, 13, 10], [-30, -16, 12, 7], [18, -16, 12, 7]],
 ];
 // u, v, s de 0 a 1 escolhem o lugar; devolve [x, y] a partir da âncora do desenho da cidade
 export function skinSpot(level, { u, v, s }) {
@@ -459,6 +461,32 @@ function fortress(b, c, X, F, f) {
   tower(b, X + 15, F, 12, 27, c, 15);
   bannerCloth(b, X - 23, F - 14, 5, 10, c, f); bannerCloth(b, X + 18, F - 14, 5, 10, c, (f + 1) % BEATS);
   torch(b, X - 11, F - 4, 5, f); torch(b, X + 10, F - 4, 5, f + 2);
+}
+
+// Grande Salão: casa longa de telhado dourado, com a empena alta no meio. O dourado o separa da Fortaleza, toda de pedra
+function greatHall(b, c, X, F, f) {
+  flag(b, X - 24, F - 66, 34, c, 11, 9, f); flag(b, X + 23, F - 66, 34, c, 11, 9, (f + 1) % BEATS);
+  sideHouse(b, X - 35, F - 5, 71, 13, 19, mat(WOOD, 'plank', 1), mat(THATCH, 'shingle', 1), { lift: 5, trim: GOLD, foot: mat(STONE, 'brick') });
+  // a moldura escura separa o pano do Urso, também dourado, do telhado
+  for (const x of [X - 29, X + 25]) { b.rect(x - 1, F - 36, 7, 18, THATCH[0]); b.rect(x, F - 36, 5, 17, (i, j) => c[i === x ? 3 : i === x + 4 ? 1 : j > F - 23 ? 1 : 2]); }
+  for (const x of [X - 27, X + 26]) windowLit(b, x, F - 13);
+  for (const x of [X - 21, X + 21]) shield(b, x, F - 12, 3, c);
+  dragon(b, X + 27, F - 45, 1, GOLD); dragon(b, X - 32, F - 45, -1, GOLD);
+  b.stamp((t) => gableHouse(t, X, F - 3, 17, 15, 23, 18, mat(WOOD, 'plank', 1), roofOf(THATCH, 'shingle'), { trim: GOLD, foot: mat(STONE, 'brick', 1) }));
+  for (let d = 2; d <= 17; d++) {
+    const y = F - 41 + Math.round(23 * Math.pow(d / 17, 0.88));
+    b.set(X - d, y + 3, c[3]); b.set(X + d, y + 3, c[2]); b.set(X - d, y + 4, c[1]); b.set(X + d, y + 4, c[1]);
+  }
+  // lanternim por onde sai a fumaça do fogo central
+  b.stamp((t) => gableHouse(t, X, F - 54, 7, 5, 9, 6, mat(WOOD, 'plank', 1), roofOf(THATCH, 'shingle'), { trim: GOLD }));
+  b.rect(X - 2, F - 59, 5, 4, FIRE[1]); b.rect(X - 1, F - 58, 3, 3, FIRE[3]);
+  dragon(b, X + 1, F - 80, 1, GOLD); dragon(b, X - 6, F - 80, -1, GOLD);
+  bannerCloth(b, X - 4, F - 33, 9, 14, c, f);
+  for (const x of [X - 12, X + 10]) { b.rect(x, F - 17, 3, 14, (i) => WOOD[[4, 3, 1][i - x]]); b.rect(x, F - 13, 3, 1, GOLD[3]); b.rect(x, F - 8, 3, 1, GOLD[2]); }
+  door(b, X - 4, F - 3, 9, 12, true);
+  // escada de pedra
+  for (const [y, w] of [[-3, 8], [-1, 10]]) { b.rect(X - w, F + y, w * 2 + 1, 2, STONE[2]); b.rect(X - w, F + y, w * 2 + 1, 1, STONE[4]); }
+  torch(b, X - 16, F + 1, 15, f); torch(b, X + 15, F + 1, 15, f + 2);
 }
 
 // ---------------------------------------------------------------- torres
@@ -1239,6 +1267,7 @@ const ICONS = {
   rain(b) { b.ell(5, 6, 4, 3, STEEL[3]); b.ell(9.5, 5, 4.5, 4, (x, y) => STEEL[y < 5 ? 4 : 3]); b.rect(2, 7, 12, 2, STEEL[2]); for (const [x, y] of [[4, 11], [8, 12], [12, 11]]) b.line(x, y, x - 1, y + 2, '#7fc3e8'); },
   wind(b) { for (const [y, n] of [[4, 9], [8, 12], [12, 7]]) b.rect(1, y, n, 1, STEEL[4]); b.line(10, 4, 11, 3, STEEL[4]); b.line(11, 3, 10, 1, STEEL[4]); b.line(13, 8, 14, 7, STEEL[4]); b.line(14, 7, 13, 5, STEEL[4]); b.line(8, 12, 9, 13, STEEL[4]); },
   tower(b) { b.rect(4, 6, 8, 9, (x, y) => STONE[(x + ((y / 3) | 0)) % 4 === 0 ? 1 : x < 8 ? 3 : 2]); b.rect(2, 3, 12, 4, STONE[3]); for (const x of [2, 7, 12]) b.rect(x, 1, 2, 2, STONE[4]); b.rect(3, 6, 10, 1, STONE[0]); b.rect(7, 9, 2, 6, WOOD[0]); },
+  hall(b) { gableHouse(b, 7, 14, 7, 5, 6, 3, mat(WOOD, 'flat', 1), roofOf(GOLD, 'flat'), { trim: GOLD }); b.rect(5, 9, 5, 5, WOOD[0]); b.rect(6, 10, 3, 4, FIRE[3]); },
   altar(b) { b.poly([[5, 3], [8, 1], [11, 3], [11, 12], [5, 12]], (x) => STONE[x < 8 ? 4 : 2]); b.rect(2, 12, 12, 3, STONE[2]); b.rect(2, 12, 12, 1, STONE[4]); b.art(7, 4, RUNES[2], { '#': FIRE[1] }); },
   odin(b) { for (let x = 1; x < 15; x++) { const h = Math.round(Math.sin(((x - 0.5) / 14) * Math.PI) * 4.6); b.rect(x, 8 - h, 1, h * 2 + 1, CREAM[4]); } b.ell(7.5, 8, 3.4, 3.4, '#4d8fc4'); b.ell(7.5, 8, 1.4, 1.4, INK); b.set(6, 6, '#ffffff'); },
   freyr(b) { b.poly([[3, 13], [3, 6], [8, 2], [13, 2], [13, 7], [9, 12]], (x, y) => LEAF[x + y < 15 ? 4 : 2]); b.line(2, 14, 11, 4, CREAM[3]); },

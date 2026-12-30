@@ -1,4 +1,5 @@
 import { NEUTRAL, RAGNAROK, spaceOf } from './config.js';
+import { topHall, hallOf, menace } from './hall.js';
 
 // Relação entre dois clãs: 'neutral' | 'war' | 'pact'. warAt marca guerra declarada que ainda vai começar.
 // ally: o pacto é uma aliança, e cada um entra nas guerras do outro
@@ -16,9 +17,12 @@ export function initDiplomacy(w) {
   Object.assign(w, { doom: false, final: false, doomAt: RAGNAROK });
 }
 
+const allWar = (w) => { for (const a of CLANS4) for (const b of CLANS4) if (a < b && w.rel[a][b].state !== 'war') set(w, a, b, 'war'); };
+// no Ragnarök definitivo só há acordos enquanto existe um Grande Salão
+export const sealed = (w) => w.final && !topHall(w);
 export function startDoom(w, final = false) {
   Object.assign(w, { doom: true, final, doomAt: w.time });
-  for (const a of CLANS4) for (const b of CLANS4) if (a < b) set(w, a, b, 'war');
+  allWar(w);
   say(w, 'ragnarok', { final });
 }
 // rivais com quem o jogador ainda precisa fazer as pazes para encerrar o Ragnarök
@@ -37,9 +41,11 @@ export const like = (w, who, about, by) => { w.opinion[who][about] = clamp(w.opi
 export const addHonor = (w, o, by) => { w.clans[o].honor = clamp(w.clans[o].honor + by, 0, 100); };
 const say = (w, type, data) => w.events.push({ type, ...data });
 
-// Quem disparou na frente dos outros vivos, ou undefined. A fama corre: vale mesmo com névoa
+// Quem está para vencer pelo Grande Salão ou disparou na frente dos outros vivos, ou undefined. A fama corre: vale mesmo com névoa
 const LEAD = 1.35;
 export function leader(w) {
+  const hall = topHall(w);
+  if (hall) return hall.owner;
   const alive = CLANS4.filter((c) => w.clans[c].alive);
   if (alive.length < 3 || w.time < 300) return undefined;
   const power = (o) => w.units.reduce((s, u) => s + (u.owner === o ? spaceOf(u.cargo ?? [u]) || 1 : 0), 0) + w.towns.filter((t) => t.owner === o).length * 4;
@@ -80,6 +86,8 @@ function startWar(w, a, b) {
 
 function breakPact(w, a, b) {
   if (w.rel[a][b].state !== 'pact') return false;
+  // ninguém é obrigado a assistir à vitória do outro: contra o dono de um Grande Salão, romper o pacto não custa honra
+  if (hallOf(w, b) && !w.rel[a][b].ally) { set(w, a, b, 'neutral'); return false; }
   addHonor(w, a, -BETRAY);
   like(w, b, a, -60);
   for (const c of others(w, a)) if (c !== b) like(w, c, a, -20);
@@ -122,6 +130,14 @@ export function sendTribute(w, a, b) {
   return null;
 }
 
+// O Grande Salão pesa em todo acordo. Quem é ameaçado por ele junta forças com os outros ameaçados e não dá trégua ao dono nem ao aliado dele;
+// o dono aceita qualquer sossego
+const RALLY = { peace: 100, pact: 40 };
+const rally = (w, me, from) => {
+  const rival = menace(w, me);
+  return rival === undefined ? (topHall(w)?.owner === me ? 0.4 : 0) : rival === from || allyOf(w, from) === rival ? -1 : 1;
+};
+
 // Vontade do clã `me` de aceitar a proposta de `from`; positivo aceita
 export function willing(w, me, from, kind) {
   const op = w.opinion[me][from], honor = w.clans[from].honor;
@@ -130,22 +146,25 @@ export function willing(w, me, from, kind) {
   if (kind === 'peace') {
     const tired = (w.time - w.rel[me][from].since) / 6;
     // no Ragnarök o cansaço pouco pesa: a paz custa tributo e fica mais cara conforme a honra cai
-    return op * 0.5 + (w.doom ? Math.min(tired, 10) - 40 : tired) - 25 + (honor - 50) * 0.4 + (size(from) - size(me)) * 9 + (wars(w, me).length - 1) * 18;
+    return op * 0.5 + (w.doom ? Math.min(tired, 10) - 40 : tired) - 25 + (honor - 50) * 0.4 + (size(from) - size(me)) * 9 + (wars(w, me).length - 1) * 18 + rally(w, me, from) * RALLY.peace;
   }
   if (kind === 'ally') {
-    if (honor < DISHONOR + 5 || clash(w, me, from)) return -100;
-    const top = leader(w), threat = top !== undefined && top !== me && top !== from;
+    // contra ou a favor de um Grande Salão, até um desonrado serve
+    const hall = topHall(w)?.owner;
+    if ((honor < DISHONOR + 5 && hall === undefined) || clash(w, me, from)) return -100;
+    // aliar-se ao dono do Salão é vencer com ele
+    const top = leader(w), threat = top !== undefined && top !== me && (top !== from || hall === from);
     // cada guerra nova pesa, menos a que é contra quem ameaça todo mundo
     const burden = wars(w, from).filter((c) => c !== top && !wars(w, me).includes(c)).length;
     return op + (honor - 50) * 0.6 - 30 + (shared ? 30 : 0) + (threat ? 35 : 0) - burden * 15;
   }
-  return honor < DISHONOR + 5 ? -100 : op + (honor - 50) * 0.6 - 18 + (shared ? 30 : 0);
+  return honor < DISHONOR + 5 ? -100 : op + (honor - 50) * 0.6 - 18 + (shared ? 30 : 0) + rally(w, me, from) * RALLY.pact;
 }
 
 // want: 'ally' pede aliança; sem ele, paz para quem está em guerra e pacto para os outros
 export function propose(w, from, to, human = false, want) {
   const r = relation(w, from, to);
-  if (w.final) return 'No Ragnarök não há acordos';
+  if (sealed(w)) return 'No Ragnarök não há acordos';
   if (r.state === 'pact' && want !== 'ally') return 'Vocês já têm um pacto';
   if (want === 'ally') {
     if (r.state === 'war') return 'Façam as pazes primeiro';
@@ -185,9 +204,10 @@ export function answer(w, offer, yes) {
 }
 
 export function tickDiplomacy(w, dt) {
-  if (w.final) return;
+  // sem Salão, o Ragnarök definitivo desfaz os acordos que ele permitiu
+  if (sealed(w)) return allWar(w);
   if (!w.doom && w.time >= w.doomAt) return startDoom(w, true);
-  if (w.doom) {
+  if (w.doom && !w.final) {
     for (const o of CLANS4) addHonor(w, o, -dt / 12);
     if (!unsettled(w).length) {
       // a trégua dura o mesmo que uma partida normal; o próximo Ragnarök é definitivo

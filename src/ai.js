@@ -1,8 +1,9 @@
 import { CLANS, W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES, spaceOf, fitting } from './config.js';
 import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf, gap, seats, lengthen } from './sim.js';
-import { foe, others, wars, pacts, allyOf, leader, relation, declareWar, propose, willing, DISHONOR } from './diplomacy.js';
+import { foe, others, wars, pacts, allyOf, leader, relation, declareWar, propose, willing, sealed, DISHONOR } from './diplomacy.js';
 import { visible } from './stealth.js';
 import { manage, missing, refuses, priceToBuy, buy, have, locked } from './economy.js';
+import { topHall, hallOf, menace, raiseHall } from './hall.js';
 import { build, nextTower, towersOf, ALTAR } from './towers.js';
 import { FIRE } from './fire.js';
 import { orderRaid, flee, standing, housesOf, PLUNDER } from './plunder.js';
@@ -18,6 +19,9 @@ const STYLES = {
   defensivo: { focus: 'eco', ecoUntil: 1, ready: 8, warAt: 420, wars: 1, home: 2, rival: 22, neutral: 6 },
 };
 const WEARY = 0.35; // fração de vida em que uma tropa experiente recua
+const HALL_ARMY = 25; // espaços de tropas para começar a juntar prata para o Grande Salão
+const TIDE = 60; // segundos entre um ataque conjunto ao Grande Salão e o próximo
+const HALL_PULL = 200; // o Grande Salão inimigo vem antes de qualquer outro alvo
 const GRACE = 360; // segundos sem desembarcar na ilha natal dos outros
 const COUNTER = { spear: 'axe', bow: 'spear', axe: 'bow', dane: 'bow', shield: 'axe', skadi: 'spear' };
 const EMBERS = 60; // madeira a partir da qual os arqueiros usam flechas incendiárias
@@ -30,11 +34,15 @@ export function think(w, me) {
   const troops = mine.filter((u) => u.type !== 'ship');
   const fog = w.fog?.[me];
   const foes = w.units.filter((u) => foe(w, me, u.owner) && visible(me, u) && (!fog || fog.shows(u)));
-  if (!w.final && w.rng() < 0.2) politics(w, me, st);
+  if (!sealed(w) && w.rng() < 0.2) politics(w, me, st);
 
-  if (!fortify(w, me, towns)) manage(w, me, w.clans[me].style);
 
   const raids = towns.map((t) => [t, foes.filter((f) => f.owner !== NEUTRAL && dist(f, t) < 11)]).filter(([, f]) => f.length);
+  // com exército para defendê-lo, junta prata para o Grande Salão; se outro clã já tem um, a prata vai para derrubá-lo
+  const seat = !topHall(w) && spaceOf(troops) >= HALL_ARMY && towns.filter((t) => t.level === 3 && !raids.some(([r]) => r === t)).sort((a, b) => b.hp - a.hp)[0];
+  if (seat) raiseHall(w, seat);
+  const hoard = seat && !seat.hall;
+  if (!hoard && !fortify(w, me, towns)) manage(w, me, w.clans[me].style);
   for (const t of towns) {
     const want = raids.some(([r]) => r === t) ? 'def' : t.level < st.ecoUntil ? 'eco' : st.focus;
     if (t.focus !== want) setFocus(t, want);
@@ -65,6 +73,7 @@ export function think(w, me) {
   }
 
   seafare(w, me, st, towns, mine, foes, fog);
+  keepHall(w, me, troops);
   const plan = chooseTarget(w, me, st, towns, troops, foes, raids);
   const ships = mine.filter((u) => u.type === 'ship' && !u.scout && !u.loot);
   const eyeing = fog && explore(w, me, fog, towns, troops, ships);
@@ -80,7 +89,7 @@ export function think(w, me) {
     recruit(w, port, 'ship');
   }
   const buying = w.time < (w.clans[me].saving ?? 0);
-  if ((!saving && !eyeing && !buying) || w.clans[me].silver > UNITS.ship.cost * 2 || raids.length) enlist(w, me, towns, foes);
+  if ((!hoard && ((!saving && !eyeing && !buying) || w.clans[me].silver > UNITS.ship.cost * 2)) || raids.length) enlist(w, me, towns, foes);
 
   worship(w, me, towns, troops, foes, raids, plan);
 
@@ -97,6 +106,19 @@ export function think(w, me) {
   }
   orderAttack(w, plan.group, plan.target);
   w.events.push({ type: 'warn', clan: me, town: plan.target });
+}
+
+// O dono manda para junto do Grande Salão quem está parado; o aliado, metade
+function keepHall(w, me, troops) {
+  const pal = allyOf(w, me), t = hallOf(w, me) ?? (pal === undefined ? undefined : hallOf(w, pal));
+  if (!t) return;
+  const near = (u) => u.region === t.region && dist(u, t) < 14;
+  const idle = troops.filter((u) => !u.order && !u.scout && !near(u));
+  const want = t.owner === me ? idle.length : Math.floor(troops.length / 2) - troops.filter((u) => near(u) || u.order?.guard).length;
+  const pack = idle.slice(0, Math.max(0, want));
+  if (!pack.length) return;
+  orderMove(w, pack, t.x, t.y + 4, { attack: true });
+  for (const u of pack) if (u.order) u.order.guard = true;
 }
 
 const HUNT = 45; // até onde, em tiles, um drakkar sai atrás de um ladrão ou de um baú
@@ -230,24 +252,31 @@ function politics(w, me, st) {
   const { rush } = MODES[w.mode];
   const human = (c) => !w.clans[c].style;
   // com um clã disparado na frente, os outros param de brigar entre si e se voltam contra ele
-  const top = leader(w), threat = top !== undefined && top !== me;
+  const top = leader(w), threat = top !== undefined && top !== me && allyOf(w, me) !== top;
+  const rival = menace(w, me); // dono do Grande Salão a derrubar
   clan.ambush = null;
 
   for (const c of at) {
     const r = relation(w, me, c);
-    if (r.state === 'war' && w.time - r.since > 90 && (mine < power(c) * 0.8 || at.length > 1 || (threat && c !== top)) && (!w.doom || willing(w, me, c, 'peace') > 0)) { propose(w, me, c, human(c)); break; }
+    if (r.state === 'war' && (rival === undefined || (c !== rival && allyOf(w, c) !== rival)) && (rival !== undefined || w.time - r.since > 90) && (rival !== undefined || mine < power(c) * 0.8 || at.length > 1 || (threat && c !== top)) && (!w.doom || willing(w, me, c, 'peace') > 0)) { propose(w, me, c, human(c)); break; }
   }
 
   if (allyOf(w, me) === undefined && (threat || at.length)) {
     const wish = (c) => willing(w, me, c, 'ally');
-    const mate = others(w, me).filter((c) => !at.includes(c) && c !== top).toSorted((a, b) => wish(b) - wish(a))[0];
+    const mate = others(w, me).filter((c) => !at.includes(c) && (c !== top || c === rival)).toSorted((a, b) => wish(b) - wish(a))[0];
     if (mate !== undefined && wish(mate) > 0) propose(w, me, mate, human(mate), 'ally');
   }
-  const calm = others(w, me).filter((c) => relation(w, me, c).state === 'neutral' && !at.includes(c));
+  if (rival !== undefined) {
+    const r = relation(w, me, rival);
+    // sem aliança com o dono, resta derrubá-lo; quem tem pacto espera a obra terminar
+    if (r.state !== 'war' && r.warAt === null && !r.ally && !w.offers.some((f) => f.from === me && f.to === rival)
+      && (r.state !== 'pact' || !topHall(w).hall.work)) declareWar(w, me, rival);
+  }
+  const calm = others(w, me).filter((c) => relation(w, me, c).state === 'neutral' && !at.includes(c) && c !== rival);
   const outlaw = calm.find((c) => w.clans[c].honor < DISHONOR);
   const limit = (w.time < 600 * rush ? 1 : st.wars) + (outlaw === undefined ? 0 : 1);
   const armed = popUsed(w, me) >= popCap(w, me) * 0.6;
-  if (w.time > st.warAt * rush && armed && at.length < limit) {
+  if (rival === undefined && w.time > st.warAt * rush && armed && at.length < limit) {
     // não chuta quem já está em guerra, a não ser um desonrado
     const score = (c) => power(c) / mine + w.opinion[me][c] / 50 + (c === outlaw ? -1.5 : wars(w, c).length * 0.6) - (threat && c === top ? 2.5 : 0);
     const prey = calm.filter((c) => !fog || met(c)).toSorted((a, b) => score(a) - score(b))[0];
@@ -350,10 +379,11 @@ function chooseTarget(w, me, st, towns, troops, foes, raids) {
       const sea = t.region !== region;
       // acabar com um clã quase caído vale a viagem
       const finish = rival ? Math.max(0, 4 - map.filter((v) => v.owner === t.owner).length) * 12 : 0;
-      const strong = size >= Math.max(st.ready, need) || (full && size >= st.ready);
+      // contra o Grande Salão os clãs esperam a mesma maré e chegam juntos: aos poucos, morreriam nas torres
+      const strong = t.hall ? size >= st.ready && w.time % TIDE < 12 : size >= Math.max(st.ready, need) || (full && size >= st.ready);
       // longe de casa e sem reforço: ataca o que der em vez de ficar parado
       const stranded = !homeland && !sea;
-      const score = dist(group[0], t) + need * 3 + (sea ? 18 : 0) - w.map.isles[t.region].rich * 6 + (rival ? st.rival - finish : st.neutral) + (strong || stranded ? 0 : 500);
+      const score = dist(group[0], t) + need * 3 + (sea ? 18 : 0) - w.map.isles[t.region].rich * 6 + (rival ? st.rival - finish : st.neutral) - (t.hall ? HALL_PULL : 0) + (strong || stranded ? 0 : 500);
       if (!best || score < best.score) best = { score, target: t.real ?? t, owner: t.owner, group, sea, region, wait: !strong && !stranded };
     }
   }
