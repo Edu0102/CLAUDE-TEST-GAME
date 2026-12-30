@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, UNITS } from '../src/config.js';
 import { createWorld, tick, spawn, damage, setFocus, orderMove, townsOf } from '../src/sim.js';
-import { DRILL, prowess, ranksOf } from '../src/veterans.js';
+import { DRILL, LOOKS, lookOf, nameOf, prowess, ranksOf } from '../src/veterans.js';
 
 function calm() {
   const w = createWorld(1);
@@ -77,4 +77,19 @@ test('rival recua o experiente muito ferido e não o recruta', () => {
   run(w, 3);
   assert.equal(vet.order?.rest, true);
   assert.ok(!raw.order?.rest);
+});
+
+test('marcas e nome variam por tropa, não mudam na partida e só vêm com a experiência', () => {
+  const w = calm(), men = Array.from({ length: 400 }, () => at(w, 0));
+  assert.ok(men.every((u) => lookOf(w, u) === 0 && nameOf(w, u) === null));
+  for (const u of men) u.rank = 1;
+  assert.ok(men.every((u) => nameOf(w, u) === null));
+  const looks = men.map((u) => lookOf(w, u));
+  assert.deepEqual([...new Set(looks)].sort((a, b) => a - b), Array.from({ length: LOOKS }, (_, i) => i));
+  for (const u of men) u.rank = 2;
+  assert.deepEqual(men.map((u) => lookOf(w, u)), looks, 'o veterano guarda o sorteio do guerreiro');
+  const names = men.map((u) => nameOf(w, u));
+  assert.ok(names.every((n) => /^\S+ \S+/.test(n) && !n.includes('undefined')) && new Set(names).size > 150);
+  const again = structuredClone({ seed: w.seed, u: men[0] });
+  assert.equal(nameOf(again, again.u), names[0]);
 });

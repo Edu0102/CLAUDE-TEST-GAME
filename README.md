@@ -90,13 +90,15 @@ Os rivais também pilham quem está em guerra com eles e tem prata guardada, e c
 
 ## Veteranos
 
-Cada tropa ganha experiência. As divisas douradas sobre ela mostram o nível:
+Cada tropa ganha experiência. O próprio desenho mostra o nível, e cada uma sai diferente: o formato dos chifres, os cortes e o enfeite da arma são sorteados.
 
-| Nível | Como chega | Ganha |
-|---|---|---|
-| Recruta | ao nascer | – |
-| Guerreiro (1 divisa) | 2 abates, ou 3 minutos parada e fora de combate perto de uma cidade sua com foco Militar | +10% de vida e dano |
-| Veterano (2 divisas) | 5 abates | +20% de vida e dano |
+| Nível | Na tela | Como chega | Ganha |
+|---|---|---|---|
+| Recruta | sem cortes nem enfeites | ao nascer | – |
+| Guerreiro | chifres, um corte e um enfeite na arma | 2 abates, ou 3 minutos parada e fora de combate perto de uma cidade sua com foco Militar | +10% de vida e dano |
+| Veterano | chifres maiores, dois cortes e dois enfeites | 5 abates | +20% de vida e dano |
+
+Ao virar veterana, a tropa ganha nome e apelido, como Ulf Quebra-Escudos. Clique só nela para ver.
 
 O abate conta para quem dá o golpe final; tomar cidades e derrubar torres não conta. Drakkars não ganham nível. Tropas feridas se curam perto das suas cidades, então vale recuar as experientes: o botão **Experientes** no painel seleciona só elas.
 
