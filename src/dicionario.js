@@ -98,7 +98,7 @@ export const CHAPTERS = [
       { icon: 'pact', name: 'Pacto', text: 'Não agressão entre dois clãs. Rende prata aos dois.' },
       { icon: 'ally', name: 'Aliança', text: 'Pacto em que cada um entra nas guerras do outro. Só um aliado por clã.' },
       { icon: 'tribute', name: 'Tributo', text: 'Melhora a opinião de um clã sobre você.', stats: [['Custo', cost({ silver: TRIBUTE })]] },
-      { icon: 'time', name: 'Ragnarök', text: `Aos ${RAGNAROK / 60} minutos os pactos caem, todos entram em guerra, as muralhas enfraquecem e o limite de tropas encolhe. No Viking, vale desde o começo.` },
+      { icon: 'time', name: 'Ragnarök', text: `Aos ${RAGNAROK / 60} minutos os pactos caem, todos entram em guerra, as muralhas enfraquecem e o limite de tropas encolhe. No Viking, guerras e muralhas fracas valem desde o começo; as pazes com todos os rivais o encerram por ${RAGNAROK / 60} minutos, e o próximo é definitivo.` },
     ],
   },
 ];
