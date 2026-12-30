@@ -1,6 +1,7 @@
 // Verbetes do dicionário do menu. Nomes e números saem das tabelas do jogo: tropa, nível, pesquisa ou ritual novo entra sozinho
 import { UNITS, BONUS, LEVELS, FOCUS, RESOURCES, RESEARCH, GOODS, BASIC, techTop, HOUSES, POP_MAX, SHIP_MAX, RAGNAROK } from './config.js';
 import { TOWERS, ALTAR } from './towers.js';
+import { HALL } from './hall.js';
 import { RITES, FAITH, REST } from './rituals.js';
 import { RANKS, RANK_GAIN, DRILL } from './veterans.js';
 import { researchCost } from './economy.js';
@@ -13,7 +14,7 @@ import { SPOT } from './stealth.js';
 
 const num = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const pct = (n) => `${Math.round(n * 100)}%`;
-const cost = (c) => Object.entries(c).map(([k, n]) => `${n} ${GOODS[k].toLowerCase()}`).join(', ');
+const cost = (c) => Object.entries(c).map(([k, n]) => `${num(n)} ${GOODS[k].toLowerCase()}`).join(', ');
 // uma linha por atributo, com o valor de cada nível
 const levels = (list, f) => list.map(f).join(' / ');
 
@@ -55,6 +56,10 @@ export const CHAPTERS = [
   {
     name: 'Construções', icon: 'town', entries: [
       ...LEVELS.map(town),
+      {
+        town: LEVELS.length, name: 'Grande Salão', text: `Obra de uma ${LEVELS.at(-1).name}, um por clã, à vista de todos. De pé por ${HALL.hold / 60} minutos depois de pronto, dá a vitória ao dono e ao aliado dele. Se a cidade cair, a obra se perde. Romper um pacto com o dono não custa honra.`,
+        stats: [['Custo', cost(HALL.cost)], ['Obra', `${HALL.time} s`]],
+      },
       ...Object.entries(FOCUS).map(([id, f]) => ({ icon: id, name: `Foco: ${f.name}`, text: `${f.hint}.` })),
       {
         tower: TOWERS.length, name: 'Torre arqueira', text: 'Atira sozinha e enxerga longe na névoa. Cada cidade tem dois lugares. Quem toma a cidade fica com ela um nível abaixo.',
@@ -98,7 +103,7 @@ export const CHAPTERS = [
       { icon: 'pact', name: 'Pacto', text: 'Não agressão entre dois clãs. Rende prata aos dois.' },
       { icon: 'ally', name: 'Aliança', text: 'Pacto em que cada um entra nas guerras do outro. Só um aliado por clã.' },
       { icon: 'tribute', name: 'Tributo', text: 'Melhora a opinião de um clã sobre você.', stats: [['Custo', cost({ silver: TRIBUTE })]] },
-      { icon: 'time', name: 'Ragnarök', text: `Aos ${RAGNAROK / 60} minutos os pactos caem, todos entram em guerra, as muralhas enfraquecem e o limite de tropas encolhe. No Viking, guerras e muralhas fracas valem desde o começo; as pazes com todos os rivais o encerram por ${RAGNAROK / 60} minutos, e o próximo é definitivo.` },
+      { icon: 'time', name: 'Ragnarök', text: `Aos ${RAGNAROK / 60} minutos os pactos caem, todos entram em guerra, as muralhas enfraquecem e o limite de tropas encolhe. No Viking, guerras e muralhas fracas valem desde o começo; as pazes com todos os rivais o encerram por ${RAGNAROK / 60} minutos, e o próximo é definitivo. No definitivo, só há acordos enquanto existir um Grande Salão.` },
     ],
   },
 ];

@@ -8,7 +8,7 @@ const all = CHAPTERS.flatMap((c) => c.entries);
 
 test('o dicionário traz toda tropa, cidade, ritual e pesquisa do jogo', () => {
   const names = new Set(all.map((e) => e.name));
-  for (const x of [...Object.values(UNITS), ...LEVELS, ...Object.values(RITES)]) assert.ok(names.has(x.name), x.name);
+  for (const x of [{ name: 'Grande Salão' }, ...Object.values(UNITS), ...LEVELS, ...Object.values(RITES)]) assert.ok(names.has(x.name), x.name);
   for (const r of Object.values(RESEARCH)) assert.ok(names.has(`Pesquisa: ${r.name}`), r.name);
 });
 

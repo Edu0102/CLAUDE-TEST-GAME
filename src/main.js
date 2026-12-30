@@ -10,8 +10,9 @@ import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
 import { onTouch } from './touch.js';
+import { HALL, victors } from './hall.js';
 import { visible } from './stealth.js';
-import { foe, relation } from './diplomacy.js';
+import { foe, relation, sealed } from './diplomacy.js';
 import { RITES, barred, cast, altarOf } from './rituals.js';
 import { write, readAll, unpack, forget, shapeOf } from './partida.js';
 
@@ -538,6 +539,14 @@ function onEvent(e) {
   } else if (e.type === 'ragnarok') {
     hud.toast(e.final ? 'Ragnarök: todos os pactos caíram, todos estão em guerra, as muralhas enfraquecem e o limite de tropas encolhe aos poucos' : 'Ragnarök: todos em guerra desde já. Faça as pazes com os três clãs para encerrá-lo', { life: 12000 });
     sound.play('horn');
+  } else if (e.type === 'hall') {
+    const mine = e.owner === 0, whose = mine ? 'Seu Grande Salão' : `O Grande Salão do ${clanOf(e.owner).name}`, at = { x: e.x, y: e.y, color: clanOf(e.owner).color, life: 12000 };
+    hud.toast({
+      work: mine ? 'Você ergue o Grande Salão: todos os clãs já sabem onde ele fica' : `${clanOf(e.owner).name} ergue um Grande Salão em ${e.town.name}. Pactos e pazes contra ele ficam mais fáceis`,
+      done: `${whose} está pronto: de pé por ${HALL.hold / 60} minutos, ${mine ? 'ele dá a vitória a você' : 'ele dá a vitória ao dono'}`,
+      fell: `${whose} caiu${sealed(w) ? '. O Ragnarök volta a pôr todos em guerra' : ''}`,
+    }[e.now], at);
+    sound.play(e.now === 'fell' ? (mine ? 'lost' : 'capture') : mine ? 'levelup' : 'horn');
   } else if (e.type === 'weather') {
     hud.toast(e.now === 'clear' ? 'O tempo abriu' : `${WEATHER[e.now].name}: ${WEATHER[e.now].hint}`, { color: '#9cc7e6' });
   } else if (e.type === 'truce') {
@@ -647,7 +656,7 @@ function frame(now) {
     while (acc >= DT && !game.over) {
       acc -= DT;
       step();
-      if (!game.w.clans[0].alive) finish(false); else if (game.w.winner === 0) finish(true);
+      if (!game.w.clans[0].alive) finish(false); else if (game.w.winner !== null) finish(victors(game.w).includes(0));
     }
     if (now - savedAt > SAVE_EVERY) save();
     // tropa embarcada: a seleção passa para o navio dela
