@@ -13,7 +13,7 @@ import { onTouch } from './touch.js';
 import { HALL, victors } from './hall.js';
 import { testar } from './testar.js';
 import { visible } from './stealth.js';
-import { foe, relation } from './diplomacy.js';
+import { foe, relation, sealed } from './diplomacy.js';
 import { RITES, barred, cast, altarOf } from './rituals.js';
 import { write, readAll, unpack, forget, shapeOf } from './partida.js';
 
@@ -545,7 +545,7 @@ function onEvent(e) {
     hud.toast({
       work: mine ? 'Você ergue o Grande Salão: todos os clãs já sabem onde ele fica' : `${clanOf(e.owner).name} ergue um Grande Salão em ${e.town.name}. Pactos e pazes contra ele ficam mais fáceis`,
       done: `${whose} está pronto: de pé por ${HALL.hold / 60} minutos, ${mine ? 'ele dá a vitória a você' : 'ele dá a vitória ao dono'}`,
-      fell: `${whose} caiu${w.final ? '. O Ragnarök volta a pôr todos em guerra' : ''}`,
+      fell: `${whose} caiu${sealed(w) ? '. O Ragnarök volta a pôr todos em guerra' : ''}`,
     }[e.now], at);
     sound.play(e.now === 'fell' ? (mine ? 'lost' : 'capture') : mine ? 'levelup' : 'horn');
   } else if (e.type === 'weather') {
