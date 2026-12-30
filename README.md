@@ -104,6 +104,15 @@ Os rivais seguem as mesmas regras. Eles recuam tropas experientes muito feridas 
 
 Dentro da floresta e logo atrás dos picos, uma tropa fica escondida: os outros clãs não a veem nem a atacam até chegarem a 2,5 tiles dela. Quem ataca aparece por 4 segundos. Vale para todos os clãs, com ou sem névoa. As suas tropas escondidas ficam translúcidas, e o painel mostra quantas são.
 
+## Grande Salão
+
+Uma Fortaleza pode erguer o **Grande Salão** (1.200 de prata, 60 s), um por clã. Todos veem onde ele está, mesmo com névoa. Pronto e de pé por 5 minutos, ele dá a vitória ao dono e ao aliado dele. Se a cidade cair, a obra se perde.
+
+- Os clãs ameaçados aceitam muito melhor a paz, os pactos e as alianças entre si, também quando a proposta é sua. Com o dono, só a aliança.
+- Romper um pacto com o dono não custa honra. Trair a aliança e atacar sem aviso continuam custando.
+- No Ragnarök definitivo, ainda há acordos enquanto existir um Grande Salão. Quando o último cai, todos voltam à guerra.
+- Os rivais também constroem o deles e atacam juntos o dos outros.
+
 ## Rituais
 
 Um lugar de torre também aceita um **altar** (150 de prata, 20 s, 500 de vida), um por clã. Com ele de pé, o clã junta Fé, até 100: 12 por minuto, mais 2 por cidade extra, 1 por tropa que mata ou morre e 10 por oferenda de 20 de comida. No painel **Rituais** (`B`), escolha um e clique ou toque no lugar.
