@@ -104,7 +104,7 @@ Dentro da floresta e logo atrás dos picos, uma tropa fica escondida: os outros 
 
 ## Grande Salão
 
-Uma Fortaleza pode erguer o **Grande Salão** (1.200 de prata, 60 s), um por clã. Todos veem onde ele está, mesmo com névoa. Pronto e de pé por 5 minutos, ele dá a vitória ao dono e ao aliado dele. Se a cidade cair, a obra se perde.
+Uma Fortaleza pode erguer o **Grande Salão** (1.200 de prata, 3 minutos), um por clã. Todos veem onde ele está, mesmo com névoa. Pronto e de pé por 5 minutos, ele dá a vitória ao dono e ao aliado dele. Se a cidade cair, a obra se perde.
 
 - Os clãs ameaçados aceitam muito melhor a paz, os pactos e as alianças entre si, também quando a proposta é sua. Com o dono, só a aliança.
 - Romper um pacto com o dono não custa honra. Trair a aliança e atacar sem aviso continuam custando.

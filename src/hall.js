@@ -4,7 +4,7 @@ import { allyOf } from './diplomacy.js';
 
 // Grande Salão: obra de uma Fortaleza, à vista de todos. Pronto e de pé por `hold` segundos, dá a vitória ao dono e ao aliado dele.
 // town.hall: null ou { work, hold }, os segundos que faltam na obra e, depois dela, na contagem
-export const HALL = { cost: { silver: 1200 }, time: 60, hold: 300, sight: 5 };
+export const HALL = { cost: { silver: 1200 }, time: 180, hold: 300, sight: 5 };
 
 const left = (t) => t.hall.work + t.hall.hold;
 // a cidade com o Grande Salão mais perto de vencer: é contra o dono dela que os outros se juntam

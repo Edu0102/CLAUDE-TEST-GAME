@@ -286,7 +286,7 @@ export function createHud(game, actions) {
   function hallButton(t) {
     if (t.level < 3 || hallOf(game.w, 0)) return '';
     const lack = missing(game.w, 0, HALL.cost);
-    return `<button class="cmd ${lack.length ? 'off' : 'on'}" data-raise="1" title="Todos veem a obra. Pronta e de pé por ${HALL.hold / 60} minutos, dá a vitória a você e ao seu aliado. Se a cidade cair, ela se perde">${img('hall')}Grande Salão ${price(HALL.cost)}<small>${HALL.time} s</small></button>`;
+    return `<button class="cmd ${lack.length ? 'off' : 'on'}" data-raise="1" title="Todos veem a obra. Pronta e de pé por ${HALL.hold / 60} minutos, dá a vitória a você e ao seu aliado. Se a cidade cair, ela se perde">${img('hall')}Grande Salão ${price(HALL.cost)}<small>${HALL.time / 60} min</small></button>`;
   }
   // leva ao lugar livre ou, sem nenhum, à torre mais baixa
   function towerButton(t) {
