@@ -308,7 +308,7 @@ export function createHud(game, actions) {
     return ` · ${RANKS[u.rank].name}, ${next ? `${u.kills} de ${next.kills} abates para ${next.name}` : `${u.kills} abates`}${drills(game.w, u) ? ` · treinando ${Math.floor((u.drill / DRILL) * 100)}%` : ''}`;
   }
 
-  const torched = (sel) => sel.every((u) => u.type !== 'bow' || u.torch);
+  const lit = (sel) => sel.every((u) => u.type !== 'bow' || u.torch);
   function armyPanel(sel) {
     const by = Map.groupBy(sel, (u) => u.type);
     const cargo = sel.reduce((s, u) => s + (u.cargo?.length ?? 0), 0);
@@ -316,12 +316,12 @@ export function createHud(game, actions) {
     const off = raiders(sel).length;
     return `<div class="row head"><h2>${sel.length === 1 ? only.name : only ? `${sel.length} ${only.plural}` : `${sel.length} tropas`}</h2><small data-army></small>${forUser('', `<span class="row"><button class="cmd ${game.chain ? 'on' : ''}" data-act="chain" aria-pressed="${game.chain}">Encadear</button>${[1, 2, 3].map((n) => `<button data-save="${n}" title="Guardar no grupo ${n}">+${n}</button>`).join('')}<button data-act="clear" aria-label="Limpar seleção">✕</button></span>`)}</div>
       <div class="row">${[...by].map(([k, us]) => `<button class="cmd" data-only="${k}" title="Selecionar só ${UNITS[k].plural}">${img(k)}<span>${us.length}<small>${UNITS[k].short ?? UNITS[k].name}</small></span></button>`).join('')}${sel.some((u) => u.rank) && sel.some((u) => !u.rank) ? `<button class="cmd" data-only="rank" title="Selecionar só guerreiros e veteranos">${img('honor')}<span>${sel.filter((u) => u.rank).length}<small>Experientes</small></span></button>` : ''}
-      <button class="cmd" data-act="attack">${img('attack')}Avançar<kbd>A</kbd></button>${sel.some((u) => u.type !== 'ship') ? `<button class="cmd ${game.drawing ? 'on' : ''}" data-act="draw" title="Arraste no mapa para traçar onde as tropas se posicionam">${img('formation')}Formação<kbd>D</kbd></button>` : ''}${off || sel.some((u) => u.type !== 'ship' || u.cargo.length) ? `<button class="cmd ${off || game.attack === 'raid' ? 'on' : ''}" data-act="raid" title="${off ? 'Embarcar todos e voltar para a sua cidade mais próxima' : 'Derrubar casas de uma cidade inimiga e levar a prata de drakkar'}">${img(off ? 'ship' : 'tribute')}${off ? 'Fugir' : 'Pilhar'}<kbd>L</kbd></button>` : ''}<button class="cmd" data-act="stop">${img('stop')}Parar<kbd>S</kbd></button>${by.has('bow') ? `<button class="cmd ${torched(sel) ? 'on' : ''}" data-act="torch" aria-pressed="${torched(sel)}" title="Flechas incendiárias contra cidades e torres: ${FIRE.cost.timber} de madeira cada. A chuva apaga, a ventania espalha">${img('fire')}Fogo<kbd>I</kbd></button>` : ''}${forUser(`<button class="cmd" data-act="recall" title="Voltar para as cidades: 3 para Defesa, 2 para Economia, 1 para Militar">${img('home')}Recolher<kbd>G</kbd></button>`, '')}</div>
+      <button class="cmd" data-act="attack">${img('attack')}Avançar<kbd>A</kbd></button>${sel.some((u) => u.type !== 'ship') ? `<button class="cmd ${game.drawing ? 'on' : ''}" data-act="draw" title="Arraste no mapa para traçar onde as tropas se posicionam">${img('formation')}Formação<kbd>D</kbd></button>` : ''}${off || sel.some((u) => u.type !== 'ship' || u.cargo.length) ? `<button class="cmd ${off || game.attack === 'raid' ? 'on' : ''}" data-act="raid" title="${off ? 'Embarcar todos e voltar para a sua cidade mais próxima' : 'Derrubar casas de uma cidade inimiga e levar a prata de drakkar'}">${img(off ? 'ship' : 'tribute')}${off ? 'Fugir' : 'Pilhar'}<kbd>L</kbd></button>` : ''}<button class="cmd" data-act="stop">${img('stop')}Parar<kbd>S</kbd></button>${by.has('bow') ? `<button class="cmd ${lit(sel) ? 'on' : ''}" data-act="torch" aria-pressed="${lit(sel)}" title="Flechas incendiárias contra cidades e torres: ${FIRE.cost.timber} de madeira cada. A chuva apaga, a ventania espalha">${img('fire')}Fogo<kbd>I</kbd></button>` : ''}${forUser(`<button class="cmd" data-act="recall" title="Voltar para as cidades: 3 para Defesa, 2 para Economia, 1 para Militar">${img('home')}Recolher<kbd>G</kbd></button>`, '')}</div>
       <p>${cargo ? `${cargo} a bordo. ${forUser('Botão direito', 'Toque')} em uma ilha para desembarcar.` : only?.beats || only?.hint ? `${only.hint ?? `Vence ${UNITS[only.beats].name}`}.` : ''}</p>`;
   }
 
   // partida guiada: o objetivo atual no topo, e game.tip diz ao mapa o que apontar
-  let lit = null;
+  let glow = null;
   function updateGuide() {
     const { w } = game, step = STEPS[w.guide], el = $('guide');
     game.tip = step?.aim(w, game.sel) ?? null;
@@ -331,11 +331,11 @@ export function createHud(game, actions) {
       if (html !== guideKey) { guideKey = html; el.innerHTML = html; }
     }
     const to = game.tip?.button ? document.querySelector(game.tip.button) : null;
-    if (to === lit) return;
-    lit?.classList.remove('here');
+    if (to === glow) return;
+    glow?.classList.remove('here');
     to?.classList.add('here');
     to?.scrollIntoView({ block: 'nearest', inline: 'center' }); // no celular a fila de tropas rola
-    lit = to;
+    glow = to;
   }
   $('guide').onclick = () => { if (game.tip) actions.look(game.tip.x, game.tip.y); $('guide').blur(); };
 
