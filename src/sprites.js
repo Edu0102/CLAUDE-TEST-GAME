@@ -1028,9 +1028,26 @@ const LEGS = {
   attack: ['..PP.Pp...', '.PP...Pp..', '.OO...OO..'],
 };
 
-export function unitSprite(type, owner, frame, flip) {
-  return memo(`${type},${owner},${frame},${flip ? 1 : 0}`, () => {
-    const [b, ax, ay] = (type === 'ship' ? shipPix : manPix)(type, clanRamp(owner), frame);
+// Experiência à mostra no próprio desenho: chifres maiores, cortes e arma enfeitada. Guerreiro leva um corte e um
+// enfeite; veterano, dois de cada. look (0 a 26, ver lookOf) sorteia o formato do chifre, os cortes e os enfeites.
+// Encaixe dos chifres no elmo [linha, esquerda, direita] e cortes [rosto, peito], em pontos a partir do canto de BODY
+const HORNS = [ // o da direita; o da esquerda é o espelho. Guerreiro e veterano
+  [['..t', '.nt', 'nnm', 'nm.'], ['...t', '...t', '..nt', '.nnm', 'nnnm', 'nnm.']], // erguidos
+  [['....t', '...nt', 'nnnnm', 'nnm..'], ['.....t', '....nt', '..nnnm', 'nnnnm.', 'nnm...']], // abertos
+  [['.nn.', 'nmnt', 'n..t', '..t.'], ['.nnn.', 'nnmnn', 'nm..n', 'n..tn', '...t.']], // de carneiro
+];
+const MARKS = {
+  axe: { horn: [2, 1, 7], face: [[3, 5], [3, 6], [4, 7]], chest: [7, 9] },
+  spear: { horn: [4, 1, 7], face: [[3, 6], [3, 7], [4, 8]], chest: [5, 9] },
+  bow: { horn: [2, 0, 8], face: [[4, 5], [4, 6], [5, 7]], chest: [5, 9] },
+  shield: { horn: [3, 1, 8], face: [[3, 5], [3, 6], [4, 7]], chest: [2, 9] },
+  dane: { horn: [3, 1, 8], face: [[4, 5], [4, 6], [5, 7]], chest: [6, 9] },
+  skadi: { horn: [2, 3, 10], face: [[5, 3], [5, 4], [6, 5]], chest: [6, 9] },
+};
+
+export function unitSprite(type, owner, frame, flip, rank = 0, look = 0) {
+  return memo(`${type},${owner},${frame},${flip ? 1 : 0},${rank},${look}`, () => {
+    const [b, ax, ay] = (type === 'ship' ? shipPix : manPix)(type, clanRamp(owner), frame, rank, look);
     if (flip) b.flip();
     return b.sprite(flip ? b.w - 1 - ax : ax, ay);
   });
@@ -1081,11 +1098,17 @@ export function stainSprite(big, look) {
   });
 }
 
-function manPix(type, c, frame) {
+function manPix(type, c, frame, rank, look) {
+  const has = (n, i) => (rank === 2 ? i !== n % 3 : rank === 1 && i === n % 3);
+  const cut = (i) => has(Math.floor(look / 3), i), gilt = (i) => has(Math.floor(look / 9), i);
+  const wrap = gilt(0), inlay = gilt(1), ribbon = gilt(2); // cabo com voltas de ouro, lâmina dourada, fitas do clã
+  const haft = (x, y) => (wrap && (y + (x >> 1)) % 4 < 2 ? GOLD[3] : WOOD[4]);
+  const edge = inlay ? GOLD[3] : STEEL[2];
+  let neck; // onde a lâmina encontra o cabo: dali pendem as fitas
   const b = new Pix(38, 32), ax = 18, F = 28, hit = frame === 'attack', aiming = hit || frame === 'draw1' || frame === 'draw2' || frame === 'loose';
   const beard = BEARD[type];
   const key = {
-    n: CREAM[3], h: STEEL[2], H: STEEL[4], k: STEEL[1], G: GOLD[3], g: GOLD[1], S: SKIN[2], e: INK, B: beard[2], b: beard[1],
+    n: rank ? null : CREAM[3], h: STEEL[2], H: STEEL[4], k: STEEL[1], G: GOLD[3], g: GOLD[1], S: SKIN[2], e: INK, B: beard[2], b: beard[1],
     F: '#a58a6c', f: '#735a4b', C: c[2], c: c[1], L: c[3], W: WOOD[1], w: WOOD[0], M: STEEL[2], m: STEEL[1], Q: WOOD[3], q: WOOD[1],
     P: '#5c5468', p: '#423c51', O: WOOD[2], o: WOOD[1],
   };
@@ -1095,37 +1118,48 @@ function manPix(type, c, frame) {
   if (type === 'bow' || type === 'skadi') { // aljava
     b.rect(x - 1 + lean, y + 7, 2, 6, WOOD[3]); b.rect(x - 1 + lean, y + 5, 1, 2, CREAM[4]); b.set(x + lean, y + 6, c[3]);
   }
-  b.art(x + lean - (type === 'skadi' ? 2 : 0), y, BODY[type], key);
+  const bx0 = x + lean - (type === 'skadi' ? 2 : 0), marks = MARKS[type];
+  b.art(bx0, y, BODY[type], key);
+  if (rank) {
+    if (cut(0)) for (const [i, j] of marks.face) b.set(bx0 + i, y + j, FIRE[0]);
+  }
+  const bare = b.d.slice(); // sem a arma, para o chifre saber onde a cobre
   const hx = ax + 5 + lean, hy = y + 10;
   if (type === 'axe') {
     if (hit) {
-      b.line(hx - 1, hy, hx + 6, hy - 1, WOOD[4]);
-      b.art(hx + 4, hy - 1, ['kHk', 'HHH', 'HHH', '.H.'], { H: STEEL[4], k: STEEL[2] });
+      neck = [hx + 3, hy + 1];
+      b.line(hx - 1, hy, hx + 6, hy - 1, haft);
+      b.art(hx + 4, hy - 1, ['kHk', 'HHH', 'HHH', '.H.'], { H: STEEL[4], k: edge });
     } else {
-      b.line(hx, hy + 3, hx + 1, hy - 9, WOOD[4]);
-      b.art(hx + 1, hy - 10, ['.HH.', 'hHHH', 'hHHH', '.HH.', '..H.'], { H: STEEL[4], h: STEEL[2] });
+      neck = [hx + 1, hy - 5];
+      b.line(hx, hy + 3, hx + 1, hy - 9, haft);
+      b.art(hx + 1, hy - 10, ['.HH.', 'hHHH', 'hHHH', '.HH.', '..H.'], { H: STEEL[4], h: edge });
     }
     shield(b, x + 1 + lean, y + 11, 3.6, c);
   } else if (type === 'shield') { // machadinha atrás, escudo cobrindo quase o corpo todo
-    if (hit) { b.line(hx - 1, hy - 1, hx + 5, hy - 2, WOOD[4]); b.art(hx + 4, hy - 3, ['HH', 'HH', 'hH', '.h'], { H: STEEL[4], h: STEEL[2] }); }
-    else { b.line(x, hy + 3, x - 1, y + 2, WOOD[4]); b.art(x - 4, y, ['HHh', 'HHh', 'Hh.'], { H: STEEL[4], h: STEEL[2] }); }
+    if (hit) { neck = [hx + 3, hy - 1]; b.line(hx - 1, hy - 1, hx + 5, hy - 2, haft); b.art(hx + 4, hy - 3, ['HH', 'HH', 'hH', '.h'], { H: STEEL[4], h: edge }); }
+    else { const out = rank && rank + 2; neck = [x - 2 - out, y + 4]; b.line(x, hy + 3, x - 1 - out, y + 2, haft); b.art(x - 4 - out, y, ['HHh', 'HHh', 'Hh.'], { H: STEEL[4], h: edge }); } // o machado abre espaço para o chifre
     shield(b, x + 6 + lean * 2, y + 11, 5.2, c);
   } else if (type === 'dane') { // cabo longo nas duas mãos, sem escudo
     if (hit) {
-      b.line(hx - 6, hy + 2, hx + 9, hy - 2, WOOD[4]);
-      b.art(hx + 7, hy - 3, ['.hHh..', 'hHHHh.', 'HHHHHH', 'HHHHHH', '.HHHH.'], { H: STEEL[4], h: STEEL[2] });
+      neck = [hx + 5, hy];
+      b.line(hx - 6, hy + 2, hx + 9, hy - 2, haft);
+      b.art(hx + 7, hy - 3, ['.hHh..', 'hHHHh.', 'HHHHHH', 'HHHHHH', '.HHHH.'], { H: STEEL[4], h: edge });
     } else {
-      b.line(hx - 4, F - 3, hx + 3, y - 5, WOOD[4]);
-      b.art(hx + 3, y - 7, ['..HH.', 'hHHHH', 'hHHHH', 'hHHHH', '..HHH', '...H.'], { H: STEEL[4], h: STEEL[2] });
+      neck = [hx + 3, y];
+      b.line(hx - 4, F - 3, hx + 3, y - 5, haft);
+      b.art(hx + 3, y - 7, ['..HH.', 'hHHHH', 'hHHHH', 'hHHHH', '..HHH', '...H.'], { H: STEEL[4], h: edge });
     }
     b.set(hx - 3, hy + 2, SKIN[2]);
   } else if (type === 'spear') {
     if (hit) {
-      b.line(ax - 7, hy + 1, ax + 14, hy - 2, WOOD[4]);
-      b.art(ax + 13, hy - 4, ['HH..', 'HHHH', 'hh..'], { H: STEEL[4], h: STEEL[2] });
+      neck = [ax + 11, hy];
+      b.line(ax - 7, hy + 1, ax + 14, hy - 2, haft);
+      b.art(ax + 13, hy - 4, ['HH..', 'HHHH', 'hh..'], { H: STEEL[4], h: edge });
     } else {
-      b.line(hx + 1, F - 1, hx + 1, y - 3, WOOD[4]);
-      b.art(hx, y - 8, ['.H.', '.H.', 'HHh', 'HHh', '.h.', 'LLL'], { H: STEEL[4], h: STEEL[2], L: c[3] });
+      neck = [hx + 2, y - 2];
+      b.line(hx + 1, F - 1, hx + 1, y - 3, haft);
+      b.art(hx, y - 8, ['.H.', '.H.', 'HHh', 'HHh', '.h.', 'LLL'], { H: STEEL[4], h: edge, L: c[3] });
     }
   } else if (type === 'skadi') { // arco de teixo maior que ele; puxado, as pontas vergam e a corda vai até o queixo
     const [pull, bend, tall] = { draw1: [4, 6, 11], draw2: [9, 8, 10], attack: [14, 10, 9] }[frame] ?? [0, 5, 11];
@@ -1135,7 +1169,8 @@ function manPix(type, c, frame) {
       if (pull > 5 || frame === 'loose') { b.rect(ax - 8, my, 7, 3, c[2]); b.rect(ax - 8, my + 2, 7, 1, c[1]); }
     }
     const limb = (j) => Math.round(grip - bend * (j / tall) ** 2);
-    for (let j = -tall; j < tall; j++) for (const [o, k] of [[0, 4], [-1, 2]]) b.line(limb(j) + o, my + j, limb(j + 1) + o, my + j + 1, WOOD[Math.abs(j) < 2 ? 1 : k]);
+    for (let j = -tall; j < tall; j++) for (const [o, k] of [[0, 4], [-1, 2]]) b.line(limb(j) + o, my + j, limb(j + 1) + o, my + j + 1, inlay && Math.abs(j + 0.5) > tall - 3 ? GOLD[k] : wrap && Math.abs(j) % 4 === 3 ? GOLD[3] : WOOD[Math.abs(j) < 2 ? 1 : k]);
+    neck = [grip + 1, my + 3];
     b.line(tip, my - tall, nock, my, CREAM[3]); b.line(nock, my, tip, my + tall, CREAM[3]);
     if (pull) { // flecha comprida
       b.line(nock, my, grip + 3, my, CREAM[4]); b.rect(nock + 1, my - 1, 3, 1, c[3]); b.rect(nock + 1, my + 1, 3, 1, c[3]);
@@ -1145,12 +1180,32 @@ function manPix(type, c, frame) {
     b.rect(grip - 1, my + (pull ? 1 : 0), 2, 2, SKIN[2]);
   } else {
     const bx = hx + 1, pull = hit ? 4 : 0;
-    for (let j = -7; j <= 7; j++) b.set(bx + Math.round(4 * Math.sqrt(1 - (j / 7.4) ** 2)), hy - 1 + j, WOOD[Math.abs(j) < 2 ? 2 : 4]);
+    for (let j = -7; j <= 7; j++) b.set(bx + Math.round(4 * Math.sqrt(1 - (j / 7.4) ** 2)), hy - 1 + j, inlay && Math.abs(j) > 4 ? GOLD[3] : wrap && Math.abs(j) % 3 === 2 ? GOLD[3] : WOOD[Math.abs(j) < 2 ? 2 : 4]);
+    neck = [bx + 4, hy + 1];
     b.line(bx, hy - 7, bx - pull, hy - 1, CREAM[3]); b.line(bx - pull, hy - 1, bx, hy + 5, CREAM[3]);
     if (hit) { b.line(bx - 4, hy - 1, bx + 5, hy - 1, CREAM[4]); b.set(bx + 6, hy - 1, STEEL[4]); b.set(bx + 5, hy - 2, STEEL[2]); b.set(bx + 5, hy, STEEL[2]); }
   }
   if (type !== 'skadi') b.set(hx - (type === 'bow' && hit ? 3 : 0), hy, SKIN[2]);
   if (type !== 'skadi') b.set(hx, hy - (type === 'bow' ? 1 : 0), SKIN[2]);
+  if (rank) { // o chifre passa na frente da arma, com contorno só sobre ela: no elmo ele nasce sem emenda
+    const horn = HORNS[look % 3][rank - 1], [row, left, right] = marks.horn, bone = { n: CREAM[3], m: CREAM[1], t: CREAM[4] };
+    const top = y + row - horn.length + 1, n = horn[0].length, h = new Pix(b.w, b.h);
+    h.art(bx0 + right, top, horn, bone);
+    h.art(bx0 + left - n + 1, top, horn.map((r) => [...r].reverse().join('')), bone);
+    if (rank === 2) for (const px of [left, right]) h.set(bx0 + px, y + row, GOLD[3]);
+    const own = h.d.slice();
+    h.outline();
+    h.d.forEach((v, i) => { if (own[i] || (v && b.d[i] !== bare[i])) b.d[i] = v; });
+  }
+  const gash = (gx, gy, n) => { for (let i = 0; i < n; i++) { b.set(gx - i, gy + i, INK); b.set(gx - i + 1, gy + i, CREAM[4]); } };
+  if (cut(1)) gash(bx0 + marks.chest[0], y + marks.chest[1], 3);
+  // golpe no escudo; quem não tem escudo leva uma atadura no braço
+  if (cut(2)) {
+    if (type === 'shield') gash(x + 8 + lean * 2, y + 8, 6);
+    else if (type === 'axe') gash(x + 2 + lean, y + 9, 4);
+    else { b.rect(bx0 + (type === 'skadi' ? 0 : 1), y + 9, 2, 2, CREAM[4]); b.set(bx0 + (type === 'skadi' ? 1 : 2), y + 10, FIRE[0]); }
+  }
+  if (ribbon) for (const [i, j, k] of [[0, 0, 4], [0, 1, 3], [1, 1, 3], [0, 2, 2], [1, 2, 3], [1, 3, 2]]) b.set(neck[0] + i, neck[1] + j, c[k]);
   b.outline();
   if (hit && (type === 'axe' || type === 'dane')) b.under(() => { // rastro do golpe
     for (let a = -1.35; a < 0.1; a += 0.05) for (const r of [10, 11]) b.set(ax + 3 + Math.cos(a) * r, hy + 1 + Math.sin(a) * r, r === 10 ? 0x99f2f6f2 : 0xddf2f6f2);
