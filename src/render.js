@@ -5,6 +5,8 @@ import { maxHp } from './sim.js';
 import { settings } from './settings.js';
 import { relation } from './diplomacy.js';
 import { statsOf, nextTower } from './towers.js';
+import { HALL } from './hall.js';
+import { clock } from './hud.js';
 import { FIRE } from './fire.js';
 import { housesOf, fallen, PLUNDER } from './plunder.js';
 import { makeFlames, burn, still, strength } from './flames.js';
@@ -13,13 +15,14 @@ import { wear, stick, stuck } from './scars.js';
 import * as art from './sprites.js';
 
 const WORLD_W = W * TILE, WORLD_H = H * TILE;
-const TOP = [36, 42, 50, 58]; // altura do nome acima de cada nível de cidade
+const tierOf = (t) => (t.hall ? 4 : t.level); // o Grande Salão é o quinto desenho da cidade
+const TOP = [36, 42, 50, 58, 62]; // altura do nome acima de cada nível de cidade
 const DAY = 480; // segundos por ciclo de luz
 const PANEL = 70; // centraliza na área livre acima do painel
 const MINE = { iron: '#e0704a', timber: '#c98f4e', fertile: '#ffd84a', silver: '#dff4ff' };
 const VEIL = [255, 125, 0]; // opacidade da névoa: nunca visto, já visto, à vista
 const RISE = 2.4; // segundos de obra quando a cidade sobe de nível ou ganha uma casa
-const YARD = { town: [-26, 24, 4, 17], house: [0, 30, 3, 14], tower: [-17, 12, 3, 15] };
+const YARD = { town: [-26, 24, 4, 17], hall: [-35, 24, 5, 17], house: [0, 30, 3, 14], tower: [-17, 12, 3, 15] };
 const HIGH = [10, 74, 80, 84]; // altura da barra de vida em cada nível de torre // andaime: esquerda, chão, postes e vão entre eles
 // pés das labaredas em cada construção, da primeira a pegar fogo à última
 const FLAMES = { town: [[-12, 2], [11, -4], [-2, -12], [20, 8], [-22, 10]], tower: [[-5, 6], [5, -8], [0, -24]], altar: [[-8, 0], [8, 0], [0, -12]], house: [[0, 0]], man: [[0, -2]] };
@@ -580,7 +583,7 @@ export function createRenderer(canvas, overlay) {
       for (let i = t.houses ?? n; i < n; i++) onEvent({ type: 'house', plot: t.plots[i], x: t.plots[i][0] + 1, y: t.plots[i][1] + 1 });
       t.houses = n;
       if (!seen(t.x, t.y, 9)) continue;
-      const work = works.get(real(t)), p = work?.level === t.level ? progress(work) : 1;
+      const work = works.get(real(t)), p = work?.level === t.level ? progress(work) : 1, tier = tierOf(t);
       t.plots.forEach((plot, i) => {
         const [x, y] = plot, look = i === t.plots.length - 1 ? 4 : (i + t.id) % 4, at = { x: x * TILE, y: y * TILE, z: (y + 2) * TILE - 2 };
         const field = art.plotSprite(look, toil(time, look === 2 ? 3 : 8, i * 5 + t.id));
@@ -593,7 +596,8 @@ export function createRenderer(canvas, overlay) {
       const beat = calm.matches ? 0 : Math.floor(time * 6 + t.id * 1.37) % art.BEATS;
       const frac = t.hp / maxHp(t), hurt = wear(frac), arrows = stuck(scars.get(real(t)) ?? [], frac);
       if (arrows.length) scars.set(real(t), arrows); else scars.delete(real(t));
-      items.push({ s: art.townSprite(t.level, t.owner, beat, hurt), arrows, level: t.level, p, old: p < 1 && art.townSprite(t.level - 1, t.owner, beat, hurt), yard: YARD.town, x: t.x * TILE, y: t.y * TILE, z: (t.y + 1.5) * TILE, flash: world.time - t.hurt < 0.07 });
+      const q = t.hall?.work ? 1 - t.hall.work / HALL.time : p;
+      items.push({ s: art.townSprite(tier, t.owner, beat, hurt), arrows, level: tier, p: q, old: q < 1 && art.townSprite(tier - 1, t.owner, beat, hurt), yard: tier === 4 ? YARD.hall : YARD.town, x: t.x * TILE, y: t.y * TILE, z: (t.y + 1.5) * TILE, flash: world.time - t.hurt < 0.07 });
       if (!t.real) {
         const part = t.fire / FIRE.max, houses = Math.floor(part * n);
         flames(items, t, FLAMES.town, t.x * TILE, t.y * TILE, (t.y + 1.5) * TILE + 0.1, part, dt);
@@ -713,7 +717,7 @@ export function createRenderer(canvas, overlay) {
       const top = u.y * TILE - (u.hp >= u.maxHp && !selected.has(u) && u !== hover ? 23 : 27);
       for (let i = u.rank; i--;) chevron(u.x * TILE, top - i * 3);
     }
-    for (const t of allTowns) if (seen(t.x, t.y, 4) && (t.hp < maxHp(t) - 1 || real(t) === hover || selected.has(real(t)))) bar(t.x * TILE, t.y * TILE - TOP[t.level], 40, t.hp / maxHp(t), hp(t));
+    for (const t of allTowns) if (seen(t.x, t.y, 4) && (t.hp < maxHp(t) - 1 || real(t) === hover || selected.has(real(t)))) bar(t.x * TILE, t.y * TILE - TOP[tierOf(t)], 40, t.hp / maxHp(t), hp(t));
 
     for (const t of world.towns) if (seen(t.x, t.y, 9)) for (const h of t.huts) if (h.hp > 0 && h.hp < h.maxHp && (!fog || fog.sees(h.x, h.y))) bar(h.x * TILE, h.y * TILE - 24, 18, h.hp / h.maxHp, hp(h));
     plunder(state, allUnits, allTowns, dt, time);
@@ -780,7 +784,8 @@ export function createRenderer(canvas, overlay) {
     for (const t of towns()) {
       if (!seen(t.x, t.y, 5)) continue;
       const [x, y] = toScreen(t.x, t.y);
-      label(t.name, x, y - (TOP[t.level] + 5) * view.zoom, t.owner < 0 ? '#e4dcc2' : `color-mix(in srgb, ${clanOf(t.owner).color}, white 45%)`, view.zoom > 1 ? 14 : 11);
+      if (t.hall) label(clock(Math.ceil(t.hall.work || t.hall.hold)), x, y - (TOP[4] + 5) * view.zoom - 16, '#ffe08a', 16);
+      label(t.name, x, y - (TOP[tierOf(t)] + 5) * view.zoom, t.owner < 0 ? '#e4dcc2' : `color-mix(in srgb, ${clanOf(t.owner).color}, white 45%)`, view.zoom > 1 ? 14 : 11);
     }
     for (const { site, kind, rich } of isles()) {
       if (view.zoom < 1.5 || !seen(site.x, site.y)) continue;
@@ -815,6 +820,7 @@ export function createRenderer(canvas, overlay) {
     // prata no mar pisca no minimapa
     if (time % 0.8 < 0.5) for (const e of [...units().filter((u) => u.type === 'ship' && u.loot), ...world.chests.filter((c) => !fog || fog.sees(c.x, c.y))]) { m.fillStyle = '#ffffff'; m.fillRect((e.x | 0) - 1, (e.y | 0) - 1, 4, 4); }
     for (const t of towns()) {
+      if (t.hall) { m.fillStyle = '#ffe08a'; m.fillRect(t.tx - 5, t.ty - 5, 11, 11); }
       m.fillStyle = '#10182a';
       m.fillRect(t.tx - 3, t.ty - 3, 7, 7);
       m.fillStyle = clanOf(t.owner).color;

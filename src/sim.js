@@ -17,6 +17,7 @@ import { PANIC, burning, panic } from './panic.js';
 import { credit, prowess, tickDrill } from './veterans.js';
 import { initPlunder, tickPlunder, startRaid, raid, haven, stow, spill, wreck, burden } from './plunder.js';
 import { statsOf, initTowers, towerHp, tickWorks, raze, inherit } from './towers.js';
+import { tickHalls, fellHall } from './hall.js';
 
 export const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
 const TOWN_RANGE = 6.5;
@@ -35,7 +36,7 @@ export function createWorld(seed) {
     const level = t.owner === NEUTRAL && i % 3 === 0 ? 1 : 0;
     return {
       ...t, id: w.nextId++, kind: 'town', tx: t.x, ty: t.y, x: t.x + 0.5, y: t.y + 0.5,
-      level, grow: 0, focus: 'eco', hp: LEVELS[level].hp, queue: [], progress: 0, rally: null, cd: 0, lastHit: -99, fire: 0,
+      level, grow: 0, focus: 'eco', hp: LEVELS[level].hp, queue: [], progress: 0, rally: null, cd: 0, lastHit: -99, fire: 0, hall: null,
     };
   });
   for (const t of w.towns) {
@@ -431,6 +432,7 @@ function capture(w, t, by) {
   Object.assign(t, { owner: by, level: Math.max(0, t.level - 1), grow: 0, queue: [], progress: 0, rally: null, focus: 'eco', fire: 0 });
   t.hp = maxHp(t) * 0.45;
   inherit(w, t, by, from);
+  fellHall(w, t, from, by);
   updateBonus(w);
   if (w.clans[by]) w.clans[by].stats.captured++;
   w.events.push({ type: 'capture', x: t.x, y: t.y, town: t, from, by });
@@ -735,6 +737,7 @@ export function tick(w) {
   w.clans.forEach((c, o) => { if (c.alive) c.silver += income(w, o) * c.boost * DT; });
   for (const t of w.towns) tickTown(w, t);
   for (const t of w.towers) tickTower(w, t);
+  tickHalls(w);
   if (Math.round(w.time / DT) % 4 === 0) tickStealth(w);
   tickFolk(w);
   const fires = burning(w);
