@@ -90,7 +90,7 @@ Cada tropa ganha experiência. O próprio desenho mostra o nível, e cada uma sa
 
 | Nível | Na tela | Como chega | Ganha |
 |---|---|---|---|
-| Recruta | sem marcas | ao nascer | – |
+| Recruta | sem cortes nem enfeites | ao nascer | – |
 | Guerreiro | chifres, um corte e um enfeite na arma | 2 abates, ou 3 minutos parada e fora de combate perto de uma cidade sua com foco Militar | +10% de vida e dano |
 | Veterano | chifres maiores, dois cortes e dois enfeites | 5 abates | +20% de vida e dano |
 
