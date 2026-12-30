@@ -29,6 +29,7 @@
     tropas: () => ['axe', 'spear', 'bow', 'dane', 'shield', 'skadi'].flatMap((t) => [...frames.map((f) => big(6, S.unitSprite(t, 0, f))), ...(t === 'skadi' ? ['draw1', 'draw2', 'loose'].map((f) => big(6, S.unitSprite(t, 0, f))) : []), big(6, S.unitSprite(t, 1, 'idle', true)), ...owners.map((o) => big(2, S.unitSprite(t, o, 'idle')))]),
     navios: () => [...frames.map((f) => big(4, S.unitSprite('ship', 0, f))), ...owners.map((o) => big(3, S.unitSprite('ship', o, 'idle', o % 2)))],
     cidades: () => [...range(4).map((l) => big(4, S.townSprite(l, 0))), ...owners.slice(1).flatMap((o) => range(4).map((l) => big(2, S.townSprite(l, o))))],
+    estragos: () => range(4).flatMap((l) => range(4).map((e) => big(4, S.townSprite(l, 0, 0, e)))),
     torres: () => [...range(4).map((l) => big(5, S.towerSprite(l, 0))), ...owners.map((o) => big(5, S.altarSprite(o))), ...['altar', 'odin', 'freyr', 'tyr', 'thor', 'corvo', 'lobo', 'urso', 'serpente', 'formation'].map((n) => big(6, S.iconSprite(n))), ...owners.slice(1).flatMap((o) => range(3).map((l) => big(3, S.towerSprite(l + 1, o))))],
     animacoes: () => range(4).flatMap((l) => range(S.BEATS).map((f) => big(4, S.townSprite(l, l, f)))),
     trabalho: () => { // quadros em movimento; ?f=3 congela em um quadro

@@ -9,6 +9,7 @@ import { FIRE } from './fire.js';
 import { housesOf, fallen, PLUNDER } from './plunder.js';
 import { makeFlames, burn, still, strength } from './flames.js';
 import { RITES, WARN } from './rituals.js';
+import { wear, stick, stuck } from './scars.js';
 import * as art from './sprites.js';
 
 const WORLD_W = W * TILE, WORLD_H = H * TILE;
@@ -73,6 +74,7 @@ export function createRenderer(canvas, overlay) {
   let world, terrain, scenery, mini, shake = 0, fog = null, veil, haze, mist;
   let wet = 0, gust = 0, soak = 0, damp; // 0 a 1: quanto aparece agora de chuva, vento e chão molhado
   let bits = [], ghosts = [], marks = [], stains = [], sacks = []; // sacks: prata voando de um lugar a outro
+  let scars = new Map(); // cidade -> flechas cravadas nela
   const RED = ['#8f1f28', '#b52a2c', '#d8413a'];
   let works = new Map(); // cidade ou lote -> obra em andamento { level, at }
   const STAIN_LIFE = 40; // segundos até a mancha sumir
@@ -167,6 +169,7 @@ export function createRenderer(canvas, overlay) {
     marks = [];
     stains = [];
     works = new Map();
+    scars = new Map();
     terrain = art.buildTerrain(w.map);
     damp = art.buildWet(w.map);
     wet = gust = soak = 0;
@@ -206,6 +209,11 @@ export function createRenderer(canvas, overlay) {
     if (fog && e.x !== undefined && !fog.sees(e.x, e.y)) return;
     const body = e.type === 'hit' ? e.target : e.type === 'death' ? e.unit : e.type === 'slain' ? e.folk : null;
     if (body && body.kind !== 'town' && body.kind !== 'tower' && body.kind !== 'hut' && body.type !== 'ship') bleed(e, e.type !== 'hit');
+    if (e.type === 'hit' && e.target.kind === 'town' && e.from.unit) {
+      const t = e.target, u = e.from.unit;
+      if (!scars.has(t)) scars.set(t, []);
+      stick(scars.get(t), t.hp / maxHp(t), { big: u.type === 'skadi', owner: e.from.owner, dir: u.x < t.x ? -1 : 1, u: Math.random(), v: Math.random(), s: Math.random() });
+    }
     if (e.type === 'hit') burst(e.x, e.y, solid(e.target) ? 4 : 3, solid(e.target) ? ['#b98a52', '#7d5a3a', '#d9c08c'] : e.target.type === 'ship' ? ['#a9733f', '#e8d4a0'] : [settings.blood ? '#c9412f' : '#b8ab8c', '#f6e3b8'], 34, 0.35);
     else if (e.type === 'death') {
       const u = e.unit;
@@ -583,7 +591,9 @@ export function createRenderer(canvas, overlay) {
         items.push({ s: art.houseSprite(look, t.level), old, p: q < 1 ? q : p, yard: YARD.house, ...at, smoke: !old && Math.random() < 0.012 });
       });
       const beat = calm.matches ? 0 : Math.floor(time * 6 + t.id * 1.37) % art.BEATS;
-      items.push({ s: art.townSprite(t.level, t.owner, beat), p, old: p < 1 && art.townSprite(t.level - 1, t.owner, beat), yard: YARD.town, x: t.x * TILE, y: t.y * TILE, z: (t.y + 1.5) * TILE, flash: world.time - t.hurt < 0.07 });
+      const frac = t.hp / maxHp(t), hurt = wear(frac), arrows = stuck(scars.get(real(t)) ?? [], frac);
+      if (arrows.length) scars.set(real(t), arrows); else scars.delete(real(t));
+      items.push({ s: art.townSprite(t.level, t.owner, beat, hurt), arrows, level: t.level, p, old: p < 1 && art.townSprite(t.level - 1, t.owner, beat, hurt), yard: YARD.town, x: t.x * TILE, y: t.y * TILE, z: (t.y + 1.5) * TILE, flash: world.time - t.hurt < 0.07 });
       if (!t.real) {
         const part = t.fire / FIRE.max, houses = Math.floor(part * n);
         flames(items, t, FLAMES.town, t.x * TILE, t.y * TILE, (t.y + 1.5) * TILE + 0.1, part, dt);
@@ -620,6 +630,7 @@ export function createRenderer(canvas, overlay) {
       if (i.site) i.s = art.resourceSprite(...i.site, toil(time, 8, i.x));
       if (i.old) raise(i); else put(i.s, i.x, i.y);
       if (i.flash) g.drawImage(silhouette(i.s.canvas), Math.round(i.x) - i.s.ax, Math.round(i.y) - i.s.ay);
+      if (i.arrows && !i.old) for (const a of i.arrows) { const [x, y] = art.skinSpot(i.level, a); put(art.stuckSprite(a.big, a.owner, a.dir), Math.round(i.x) + x, Math.round(i.y) + y); }
       if (i.smoke) bits.push({ x: i.x + 9, y: i.y + 2, vx: 4, vy: -9, g: 0, t: 0, life: 2.4, c: '#c9ccd2', s: 2, smoke: true });
     }
 

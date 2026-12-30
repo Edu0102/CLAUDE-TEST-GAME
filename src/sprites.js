@@ -305,13 +305,74 @@ function logs(b, x, y, n = 3) {
 }
 
 // ---------------------------------------------------------------- cidades
-export function townSprite(level, owner, frame = 0) {
-  return memo(`town${level},${owner},${frame}`, () => {
+// wear: estrago à mostra, de 0 a 3
+export function townSprite(level, owner, frame = 0, wear = 0) {
+  return memo(`town${level},${owner},${frame},${wear}`, () => {
     const b = new Pix(80, 96), c = clanRamp(owner), X = 40, F = 87;
     [camp, village, hall, fortress][level](b, c, X, F, frame);
+    BREACH[level].slice(0, wear * 2).forEach(([x, y, r], i) => breach(b, X + x, F + y, r, i));
     b.outline();
+    if (wear) rubble(b, X, F, wear);
     b.under(() => b.ell(X + 3, F - 4, 31, 7, SHADOW));
     return b.sprite(X, F - 24);
+  });
+}
+
+// rombos de cada nível, dois por passo de estrago: [x, y, raio] a partir do meio do chão
+const BREACH = [
+  [[-14, -29, 3], [18, -17, 3], [-6, -36, 3], [11, -22, 3], [-15, -37, 3], [20, -24, 2.5]],
+  [[-8, -29, 4], [6, -25, 3.5], [18, -27, 3.5], [-18, -24, 3], [2, -33, 4], [-12, -12, 3]],
+  [[-9, -42, 4], [9, -36, 4], [-19, -32, 3], [11, -49, 4], [18, -32, 3.5], [-10, -50, 4]],
+  [[-20, -17, 3], [9, -45, 4], [19, -42, 3], [-8, -52, 4], [21, -20, 3.5], [-19, -44, 3]],
+];
+// rombo: breu dentro, borda lascada em cima e uma viga partida atravessada; nunca passa do que já está pintado
+function breach(b, cx, cy, r, seed) {
+  const on = (x, y, c) => { if (b.get(Math.round(x), Math.round(y))) b.set(x, y, c); };
+  const R = Math.ceil(r + 2);
+  for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
+    const d = Math.hypot(x / 1.25, y) - (rnd(x + seed * 17, y + 40, 77) - 0.5) * 1.8;
+    if (d < r - 0.8) on(cx + x, cy + y, INK);
+    else if (d < r + 0.4) on(cx + x, cy + y, y < 0 ? WOOD[0] : WOOD[4]);
+  }
+  const dir = seed % 2 ? 1 : -1;
+  for (let i = -r; i <= r; i++) on(cx + i * dir, cy + Math.round(i * 0.6), WOOD[2]);
+  // rachaduras que saem do rombo
+  for (let i = 1; i < 4; i++) { on(cx + dir * (r + i), cy + r - 1 + i, WOOD[0]); on(cx - dir * (r - 1 + (i >> 1)), cy - r - i + 1, WOOD[0]); }
+}
+// tábuas e pedras caídas na frente
+function rubble(b, X, F, wear) {
+  b.stamp((t) => {
+    for (let i = 0; i < wear * 3; i++) {
+      const x = X - 25 + rnd(i, 5, 31) * 48, y = F + rnd(i, 6, 31) * 4, w = 2 + Math.round(rnd(i, 7, 31) * 3);
+      t.rect(x, y, w, 1, i % 3 ? WOOD[4] : STONE[3]); t.rect(x, y + 1, w, 1, i % 3 ? WOOD[2] : STONE[1]);
+    }
+  });
+}
+// onde uma flecha pode cravar em cada nível: telhados e paredes, [x, y, largura, altura] a partir do meio do chão
+const FACES = [
+  [[-17, -36, 14, 12], [9, -23, 13, 10]],
+  [[-18, -33, 36, 12], [-18, -33, 36, 12], [-17, -16, 12, 6], [6, -16, 12, 6]],
+  [[-14, -48, 11, 16], [4, -48, 11, 16], [-14, -18, 9, 7], [6, -18, 9, 7], [-23, -33, 6, 8], [17, -33, 6, 8]],
+  [[-11, -56, 9, 14], [3, -56, 9, 14], [-25, -24, 9, 20], [16, -24, 9, 20], [-14, -15, 8, 12], [8, -15, 7, 12]],
+];
+// u, v, s de 0 a 1 escolhem o lugar; devolve [x, y] a partir da âncora do desenho da cidade
+export function skinSpot(level, { u, v, s }) {
+  const [x, y, w, h] = FACES[level][Math.floor(s * FACES[level].length)];
+  return [Math.round(x + u * w), Math.round(y + v * h) + 24];
+}
+// flecha cravada: a ponta some na parede e a haste sai para o lado e para cima, de onde veio.
+// Âncora no furo; dir 1 inclina para a direita. A da Guarda Skadi é maior, com penas na cor do clã
+export function stuckSprite(big, owner, dir) {
+  return memo(`stuck${big},${big && owner},${dir}`, () => {
+    const b = new Pix(27, 20), X = 13, Y = 16, n = big ? 10 : 6, c = clanRamp(owner);
+    const dot = (t, i, down, color) => t.set(X + dir * i, Y - Math.round(i * 0.8) + down, color);
+    const draw = (t) => {
+      for (let i = 0; i < n; i++) dot(t, i, 0, i < n - (big ? 5 : 2) ? WOOD[4] : big ? c[3] : CREAM[4]);
+      if (big) for (let i = n - 5; i < n; i++) { dot(t, i, -1, c[4]); dot(t, i, 1, c[2]); }
+    };
+    // a comum leva só sombra por baixo: com contorno, várias juntas viram um borrão
+    if (big) b.stamp(draw); else { for (let i = 0; i < n; i++) dot(b, i, 1, INK); draw(b); }
+    return b.sprite(X, Y);
   });
 }
 

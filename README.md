@@ -55,6 +55,10 @@ Cada cidade tem 2 lugares para uma torre arqueira, marcados no mapa por uma base
 
 Só há uma obra por vez em cada cidade; durante a melhoria a torre continua atirando. Ela pode ser destruída, e refazer custa o preço inteiro. Fora de combate, conserta-se sozinha. Quem toma a cidade fica com as torres um nível abaixo, e as de nível 1 caem. Paliçadas a reforçam, flechas a ferem menos e ela não vê tropas escondidas. Os rivais também constroem; aldeias livres, não.
 
+## Marcas de combate
+
+O centro de cada cidade mostra o que sofreu. As flechas ficam cravadas nele, as da Guarda Skadi maiores e com penas na cor do clã, e a cada quarto de vida perdido surgem mais rombos e entulho. O conserto desfaz tudo aos poucos. É só visual.
+
 ## Fogo
 
 Com arcos selecionados, `I` (ou **Fogo** no painel) liga as flechas incendiárias. Contra cidades, torres e altares, cada uma gasta 2 de madeira e põe a construção em chamas; contra tropas, ou sem madeira, a flecha sai comum. Depois de bem acesa a construção, os arcos só gastam madeira para manter o fogo.
