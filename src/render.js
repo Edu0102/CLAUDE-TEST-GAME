@@ -1,7 +1,7 @@
 import { visible } from './stealth.js';
-import { TILE, W, H, FOREST, ROCK, DEEP, SHALLOW, SAND, UNITS, RESOURCES, clanOf } from './config.js';
+import { TILE, W, H, FOREST, ROCK, DEEP, SHALLOW, SAND, UNITS, RESOURCES, clanOf, spaceOf } from './config.js';
 import { hash2, idx } from './map.js';
-import { maxHp } from './sim.js';
+import { maxHp, seats } from './sim.js';
 import { settings } from './settings.js';
 import { relation } from './diplomacy.js';
 import { statsOf, nextTower } from './towers.js';
@@ -217,7 +217,7 @@ export function createRenderer(canvas, overlay) {
     if (e.type === 'hit') burst(e.x, e.y, solid(e.target) ? 4 : 3, solid(e.target) ? ['#b98a52', '#7d5a3a', '#d9c08c'] : e.target.type === 'ship' ? ['#a9733f', '#e8d4a0'] : [settings.blood ? '#c9412f' : '#b8ab8c', '#f6e3b8'], 34, 0.35);
     else if (e.type === 'death') {
       const u = e.unit;
-      ghosts.push({ s: art.unitSprite(u.type, u.owner, 'idle', u.flip), x: u.x * TILE, y: u.y * TILE, t: 0, ship: u.type === 'ship' });
+      ghosts.push({ s: art.unitSprite(u.type, u.owner, 'idle', u.flip, long(u)), x: u.x * TILE, y: u.y * TILE, t: 0, ship: u.type === 'ship' });
       burst(e.x, e.y, u.type === 'ship' ? 26 : 7, u.type === 'ship' ? ['#a9733f', '#e8f4f4', '#7fb6bf'] : [clanOf(u.owner).color, '#e8e0cc', '#6b4a35'], u.type === 'ship' ? 55 : 32, 0.7);
     } else if (e.type === 'slain') {
       const f = e.folk;
@@ -341,6 +341,9 @@ export function createRenderer(canvas, overlay) {
     sacks = sacks.filter((s) => s.t < s.life + (s.n ? 1 : 0));
   }
 
+  // drakkar cresce com o nível de Casco longo do clã
+  const long = (u) => (u.type === 'ship' ? world.clans[u.owner].tech.hull : 0);
+  const girth = (u) => (u.type === 'ship' ? 22 + art.STRETCH * long(u) : 7);
   function chevron(x, y) {
     x = Math.round(x); y = Math.round(y);
     g.fillStyle = '#141a28';
@@ -364,7 +367,7 @@ export function createRenderer(canvas, overlay) {
     const ship = u.type === 'ship';
     const pull = u.moving ? 0 : (u.drawn ?? 0) / UNITS[u.type].draw;
     const frame = pull > 0 ? (pull > 0.6 ? 'attack' : pull > 0.3 ? 'draw2' : 'draw1') : world.time - u.struck < 0.28 ? (u.type === 'skadi' ? 'loose' : 'attack') : u.moving ? (Math.floor(time * (ship ? 3 : 6.5) + u.id * 0.37) % 2 ? 'walk1' : 'walk2') : 'idle';
-    const s = art.unitSprite(u.type, u.owner, frame, u.flip);
+    const s = art.unitSprite(u.type, u.owner, frame, u.flip, long(u));
     const bob = ship ? Math.round(Math.sin(time * 1.8 + u.id)) : 0;
     put(s, x, y + bob);
     if (world.time - u.hurt < 0.08) g.drawImage(silhouette(s.canvas), Math.round(x) - s.ax, Math.round(y + bob) - s.ay);
@@ -372,7 +375,7 @@ export function createRenderer(canvas, overlay) {
     if (u.loot && ship) for (let i = 0; i < Math.ceil(Math.min(3, (u.loot * 3) / PLUNDER.hold)); i++) put(purse, x - 14 + i * 13, y + bob - 6);
     else if (u.loot) put(purse, x, y - 40);
     if (u.loot && u.moving && !calm.matches && Math.random() < 0.12) bits.push({ x, y: y - (ship ? 2 : 10), vx: 0, vy: -8, g: 50, t: 0, life: 0.8, c: '#d6e2ec', s: 2 });
-    if (ship && u.moving && Math.random() < 0.3) bits.push({ x: x + (u.flip ? 18 : -18), y: y + 3 + Math.random() * 5, vx: 0, vy: 0, g: 0, t: 0, life: 0.9, c: '#a9d6d6', s: 1 });
+    if (ship && u.moving && Math.random() < 0.3) bits.push({ x: x + (u.flip ? 1 : -1) * (18 + art.STRETCH * long(u)), y: y + 3 + Math.random() * 5, vx: 0, vy: 0, g: 0, t: 0, life: 0.9, c: '#a9d6d6', s: 1 });
     g.globalAlpha = 1;
   }
 
@@ -485,8 +488,8 @@ export function createRenderer(canvas, overlay) {
     for (const u of sel) {
       if (u.kind !== 'unit') continue;
       const ship = u.type === 'ship';
-      const r = ring(ship ? 22 : 7, '#fff0b8');
-      g.drawImage(r, Math.round((u.px + (u.x - u.px) * k) * TILE) - (ship ? 22 : 7), Math.round((u.py + (u.y - u.py) * k) * TILE) - (ship ? 12 : 4));
+      const wide = girth(u), r = ring(wide, '#fff0b8');
+      g.drawImage(r, Math.round((u.px + (u.x - u.px) * k) * TILE) - wide, Math.round((u.py + (u.y - u.py) * k) * TILE) - Math.round(wide * 0.55));
     }
     if (state.showOrders) {
       for (const u of sel) {
@@ -502,7 +505,7 @@ export function createRenderer(canvas, overlay) {
         }
       }
     }
-    if (hover && hover.kind !== 'town' && hover.kind !== 'tower' && !selected.has(hover)) { const w = hover.type === 'ship' ? 22 : 7; g.drawImage(ring(w, hp(hover)), Math.round(hover.x * TILE) - w, Math.round(hover.y * TILE) - (w === 22 ? 12 : 4)); }
+    if (hover && hover.kind !== 'town' && hover.kind !== 'tower' && !selected.has(hover)) { const w = girth(hover); g.drawImage(ring(w, hp(hover)), Math.round(hover.x * TILE) - w, Math.round(hover.y * TILE) - Math.round(w * 0.55)); }
     for (const t of allTowns) {
       if (real(t) !== hover && !selected.has(real(t))) continue;
       const [x, y] = [t.tx * TILE - 20, t.ty * TILE - 20];
@@ -705,7 +708,7 @@ export function createRenderer(canvas, overlay) {
     for (const u of allUnits) {
       if (!seen(u.x, u.y) || (u.hp >= u.maxHp && !selected.has(u) && u !== hover)) continue;
       const ship = u.type === 'ship';
-      bar(u.x * TILE, u.y * TILE - (ship ? 42 : 23), ship ? 26 : 12, u.hp / u.maxHp, hp(u));
+      bar(u.x * TILE, u.y * TILE - (ship ? 42 : 23), ship ? 26 + 2 * art.STRETCH * long(u) : 12, u.hp / u.maxHp, hp(u));
     }
     // uma divisa dourada por nível acima da tropa experiente, e da barra de vida quando ela aparece
     for (const u of allUnits) {
@@ -763,7 +766,7 @@ export function createRenderer(canvas, overlay) {
       const waiting = u.order?.type === 'pickup';
       if (!u.cargo.length && !waiting) continue;
       const [x, y] = toScreen(u.x, u.y);
-      label(`${u.cargo.length}/${UNITS.ship.cap}`, x, y - 45 * view.zoom, waiting ? '#ffe08a' : '#ffffff', 13);
+      label(`${spaceOf(u.cargo)}/${seats(world, u.owner)}`, x, y - 45 * view.zoom, waiting ? '#ffe08a' : '#ffffff', 13);
     }
     for (const s of sacks) if (s.done && s.n) { const [x, y] = toScreen(s.to.x, s.to.y); label(`+${s.n}`, x, y - (48 + (s.t - s.life) * 16) * view.zoom, '#ffffff', 16); }
     for (const [n, group] of Object.entries(state.groups)) for (const u of group) if (u.hp > 0 && !u.aboard && seen(u.x, u.y)) { const [x, y] = toScreen(u.x, u.y); label(n, x + 9 * view.zoom, y + 2, '#fff0b8', 11); }

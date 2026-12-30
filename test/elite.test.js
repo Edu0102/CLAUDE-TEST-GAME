@@ -16,7 +16,7 @@ const run = (w, seconds, until = () => false) => { for (let t = 0; t < seconds &
 const rich = (w, o) => { w.clans[o].silver = 999; Object.assign(w.clans[o].stock, { iron: 999, timber: 999, fertile: 999 }); };
 const at = (w, type, o, t, dx = 0) => Object.assign(spawn(w, type, o, t.tx + dx + 0.5, t.ty + 3.5), { hurt: 1e9 });
 
-test('machado dinamarquês e escudo grande só são recrutados depois da pesquisa', () => {
+test('Fúria Thor e Muralha Heimdall só são recrutadas depois da pesquisa', () => {
   const w = calm(), t = townsOf(w, 0)[0];
   for (const type of ['dane', 'shield']) {
     const id = UNITS[type].needs;
@@ -37,7 +37,7 @@ test('machado dinamarquês e escudo grande só são recrutados depois da pesquis
   }
 });
 
-test('flechas ferem mais o machado dinamarquês e menos o escudo grande', () => {
+test('flechas ferem mais a Fúria Thor e menos a Muralha Heimdall', () => {
   const hurt = (type) => {
     const w = calm(), t = townsOf(w, 0)[0], bow = at(w, 'bow', 1, t, -2), foe = at(w, type, 2, t, 2);
     foe.cd = 1e9;
@@ -50,7 +50,7 @@ test('flechas ferem mais o machado dinamarquês e menos o escudo grande', () => 
   assert.ok(Math.abs(hurt('shield') / plain - UNITS.shield.pierced) < 1e-9);
 });
 
-test('contra cidades o machado dinamarquês bate o normal, sem a vantagem do triângulo', () => {
+test('contra cidades a Fúria Thor bate o normal, sem a vantagem do triângulo', () => {
   const w = calm(), t = townsOf(w, 1)[0], u = at(w, 'dane', 0, t);
   orderAttack(w, [u], t);
   run(w, 20, () => t.hp < maxHp(t));
@@ -71,7 +71,7 @@ test('rival junta prata, libera as tropas novas e recruta delas', () => {
   w.clans[1].style = 'defensivo';
   Object.assign(w.clans[1].stock, { iron: 0, timber: 40, fertile: 20 });
   w.clans[1].silver = 50;
-  Object.assign(w.clans[1].tech, { walls: 1, sails: 1 }); // o que mais essa madeira pagaria
+  Object.assign(w.clans[1].tech, { walls: 1, sails: 1, hull: 1 }); // o que mais essa madeira pagaria
   manage(w, 1, 'defensivo');
   assert.ok(w.clans[1].saving > w.time, 'só falta prata: segura');
   w.clans[1].silver = 130;

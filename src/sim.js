@@ -1,5 +1,5 @@
 import {
-  DT, W, H, SAND, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, GUARD_SHARE, FOCUS, RESOURCES, MODES, RAGNAROK,
+  DT, W, H, SAND, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, GUARD_SHARE, FOCUS, RESOURCES, MODES, RAGNAROK, sizeOf, spaceOf, fitting,
 } from './config.js';
 import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
@@ -97,8 +97,10 @@ export const townsOf = (w, o) => w.towns.filter((t) => t.owner === o);
 const hunger = (w) => (w.doom ? Math.max(0.4, Math.min(1, 1 - (0.6 * (w.time - Math.max(w.doomAt, RAGNAROK))) / 600)) : 1);
 export const popCap = (w, o) => Math.min(POP_MAX, Math.floor(hunger(w) * (4 + tech(w, o, 'barns') + Math.floor(w.clans[o].bonus.fertile * RESOURCES.fertile.pop)
   + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].pop, 0))));
-export const popUsed = (w, o) => w.units.reduce((s, u) => s + (u.owner === o ? u.cargo?.length ?? 1 : 0), 0)
-  + townsOf(w, o).reduce((s, t) => s + t.queue.filter((q) => q.type !== 'ship').length, 0);
+export const popUsed = (w, o) => w.units.reduce((s, u) => s + (u.owner === o ? spaceOf(u.cargo ?? [u]) : 0), 0)
+  + townsOf(w, o).reduce((s, t) => s + spaceOf(t.queue.filter((q) => q.type !== 'ship')), 0);
+// espaços a bordo de cada drakkar do clã
+export const seats = (w, o) => UNITS.ship.cap + tech(w, o, 'hull');
 export const fleetSize = (w, o) => w.units.filter((u) => u.owner === o && u.type === 'ship').length
   + townsOf(w, o).reduce((s, t) => s + t.queue.filter((q) => q.type === 'ship').length, 0);
 export const income = (w, o) => 1 + worked(w, o, 'silver') * RESOURCES.silver.silver + trade(w, o)
@@ -265,14 +267,15 @@ export function orderBoard(w, units, ship, then = null) {
     && Math.hypot(s.x - ship.x, s.y - ship.y) < 10)];
   let left = troops;
   for (const s of fleet) {
-    const room = UNITS.ship.cap - s.cargo.length - boarding(w, s).filter((u) => !troops.includes(u)).length;
+    const room = seats(w, s.owner) - spaceOf(s.cargo) - spaceOf(boarding(w, s).filter((u) => !troops.includes(u)));
     if (room <= 0 || !left.length) continue;
     const region = left[0].region;
-    const crew = left.filter((u) => u.region === region).slice(0, room);
+    const crew = fitting(left.filter((u) => u.region === region), room);
+    if (!crew.length) continue;
     left = left.filter((u) => !crew.includes(u));
     sendCrew(w, crew, s, then);
   }
-  return left.length ? `${left.length} ficaram em terra: cada drakkar leva ${UNITS.ship.cap}` : null;
+  return left.length ? `${left.length} ficaram em terra: cada drakkar tem ${seats(w, ship.owner)} espaços` : null;
 }
 
 export function sendCrew(w, crew, ship, then) {
@@ -294,7 +297,7 @@ export function ferry(w, troops, region, x, y, target) {
     const free = freeShips(w, owner);
     if (!free.length) break;
     const ship = free.reduce((a, b) => (Math.hypot(a.x - from.x, a.y - from.y) <= Math.hypot(b.x - from.x, b.y - from.y) ? a : b));
-    const crew = left.filter((u) => u.region === from.region).slice(0, UNITS.ship.cap);
+    const crew = fitting(left.filter((u) => u.region === from.region), seats(w, owner));
     left = left.filter((u) => !crew.includes(u));
     sendCrew(w, crew, ship, unloadOrder(w, region, x, y, target));
   }
@@ -306,7 +309,7 @@ export function recruit(w, town, type) {
   const clan = w.clans[town.owner], cost = costOf(w, town, type);
   if (locked(w, town.owner, type)) return `${UNITS[type].name}: libere em Recursos e pesquisas`;
   if (town.queue.length >= QUEUE_MAX) return 'Fila de recrutamento cheia';
-  if (type === 'ship') { if (fleetSize(w, town.owner) >= SHIP_MAX) return `Limite de ${SHIP_MAX} drakkars`; } else if (popUsed(w, town.owner) >= popCap(w, town.owner)) return 'Sem espaço: suas cidades precisam crescer';
+  if (type === 'ship') { if (fleetSize(w, town.owner) >= SHIP_MAX) return `Limite de ${SHIP_MAX} drakkars`; } else if (popUsed(w, town.owner) + sizeOf(type) > popCap(w, town.owner)) return 'Sem espaço: suas cidades precisam crescer';
   if (clan.silver < cost) return 'Prata insuficiente';
   clan.silver -= cost;
   town.queue.push({ type, cost });
@@ -365,7 +368,7 @@ export function recall(w, units) {
 export function planTraining(w, o, type, n) {
   const room = townsOf(w, o).reduce((s, t) => s + QUEUE_MAX - t.queue.length, 0);
   const shut = locked(w, o, type);
-  const space = shut ? 0 : Math.max(0, type === 'ship' ? SHIP_MAX - fleetSize(w, o) : popCap(w, o) - popUsed(w, o));
+  const space = shut ? 0 : Math.max(0, type === 'ship' ? SHIP_MAX - fleetSize(w, o) : Math.floor((popCap(w, o) - popUsed(w, o)) / sizeOf(type)));
   let fit = Math.min(n, room, space);
   let why = shut ? 'falta a pesquisa, em Recursos' : fit === n ? null : space <= room ? (type === 'ship' ? `limite de ${SHIP_MAX} drakkars` : 'limite de tropas') : 'filas cheias';
   for (;; fit--) {
@@ -603,7 +606,7 @@ function act(w, u) {
     if (!fight(w, u, o, o.target)) finish(u);
   } else if (o.type === 'board') {
     const ship = o.ship;
-    if (ship.hp <= 0 || ship.cargo.length >= UNITS.ship.cap || (ship.order?.pair !== o.pair && gap(u, ship) > 3)) return finish(u);
+    if (ship.hp <= 0 || spaceOf(ship.cargo) + sizeOf(u.type) > seats(w, ship.owner) || (ship.order?.pair !== o.pair && gap(u, ship) > 3)) return finish(u);
     // a praia lota: quem chegou o mais perto que dá também sobe
     const reach = goTo(w, u, o, o.pair.lx + 0.5, o.pair.ly + 0.5) ? 7 : 3.2;
     if (Math.hypot(u.x - ship.x, u.y - ship.y) < reach) {

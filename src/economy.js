@@ -100,9 +100,9 @@ export function answerTrade(w, f, yes) {
 
 // ---------- IA ----------
 const WISH = {
-  agressivo: ['blades', 'longaxes', 'forge', 'barns', 'shields', 'sails', 'longbows', 'feasts', 'walls'],
-  expansionista: ['feasts', 'barns', 'shields', 'forge', 'longaxes', 'sails', 'longbows', 'blades', 'walls'],
-  defensivo: ['walls', 'shields', 'longbows', 'forge', 'blades', 'feasts', 'longaxes', 'barns', 'sails'],
+  agressivo: ['blades', 'longaxes', 'forge', 'barns', 'shields', 'sails', 'hull', 'longbows', 'feasts', 'walls'],
+  expansionista: ['feasts', 'barns', 'shields', 'forge', 'longaxes', 'sails', 'hull', 'longbows', 'blades', 'walls'],
+  defensivo: ['walls', 'shields', 'longbows', 'forge', 'blades', 'feasts', 'longaxes', 'barns', 'sails', 'hull'],
 };
 
 export function manage(w, me, style) {

@@ -1,7 +1,7 @@
-import { DT, UNITS, LEVELS, NEUTRAL } from './config.js';
+import { DT, UNITS, LEVELS, NEUTRAL, fitting } from './config.js';
 import { foe, like } from './diplomacy.js';
 import { statsOf } from './towers.js';
-import { townsOf, freeShips, sendCrew, unloadOrder, give, goTo, fight, finish, hostile, nearestEnemy, orderMove, gap, alive } from './sim.js';
+import { townsOf, freeShips, sendCrew, unloadOrder, give, goTo, fight, finish, hostile, nearestEnemy, orderMove, gap, alive, seats } from './sim.js';
 
 // hold: prata que enche um drakkar; bag: máximo de um saco; share: fração da prata do dono dividida entre as casas da cidade;
 // slow: quanto o navio cheio perde de velocidade; hp: vida de cada casa;
@@ -98,7 +98,7 @@ export function orderRaid(w, units, town) {
     const { region, x, y } = left[0], free = freeShips(w, o), to = region === town.region ? { x: pair.wx, y: pair.wy } : { x, y };
     if (!free.length) break;
     const ship = free.reduce((a, b) => (Math.hypot(a.x - to.x, a.y - to.y) <= Math.hypot(b.x - to.x, b.y - to.y) ? a : b));
-    const crew = left.filter((u) => u.region === region).slice(0, UNITS.ship.cap);
+    const crew = fitting(left.filter((u) => u.region === region), seats(w, o));
     left = left.filter((u) => !crew.includes(u));
     if (region === town.region) startRaid(w, ship, crew, town, pair); else sendCrew(w, crew, ship, then());
   }
@@ -124,7 +124,7 @@ export function flee(w, ship) {
   const home = homeOf(w, ship);
   if (!home) return;
   const { pair } = ship.order ?? {}, crew = ship.order?.type === 'haven' ? inRaid(ship) : [];
-  const then = { ...unloadOrder(w, home.region, home.x, home.y, null), home };
+  const then = { ...unloadOrder(w, home.region, home.x, home.y, null), pair: home.dock, home };
   if (ship.loot || crew.some((u) => u.loot)) w.events.push({ type: 'escape', x: ship.x, y: ship.y, by: ship.owner, robbed: ship.robbed ?? crew.find((u) => u.loot).robbed, n: ship.loot + crew.reduce((s, u) => s + u.loot, 0) });
   if (!crew.length) return give(ship, then);
   give(ship, { type: 'pickup', pair, then });

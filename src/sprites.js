@@ -1000,9 +1000,10 @@ const LEGS = {
   attack: ['..PP.Pp...', '.PP...Pp..', '.OO...OO..'],
 };
 
-export function unitSprite(type, owner, frame, flip) {
-  return memo(`${type},${owner},${frame},${flip ? 1 : 0}`, () => {
-    const [b, ax, ay] = (type === 'ship' ? shipPix : manPix)(type, clanRamp(owner), frame);
+// long: nível de Casco longo do clã, só para drakkars
+export function unitSprite(type, owner, frame, flip, long = 0) {
+  return memo(`${type},${owner},${frame},${flip ? 1 : 0},${long}`, () => {
+    const [b, ax, ay] = (type === 'ship' ? shipPix : manPix)(type, clanRamp(owner), frame, long);
     if (flip) b.flip();
     return b.sprite(flip ? b.w - 1 - ax : ax, ay);
   });
@@ -1132,21 +1133,23 @@ function manPix(type, c, frame) {
 }
 
 const PROW = ['...GG....', '..hhhh...', '.hhehhhh.', '.hhhhhhhH', 'dhhd..tt.', 'dhhhHH...', 'dhhd.....', 'dhhd.....'];
-function shipPix(type, c, frame) {
-  const b = new Pix(72, 64), X = 36, WL = 50;
+export const STRETCH = 5; // pixels a mais em cada ponta do drakkar por nível de Casco longo
+function shipPix(type, c, frame, long) {
+  const E = STRETCH * long, n = 6 + Math.round((2 * E) / 7); // n: escudos no costado
+  const b = new Pix(72 + 2 * E, 64), X = 36 + E, WL = 50;
   const step = { idle: 0, walk1: 1, walk2: -1, attack: 0 }[frame], bob = frame === 'walk2' ? 1 : 0;
   const G = WL - 9 + bob; // borda do casco no meio
-  const rail = (x) => { const u = (x - X) / 24; return Math.round(G - 2.5 * u * u - 9 * Math.max(0, Math.abs(u) - 0.72) ** 1.3 * 4); };
-  const keel = (x) => { const u = Math.abs(x - X) / 25; return Math.round(WL + 2 + bob - 15 * u ** 3.6); };
+  const rail = (x) => { const u = (x - X) / (24 + E); return Math.round(G - 2.5 * u * u - 9 * Math.max(0, Math.abs(u) - 0.72) ** 1.3 * 4); };
+  const keel = (x) => { const u = Math.abs(x - X) / (25 + E); return Math.round(WL + 2 + bob - 15 * u ** 3.6); };
   b.line(X, G - 3, X, 9 + bob, WOOD[2]); b.line(X + 1, G - 3, X + 1, 9 + bob, WOOD[1]);
   // tripulação atrás dos escudos
-  for (let i = 0; i < 5; i++) {
-    const x = X - 15 + i * 7, y = G - 6 - (frame === 'attack' ? 2 : 0);
+  for (let i = 0; i < n - 1; i++) {
+    const x = X - 1 + Math.round((i - (n - 2) / 2) * 7), y = G - 6 - (frame === 'attack' ? 2 : 0);
     b.rect(x, y, 4, 2, STEEL[2]); b.rect(x + 1, y - 1, 2, 1, STEEL[4]); b.rect(x, y + 2, 4, 2, SKIN[2]); b.rect(x, y + 4, 4, 3, BEARD.axe[1]);
     if (frame === 'attack') { b.line(x + 5, y - 2, x + 6, y + 1, WOOD[4]); b.line(x + 6, y + 1, x + 5, y + 4, WOOD[4]); b.rect(x + 4, y + 1, 3, 1, CREAM[4]); }
   }
   // vela quadrada, estufada pelo vento
-  const sx = X - 14, sw = 29, top = 13 + bob, full = 2 + step;
+  const sx = X - 14 - 2 * long, sw = 29 + 4 * long, top = 13 + bob, full = 2 + step;
   for (let i = 0; i < sw; i++) {
     const u = i / (sw - 1) * 2 - 1, bot = top + 19 + Math.round((1 - u * u) * (2.5 + step * 0.8));
     for (let y = top; y <= bot; y++) {
@@ -1160,21 +1163,21 @@ function shipPix(type, c, frame) {
   for (let i = 0; i < 9; i++) b.rect(X - 1 - i, 5 + bob + Math.round(Math.sin(i * 0.8 + step) * 0.8), 1, i > 5 ? 2 : 4, c[i % 4 === 3 ? 1 : 3]);
   b.set(X, 4 + bob, GOLD[3]); b.rect(X, 5 + bob, 1, 6, WOOD[3]);
   // casco trincado
-  for (let x = X - 25; x <= X + 25; x++) for (let y = rail(x); y <= keel(x); y++) {
+  for (let x = X - 25 - E; x <= X + 25 + E; x++) for (let y = rail(x); y <= keel(x); y++) {
     const k = y - rail(x);
     b.set(x, y, WOOD[k === 0 ? 4 : k % 3 === 0 ? 1 : k < 3 ? 3 : y > WL - 1 ? 1 : 2]);
   }
   // proa e popa
-  for (let y = 0; y < 12; y++) { const s = Math.round(Math.sin(y / 11 * Math.PI) * 1.6); b.rect(X + 23 + s, G - 21 + y, 3, 1, (x) => WOOD[4 - (x - X - 23 - s)]); }
-  b.art(X + 21, G - 28, PROW, { G: GOLD[3], h: WOOD[4], H: CREAM[4], d: WOOD[2], e: FIRE[1], t: FIRE[1] });
-  for (let y = 0; y < 14; y++) { const s = Math.round(Math.sin(y / 13 * Math.PI) * 1.6); b.rect(X - 25 - s, G - 23 + y, 3, 1, (x) => WOOD[4 - (x - X + 25 + s)]); }
-  b.art(X - 26, G - 27, ['.hhh..', 'hh.hh.', 'hd..h.', '.hd...', '.hhd..'], { h: WOOD[4], d: WOOD[2] });
-  for (let i = 0; i < 6; i++) shield(b, X - 17 + i * 7, G + 1 - Math.round(((i - 2.5) / 2.5) ** 2 * 1.5), 2.9, i % 2 ? CREAM : c, i % 2 ? c : CREAM);
-  for (let i = 0; i < 6; i++) b.line(X - 14 + i * 6, G + 6, X - 17 + i * 6 + step * 4, WL + 6, WOOD[4]);
+  for (let y = 0; y < 12; y++) { const s = Math.round(Math.sin(y / 11 * Math.PI) * 1.6); b.rect(X + E + 23 + s, G - 21 + y, 3, 1, (x) => WOOD[4 - (x - X - E - 23 - s)]); }
+  b.art(X + E + 21, G - 28, PROW, { G: GOLD[3], h: WOOD[4], H: CREAM[4], d: WOOD[2], e: FIRE[1], t: FIRE[1] });
+  for (let y = 0; y < 14; y++) { const s = Math.round(Math.sin(y / 13 * Math.PI) * 1.6); b.rect(X - E - 25 - s, G - 23 + y, 3, 1, (x) => WOOD[4 - (x - X + E + 25 + s)]); }
+  b.art(X - E - 26, G - 27, ['.hhh..', 'hh.hh.', 'hd..h.', '.hd...', '.hhd..'], { h: WOOD[4], d: WOOD[2] });
+  for (let i = 0, m = (n - 1) / 2; i < n; i++) shield(b, X + Math.round((i - m) * 7 + 0.5), G + 1 - Math.round(((i - m) / m) ** 2 * 1.5), 2.9, i % 2 ? CREAM : c, i % 2 ? c : CREAM);
+  for (let i = 0; i < n; i++) b.line(X + 4 - 3 * n + i * 6, G + 6, X + 1 - 3 * n + i * 6 + step * 4, WL + 6, WOOD[4]);
   b.outline();
   b.under(() => {
-    b.ell(X, WL + 3, 27, 4, SHADOW);
-    for (let x = X - 27; x < X + 28; x++) if (rnd(x + step * 3, 2) > 0.3) b.set(x, keel(clamp(x, X - 24, X + 24)) + 2 + (rnd(x, step + 5) > 0.5 ? 1 : 0), FOAM);
+    b.ell(X, WL + 3, 27 + E, 4, SHADOW);
+    for (let x = X - 27 - E; x < X + 28 + E; x++) if (rnd(x + step * 3, 2) > 0.3) b.set(x, keel(clamp(x, X - 24 - E, X + 24 + E)) + 2 + (rnd(x, step + 5) > 0.5 ? 1 : 0), FOAM);
   });
   return [b, X, WL];
 }

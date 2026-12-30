@@ -74,6 +74,8 @@ kbd { font: 700 11px/1 monospace; background: var(--ink); color: var(--gold); pa
 .hire .cmd span { grid-area: 1 / 2 / 3 / 3; justify-self: start; }
 .hire .cmd kbd { margin: 0; }
 .hire .cmd small { white-space: nowrap; }
+.hire .room { margin-left: 5px; }
+#panel .room i[data-icon] { width: 13px; height: 13px; vertical-align: -2px; margin-right: 1px; }
 .queue button { padding: 2px; min-height: 30px; display: grid; place-items: center; }
 .queue button i[data-icon] { width: 18px; height: 18px; }
 #idle { min-height: 40px; display: flex; align-items: center; gap: 6px; box-shadow: inset 0 2px 0 var(--edge); }
@@ -210,6 +212,8 @@ body:not(.touch) .only-touch, .touch kbd, .views i[data-icon] { display: none; }
   /* o que não cabe na linha rola de lado em vez de quebrar e cobrir o mapa */
   #panel .hire { overflow-x: auto; scrollbar-width: none; }
   #panel .hire .cmd { flex: 1 0 auto; }
+  /* o drakkar é o último da fila: sem isto ele ficaria fora da vista */
+  #panel .hire [data-hire="ship"] { order: -1; }
   #panel .cmd small { white-space: nowrap; }
   /* tropas: as ordens ficam sempre à vista, e os filtros por tipo rolam depois delas */
   #panel .row:has(> [data-act="attack"]) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }

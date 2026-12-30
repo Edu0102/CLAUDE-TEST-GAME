@@ -1,5 +1,5 @@
-import { CLANS, W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES } from './config.js';
-import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf, gap } from './sim.js';
+import { CLANS, W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES, spaceOf, fitting } from './config.js';
+import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf, gap, seats } from './sim.js';
 import { foe, others, wars, pacts, allyOf, leader, relation, declareWar, propose, willing, DISHONOR } from './diplomacy.js';
 import { visible } from './stealth.js';
 import { manage, missing, refuses, priceToBuy, buy, have, locked } from './economy.js';
@@ -68,7 +68,7 @@ export function think(w, me) {
   const plan = chooseTarget(w, me, st, towns, troops, foes, raids);
   const ships = mine.filter((u) => u.type === 'ship' && !u.scout && !u.loot);
   const eyeing = fog && explore(w, me, fog, towns, troops, ships);
-  const wantShips = plan?.sea ? Math.ceil(Math.min(plan.group.length, 40) / UNITS.ship.cap) : 0;
+  const wantShips = plan?.sea ? Math.ceil(Math.min(spaceOf(plan.group), 40) / seats(w, me)) : 0;
   const building = towns.flatMap((t) => t.queue).filter((q) => q.type === 'ship').length;
   const saving = ships.length + building < wantShips;
   if (saving) {
@@ -84,7 +84,7 @@ export function think(w, me) {
   if (plan.sea) {
     const free = ships.filter((s) => !s.order && !s.cargo.length).length;
     if (free < wantShips) return;
-    plan.group = plan.group.slice(0, free * UNITS.ship.cap);
+    plan.group = fitting(plan.group, free * seats(w, me));
   }
   if (plan.target.owner !== plan.owner) {
     // mudou de dono sem o clã saber: vai até lá e descobre
@@ -137,7 +137,7 @@ function seafare(w, me, st, towns, mine, foes, fog) {
   if (!town || worth(town) < 20) return;
   if (!idle().length) { if (!towns.some((t) => t.queue.some((q) => q.type === 'ship'))) recruit(w, towns.find((t) => t.region === band[0].region), 'ship'); return; }
   // os mais inteiros vão; o resto fica
-  if (!orderRaid(w, band.slice(-UNITS.ship.cap), town)) clan.raidAt = w.time + RAID.rest * (0.7 + w.rng() * 0.6);
+  if (!orderRaid(w, fitting(band.toReversed(), seats(w, me)), town)) clan.raidAt = w.time + RAID.rest * (0.7 + w.rng() * 0.6);
 }
 
 // Torres: a partir de `at` segundos o clã junta recursos até ter `n`; além disso, só com o que sobra
@@ -221,7 +221,7 @@ function politics(w, me, st) {
   const fog = w.fog?.[me];
   const met = (o) => known(w, me).filter((t) => t.owner === o).length;
   // com névoa, a força do outro é estimada pelas cidades e tropas que o clã conhece
-  const power = (o) => fog && o !== me ? met(o) * 4 + Math.max(met(o) * 6, w.units.filter((u) => u.owner === o && fog.shows(u)).length) : w.units.filter((u) => u.owner === o).length + townsOf(w, o).length * 4;
+  const power = (o) => fog && o !== me ? met(o) * 4 + Math.max(met(o) * 6, spaceOf(w.units.filter((u) => u.owner === o && fog.shows(u)))) : spaceOf(w.units.filter((u) => u.owner === o)) + townsOf(w, o).length * 4;
   const mine = power(me), at = wars(w, me);
   const { rush } = MODES[w.mode];
   const human = (c) => !w.clans[c].style;
@@ -332,6 +332,7 @@ function chooseTarget(w, me, st, towns, troops, foes, raids) {
     // os mais feridos ficam de guarda e se curam
     const group = homeland ? all.toSorted((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(st.home) : all;
     if (!group.length) continue;
+    const size = spaceOf(group);
     for (const t of map) {
       if (t.owner === me) continue;
       const rival = t.owner !== NEUTRAL;
@@ -339,13 +340,13 @@ function chooseTarget(w, me, st, towns, troops, foes, raids) {
       if (rival && !foe(w, me, t.owner) && w.clans[me].ambush !== t.owner) continue;
       if (w.time < GRACE * MODES[w.mode].rush && (map.some((h) => h.region === t.region && h.owner !== me && h.owner !== NEUTRAL && !foe(w, me, h.owner)))) continue;
       // guarnição lembrada perde peso com o tempo, senão um susto antigo paralisa o clã
-      const guards = t.real ? t.guards * Math.max(0, 1 - (w.time - t.seenAt) / 180) : foes.filter((f) => f.owner === t.owner && f.region === t.region && dist(f, t) < 12).length;
+      const guards = t.real ? t.guards * Math.max(0, 1 - (w.time - t.seenAt) / 180) : spaceOf(foes.filter((f) => f.owner === t.owner && f.region === t.region && dist(f, t) < 12));
       const need = 3 + (LEVELS[t.level].hp * FOCUS[t.focus].hp) / (160 * siege(w)) + guards * 1.1
         + w.towers.reduce((s, o) => s + (o.town === (t.real ?? t) ? 1.5 * ((fog ? fog.look(o) : o)?.level ?? 0) * (o.altar ? 0 : 1) : 0), 0);
       const sea = t.region !== region;
       // acabar com um clã quase caído vale a viagem
       const finish = rival ? Math.max(0, 4 - map.filter((v) => v.owner === t.owner).length) * 12 : 0;
-      const strong = group.length >= Math.max(st.ready, need) || (full && group.length >= st.ready);
+      const strong = size >= Math.max(st.ready, need) || (full && size >= st.ready);
       // longe de casa e sem reforço: ataca o que der em vez de ficar parado
       const stranded = !homeland && !sea;
       const score = dist(group[0], t) + need * 3 + (sea ? 18 : 0) - w.map.isles[t.region].rich * 6 + (rival ? st.rival - finish : st.neutral) + (strong || stranded ? 0 : 500);
