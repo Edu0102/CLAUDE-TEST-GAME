@@ -11,7 +11,8 @@ import { RITES, devotion, ritesOf, FAITH, altarOf, faithRate, barred, offerFood 
 import { FIRE } from './fire.js';
 import { raiders } from './plunder.js';
 import { WEATHER } from './weather.js';
-import { iconSprite, logoSprite } from './sprites.js';
+import { iconSprite, logoSprite, townSprite, towerSprite, altarSprite } from './sprites.js';
+import { CHAPTERS } from './dicionario.js';
 import { MascoteViking } from './mascote-viking.js';
 
 const $ = (id) => document.getElementById(id);
@@ -421,6 +422,8 @@ export function createHud(game, actions) {
     if (menu) menu.onclick = actions.menu;
     const conf = $('card').querySelector('[data-config]');
     if (conf) conf.onclick = config;
+    const dict = $('card').querySelector('[data-dict]');
+    if (dict) dict.onclick = () => dictionary();
     b.focus();
   }
   const CONFIG = `<button class="cmd" data-config="1">${img('config')}Configurações</button>`;
@@ -461,6 +464,23 @@ export function createHud(game, actions) {
     actions.configuring(true);
     box.showModal();
   }
+  // construções aparecem como no mapa; o resto, com o ícone dos painéis
+  const portrait = (e) => {
+    const s = e.town !== undefined ? townSprite(e.town, 0) : e.tower ? towerSprite(e.tower, 0) : e.altar ? altarSprite(0) : null;
+    return s ? `<img alt="" src="${s.canvas.toDataURL()}">` : img(e.icon);
+  };
+  function dictionary(at = 0) {
+    const el = $('dict');
+    el.innerHTML = `<div class="row head"><h1>Dicionário</h1><button data-close="1" aria-label="Fechar" title="Fechar (Esc)">✕</button></div>
+      <div class="row tabs" role="group" aria-label="Assunto">${CHAPTERS.map((c, i) => `<button class="cmd ${i === at ? 'on' : ''}" data-at="${i}" aria-pressed="${i === at}">${img(c.icon)}${c.name}</button>`).join('')}</div>
+      <div class="entries" tabindex="0" role="region" aria-label="${CHAPTERS[at].name}">${CHAPTERS[at].entries.map((e) => `<article>${portrait(e)}<div><h2>${e.name}</h2><p>${e.text}</p>${e.stats ? `<dl>${e.stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}</div></article>`).join('')}</div>`;
+    el.onclick = (e) => {
+      const b = e.target.closest('button');
+      if (b?.dataset.close) el.close();
+      if (b?.dataset.at) { dictionary(+b.dataset.at); el.querySelector('.tabs .on').focus(); }
+    };
+    if (!el.open) el.showModal();
+  }
   const MENU = '<button data-menu="1">Menu principal</button>';
   // o que identifica uma partida salva
   const about = (s) => `${img(s.house)}${MODES[s.w.mode].name} · ${clock(s.w.time)}`;
@@ -485,7 +505,7 @@ export function createHud(game, actions) {
       ${kept.length ? `<div class="row resume" role="group" aria-label="Partidas salvas">${kept.map((n) => `<button class="cmd" data-load="${n}"><b>${n}</b>${about(saves[n])}</button>`).join('')}</div>` : ''}<fieldset class="modes houses"><legend>Seu clã</legend>${HOUSES.map((c) => `<label style="--c:${c.color}"><input type="radio" name="cla" value="${c.id}" ${c.id === clan ? 'checked' : ''}><span>${img(c.id)}<b>${c.name.replace(/^Clã d[oa] /, '')}</b><small>${c.about}</small></span></label>`).join('')}</fieldset>
       <fieldset class="modes"><legend>Dificuldade</legend>${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="modo" value="${k}" ${k === now ? 'checked' : ''}><span>${img(m.icon)}<b>${m.name}</b><small>${m.hint}</small></span></label>`).join('')}</fieldset>
       <label class="check"><input type="checkbox" name="nevoa"><span><b>Névoa de guerra</b><small data-fog></small></span></label>
-      <div class="row"><button class="big" data-new="1">Zarpar</button>${CONFIG}</div>
+      <div class="row"><button class="big" data-new="1">Zarpar</button><button class="cmd" data-dict="1">${img('book')}Dicionário</button>${CONFIG}</div>
       <details><summary>Como jogar</summary><p>Suas cidades crescem sozinhas; você escolhe o foco delas, recruta e comanda cada tropa. Vence o último clã de pé.</p><p>${img('axe')} vence ${img('spear')} vence ${img('bow')} vence ${img('axe')}</p>${['dane', 'shield', 'skadi'].map((k) => `<p>${img(k)} ${UNITS[k].hint}.</p>`).join('')}${HELP()}</details>`, auto ? () => onResume(auto) : launch);
     $('card').querySelector('[data-new]').onclick = launch;
     for (const b of $('card').querySelectorAll('[data-load]')) b.onclick = () => onResume(saves[b.dataset.load]);

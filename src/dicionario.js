@@ -1,0 +1,104 @@
+// Verbetes do dicionário do menu. Nomes e números saem das tabelas do jogo: tropa, nível, pesquisa ou ritual novo entra sozinho
+import { UNITS, BONUS, LEVELS, FOCUS, RESOURCES, RESEARCH, GOODS, BASIC, techTop, HOUSES, POP_MAX, SHIP_MAX, RAGNAROK } from './config.js';
+import { TOWERS, ALTAR } from './towers.js';
+import { RITES, FAITH, REST } from './rituals.js';
+import { RANKS, RANK_GAIN, DRILL } from './veterans.js';
+import { researchCost } from './economy.js';
+import { WARN, SURPRISE, BETRAY, TRIBUTE } from './diplomacy.js';
+import { WEATHER } from './weather.js';
+import { FIRE } from './fire.js';
+import { PANIC } from './panic.js';
+import { PLUNDER } from './plunder.js';
+import { SPOT } from './stealth.js';
+
+const num = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+const pct = (n) => `${Math.round(n * 100)}%`;
+const cost = (c) => Object.entries(c).map(([k, n]) => `${n} ${GOODS[k].toLowerCase()}`).join(', ');
+// uma linha por atributo, com o valor de cada nível
+const levels = (list, f) => list.map(f).join(' / ');
+
+const troop = ([id, u]) => {
+  const prey = u.beats && UNITS[u.beats], hunter = Object.values(UNITS).find((o) => o.beats === id);
+  return {
+    icon: id, name: u.name,
+    text: [
+      prey && `Vence ${prey.name}: +${pct(BONUS - 1)} de dano.`, hunter && `Perde para ${hunter.name}.`,
+      u.hint && `${u.hint}.`, u.cap && `Leva ${u.cap} tropas entre ilhas. Até ${SHIP_MAX} por clã, fora do limite de tropas.`,
+      u.needs && `Pede a pesquisa ${RESEARCH[u.needs].name}.`,
+    ].filter(Boolean).join(' '),
+    stats: [['Custo', cost({ silver: u.cost })], ['Treino', `${num(u.train)} s`], ['Vida', num(u.hp)], ['Dano', `${num(u.dmg)} a cada ${num(u.cd)} s`], ['Alcance', num(u.range)], ['Velocidade', num(u.speed)]],
+  };
+};
+
+const town = (l, i) => ({
+  town: i, name: l.name,
+  text: LEVELS[i + 1] ? `Cresce sozinha até ${LEVELS[i + 1].name}, em cerca de ${l.grow} s de paz.` : 'O maior nível de uma cidade.',
+  stats: [['Vida', num(l.hp)], ['Dano', num(l.dmg)], ['Abriga', `${l.pop} tropas`], ['Prata', `${num(l.silver)}/s`]],
+});
+
+const rite = ([id, r]) => ({
+  icon: id, name: r.name, text: `${r.hint}.`,
+  stats: [['Fé', num(r.cost)], ['Clã', r.clan ? HOUSES.find((c) => c.id === r.clan).name : 'Todos'], ...(id === 'thor' ? [] : [['Raio', num(r.radius)]])],
+});
+
+const study = ([id, r]) => {
+  const top = techTop(id), steps = Array.from({ length: top }, (_, i) => i);
+  return {
+    icon: Object.keys(UNITS).find((k) => UNITS[k].needs === id) ?? RESOURCES[r.main].icon, name: r.name,
+    text: `${r.hint(r.gain * top)}${top > 1 ? ` no nível ${top}` : ''}.`,
+    stats: steps.map((level) => [top > 1 ? `Nível ${level + 1}` : 'Custo', cost(researchCost({ clans: [{ tech: { [id]: level } }] }, 0, id))]),
+  };
+};
+
+export const CHAPTERS = [
+  { name: 'Tropas', icon: 'axe', entries: Object.entries(UNITS).map(troop) },
+  {
+    name: 'Construções', icon: 'town', entries: [
+      ...LEVELS.map(town),
+      ...Object.entries(FOCUS).map(([id, f]) => ({ icon: id, name: `Foco: ${f.name}`, text: `${f.hint}.` })),
+      {
+        tower: TOWERS.length, name: 'Torre arqueira', text: 'Atira sozinha e enxerga longe na névoa. Cada cidade tem dois lugares. Quem toma a cidade fica com ela um nível abaixo.',
+        stats: [...TOWERS.map((t, i) => [`Nível ${i + 1}`, `${cost(t.cost)}, ${t.time} s`]), ['Vida', levels(TOWERS, (t) => num(t.hp))], ['Dano', levels(TOWERS, (t) => num(t.dmg))], ['Alcance', levels(TOWERS, (t) => num(t.range))], ['Visão', levels(TOWERS, (t) => num(t.sight))]],
+      },
+      {
+        altar: true, name: 'Altar', text: 'Rende Fé para os rituais. Ocupa um lugar de torre, um por clã. Se cair, metade da Fé se perde.',
+        stats: [['Custo', cost(ALTAR.cost)], ['Obra', `${ALTAR.time} s`], ['Vida', num(ALTAR.hp)]],
+      },
+      { icon: 'home', name: 'Casas', text: 'Surgem em volta da cidade conforme ela cresce. Guardam prata que os inimigos podem pilhar.', stats: [['Vida', num(PLUNDER.hp)], ['Reconstrução', `${PLUNDER.rebuild} s de paz`]] },
+    ],
+  },
+  {
+    name: 'Rituais', icon: 'altar', entries: [
+      {
+        icon: 'altar', name: 'Fé', text: `Paga os rituais e pede um altar de pé. Depois de cada ritual, o clã espera ${REST} s.`,
+        stats: [['Altar', `${num(FAITH.altar * 60)}/min`], ['Cidade extra', `+${num(FAITH.town * 60)}/min`], ['Tropa que mata ou morre', `+${num(FAITH.battle)}`], ['Oferenda', `${FAITH.food} comida por ${FAITH.offer}`], ['Máximo', num(FAITH.max)]],
+      },
+      ...Object.entries(RITES).map(rite),
+    ],
+  },
+  {
+    name: 'Recursos', icon: 'timber', entries: [
+      ...Object.values(RESOURCES).map((r) => ({ icon: r.icon, name: `Ilha de ${r.name}`, text: `${r.hint(1).replace(/(\d)\.(\d)/g, '$1,$2')} por estrela, com todas as cidades da ilha.` })),
+      { icon: 'fertile', name: 'Estoque', text: 'Ferro, madeira e comida pagam pesquisas e trocas com outros clãs. Toda cidade produz um pouco de cada; a ilha do recurso rende bem mais.', stats: [['Primeira cidade', `${num(BASIC.first * 60)}/min`], ['Cidade extra', `+${num(BASIC.more * 60)}/min`]] },
+      ...Object.entries(RESEARCH).map(study).map((e) => ({ ...e, name: `Pesquisa: ${e.name}` })),
+    ],
+  },
+  {
+    name: 'Mecânicas', icon: 'war', entries: [
+      { icon: 'honor', name: 'Experiência', text: `Cada nível dá +${pct(RANK_GAIN)} de vida e dano. Tropa parada perto de uma cidade com foco Militar chega a ${RANKS[1].name} em ${DRILL / 60} minutos.`, stats: RANKS.slice(1).map((r) => [r.name, `${r.kills} abates`]) },
+      { icon: 'pop', name: 'Limite de tropas', text: `Cresce com suas cidades, a Terra fértil e os Celeiros, até ${POP_MAX}.` },
+      { icon: 'ship', name: 'Travessia', text: 'Mandar tropas para outra ilha chama sozinho um drakkar livre.' },
+      { icon: 'formation', name: 'Emboscada', text: `Floresta e o lado de trás dos picos escondem tropas até um inimigo chegar a ${num(SPOT)} tiles. Quem ataca aparece.` },
+      { icon: 'fire', name: 'Fogo', text: 'Arcos podem atirar flechas incendiárias em cidades, torres e altares. Em chamas, a construção não se conserta nem cresce. Tropas do dono por perto apagam. Derruba torres, mas não toma cidades.', stats: [['Flecha', cost(FIRE.cost)], ['Dano', `${FIRE.dmg}/s`]] },
+      { icon: 'fire', name: 'Pânico', text: `Tropas coladas em uma construção em chamas por mais de ${PANIC.hold} s podem pegar fogo: correm e não obedecem. Água e chuva apagam.`, stats: [['Dano', `${PANIC.dmg}/s`], ['Dura até', `${PANIC.lasts} s`]] },
+      { icon: 'tribute', name: 'Pilhagem', text: `Derrube casas inimigas e leve a prata de drakkar. Quanto mais cheio, mais lento, até ${pct(PLUNDER.slow)}. Afundado, a prata boia por ${PLUNDER.float} s para quem pegar.`, stats: [['Por casa', `até ${PLUNDER.bag} prata`], ['Drakkar cheio', `${PLUNDER.hold} prata`]] },
+      ...Object.values(WEATHER).filter((s) => s !== WEATHER.clear).map((s) => ({ icon: s.icon, name: s.name, text: `Para todos os clãs: ${s.hint}.` })),
+      { icon: 'town', name: 'Cidadãos', text: 'Trabalham em volta das cidades. A renda depende de quantos estão trabalhando, e eles se escondem com inimigos por perto.' },
+      { icon: 'war', name: 'Guerra', text: `Declarada, começa em ${WARN} s e não custa honra. Com honra baixa, ninguém aceita pacto.`, stats: [['Atacar sem aviso', `-${SURPRISE} de honra`], ['Romper pacto', `-${BETRAY} de honra`]] },
+      { icon: 'pact', name: 'Pacto', text: 'Não agressão entre dois clãs. Rende prata aos dois.' },
+      { icon: 'ally', name: 'Aliança', text: 'Pacto em que cada um entra nas guerras do outro. Só um aliado por clã.' },
+      { icon: 'tribute', name: 'Tributo', text: 'Melhora a opinião de um clã sobre você.', stats: [['Custo', cost({ silver: TRIBUTE })]] },
+      { icon: 'time', name: 'Ragnarök', text: `Aos ${RAGNAROK / 60} minutos os pactos caem, todos entram em guerra, as muralhas enfraquecem e o limite de tropas encolhe. No Viking, vale desde o começo.` },
+    ],
+  },
+];
