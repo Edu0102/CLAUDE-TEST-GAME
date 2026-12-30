@@ -304,7 +304,7 @@ export function createHud(game, actions) {
     if (sel.length > 1) return ranksOf(sel) && ` · ${ranksOf(sel)}`;
     if (u.type === 'ship') return '';
     const next = RANKS[u.rank + 1];
-    return ` · ${nameOf(game.w, u) ? `${UNITS[u.type].name} · ` : ''}${RANKS[u.rank].name}, ${next ? `${u.kills} de ${next.kills} abates para ${next.name}` : `${u.kills} abates`}${drills(game.w, u) ? ` · treinando ${Math.floor((u.drill / DRILL) * 100)}%` : ''}`;
+    return ` · ${RANKS[u.rank].name}, ${next ? `${u.kills} de ${next.kills} abates para ${next.name}` : `${u.kills} abates`}${drills(game.w, u) ? ` · treinando ${Math.floor((u.drill / DRILL) * 100)}%` : ''}`;
   }
 
   const lit = (sel) => sel.every((u) => u.type !== 'bow' || u.torch);
