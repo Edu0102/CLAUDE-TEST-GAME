@@ -1,4 +1,4 @@
-import { DT, UNITS, LEVELS, NEUTRAL, fitting } from './config.js';
+import { DT, UNITS, LEVELS, NEUTRAL, PORT, fitting } from './config.js';
 import { foe, like } from './diplomacy.js';
 import { statsOf } from './towers.js';
 import { townsOf, freeShips, sendCrew, unloadOrder, give, goTo, fight, finish, hostile, nearestEnemy, orderMove, gap, alive, seats } from './sim.js';
@@ -10,7 +10,6 @@ export const PLUNDER = { hold: 150, bag: 50, share: 1 / 3, slow: 0.3, hp: 180, r
 const CALM = 8; // segundos sem ataque para a casa começar a ser refeita
 const GUARDS = 4; // guardas a esta distância são enfrentados antes das casas
 const CLEAR = 8.5; // o drakkar espera fora do alcance das flechas da cidade
-const HOME = 7; // a esta distância do porto ou da cidade a prata está em casa; navios param a até 4 tiles do destino
 
 // o último lote é a mini mina, que nunca vira casa
 export const housesOf = (t) => Math.min(t.plots.length - 1, Math.floor(((t.level + (t.level < 3 ? t.grow / LEVELS[t.level].grow : 0)) / 3) * t.plots.length + 0.35));
@@ -192,7 +191,7 @@ export function tickPlunder(w) {
       const c = w.chests.find((v) => v.silver && Math.hypot(v.x - u.x, v.y - u.y) < 10);
       if (c) orderMove(w, [u], c.x, c.y);
     }
-    const port = u.loot && townsOf(w, u.owner).find((t) => (ship ? Math.hypot(t.dock.wx + 0.5 - u.x, t.dock.wy + 0.5 - u.y) : gap(u, t)) < HOME);
+    const port = u.loot && townsOf(w, u.owner).find((t) => (ship ? Math.hypot(t.dock.wx + 0.5 - u.x, t.dock.wy + 0.5 - u.y) : gap(u, t)) < PORT);
     if (!port) continue;
     w.clans[u.owner].silver += u.loot;
     w.events.push({ type: 'spoils', x: u.x, y: u.y, by: u.owner, n: u.loot, robbed: u.robbed, town: port });

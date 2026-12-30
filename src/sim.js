@@ -1,11 +1,11 @@
 import {
-  DT, W, H, SAND, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, GUARD_SHARE, FOCUS, RESOURCES, MODES, RAGNAROK, sizeOf, spaceOf, fitting, RESEARCH,
+  DT, W, H, SAND, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, GUARD_SHARE, FOCUS, RESOURCES, MODES, RAGNAROK, sizeOf, spaceOf, fitting, RESEARCH, PORT,
 } from './config.js';
 import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
 import { lineup, lengthOf } from './formation.js';
 import { think } from './ai.js';
-import { initDiplomacy, tickDiplomacy, foe, surprise, trade, like, others, startDoom } from './diplomacy.js';
+import { initDiplomacy, tickDiplomacy, foe, relation, surprise, trade, like, others, startDoom } from './diplomacy.js';
 import { initEconomy, tickEconomy, tech, locked, missing, pay } from './economy.js';
 import { initFolk, tickFolk, staff, worked } from './folk.js';
 import { initStealth, tickStealth, visible } from './stealth.js';
@@ -103,10 +103,13 @@ export const popUsed = (w, o) => w.units.reduce((s, u) => s + (u.owner === o ? s
 export const seats = (ship) => UNITS.ship.cap + ship.hull * RESEARCH.hull.gain;
 // drakkars que a pesquisa Casco longo ainda deixa crescer
 export const growable = (w, units) => units.filter((s) => s.type === 'ship' && s.hp > 0 && s.hull < w.clans[s.owner].tech.hull);
-// Alonga um nível cada drakkar da lista, os mais curtos antes, até acabar a madeira. Devolve quantos cresceram
+// parado no porto de uma cidade do clã ou de quem tem pacto ou aliança com ele
+export const moored = (w, s) => !s.moving && w.towns.some((t) => t.owner !== NEUTRAL && (t.owner === s.owner || relation(w, s.owner, t.owner).state === 'pact')
+  && Math.hypot(t.dock.wx + 0.5 - s.x, t.dock.wy + 0.5 - s.y) < PORT);
+// Alonga um nível cada drakkar da lista que está no porto, os mais curtos antes, até acabar a madeira. Devolve quantos cresceram
 export function lengthen(w, units) {
   let n = 0;
-  for (const s of growable(w, units).sort((a, b) => a.hull - b.hull)) {
+  for (const s of growable(w, units).filter((v) => moored(w, v)).sort((a, b) => a.hull - b.hull)) {
     if (missing(w, s.owner, UNITS.ship.longer).length) break;
     pay(w, s.owner, UNITS.ship.longer);
     s.hull++;

@@ -2,7 +2,7 @@ import { WEATHER } from './weather.js';
 import { settings, change, fitUi } from './settings.js';
 import { DT, TILE, W, H, CLANS, playAs, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH, techTop } from './config.js';
 import {
-  createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall, drawable, orderFormation, lengthen } from './sim.js';
+  createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall, drawable, orderFormation, lengthen, moored } from './sim.js';
 import { orderRaid, flee, raiders, PLUNDER } from './plunder.js';
 import { lengthOf, lineup } from './formation.js';
 import { clearSprites } from './sprites.js';
@@ -88,6 +88,7 @@ const actions = {
     hud.update();
   },
   lengthen() {
+    if (!troopsSel().some((u) => u.type === 'ship' && moored(game.w, u))) return hud.say('Leve o drakkar a um porto seu ou de clã com pacto');
     if (!lengthen(game.w, troopsSel())) return hud.say('Falta madeira');
     game.sound.play('select');
     hud.update();

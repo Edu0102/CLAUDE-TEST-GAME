@@ -232,7 +232,7 @@ Os clãs começam neutros. O painel `C` mostra todas as guerras e pactos. Clique
 
 ## Travessia e fim de jogo
 
-Mandar tropas para outra ilha chama sozinho um drakkar livre: elas embarcam, atravessam e desembarcam. Cada drakkar tem 10 espaços. A pesquisa **Casco longo** (painel `X`) libera alongar: selecione o drakkar e use **Alongar**, por 5 de madeira. Cada vez soma 4 espaços e deixa aquele drakkar mais comprido, uma por nível da pesquisa, até 22.
+Mandar tropas para outra ilha chama sozinho um drakkar livre: elas embarcam, atravessam e desembarcam. Cada drakkar tem 10 espaços. A pesquisa **Casco longo** (painel `X`) libera alongar: deixe o drakkar parado em um porto seu, ou de um clã com pacto ou aliança, e use **Alongar**, por 5 de madeira. Cada vez soma 4 espaços e deixa aquele drakkar mais comprido, uma por nível da pesquisa, até 22.
 
 A partir dos 15 minutos começa o Ragnarök: todo pacto cai, todos entram em guerra e as muralhas enfraquecem e o limite de tropas encolhe aos poucos (até 40% do normal) até sobrar um clã.
 

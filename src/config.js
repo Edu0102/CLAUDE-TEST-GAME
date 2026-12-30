@@ -45,6 +45,7 @@ export const spaceOf = (units) => units.reduce((s, u) => s + sizeOf(u.type), 0);
 // quem da lista cabe em `room` espaços, na ordem; uma tropa pequena ainda entra onde a grande não coube
 export const fitting = (units, room) => units.filter((u) => sizeOf(u.type) <= room && ((room -= sizeOf(u.type)), true));
 export const BONUS = 1.75;
+export const PORT = 7; // a esta distância do cais o drakkar está no porto; navios param a até 4 tiles do destino
 export const AGGRO = 6.5;
 
 export const LEVELS = [

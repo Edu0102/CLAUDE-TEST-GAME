@@ -57,6 +57,24 @@ test('Casco longo só libera: cada drakkar é alongado por 5 de madeira', () => 
   assert.ok(run(w, 240, () => men.every((u) => !u.aboard && u.region === goal.region)), 'todos atravessam');
 });
 
+test('só alonga parado em porto próprio ou de clã com pacto', () => {
+  const w = calm(), t = townsOf(w, 0)[0], port = townsOf(w, 1)[0], free = w.towns.find((c) => c.owner < 0);
+  w.clans[0].tech.hull = 3;
+  w.clans[0].stock.timber = 99;
+  const ship = spawn(w, 'ship', 0, 0, 0), put = (c) => Object.assign(ship, { x: c.dock.wx + 0.5, y: c.dock.wy + 0.5 });
+  put(port);
+  for (const state of ['neutral', 'war']) { w.rel[0][1].state = state; assert.equal(lengthen(w, [ship]), 0, state); }
+  w.rel[0][1].state = 'pact';
+  assert.equal(lengthen(w, [ship]), 1);
+  put(free);
+  assert.equal(lengthen(w, [ship]), 0, 'aldeia livre');
+  put(t);
+  ship.moving = true;
+  assert.equal(lengthen(w, [ship]), 0, 'de passagem');
+  ship.moving = false;
+  assert.equal(lengthen(w, [ship]), 1);
+});
+
 test('na fuga, a prata entra também na cidade cujo cais não é a praia mais próxima dela', () => {
   // o cais é escolhido antes de a cidade ir para o centro do tile: nestas, a praia mais próxima é outra
   let w, t;
