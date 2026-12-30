@@ -1016,7 +1016,6 @@ const MARKS = {
   dane: { horn: [3, 1, 8], face: [[4, 5], [4, 6], [5, 7]], chest: [6, 9] },
   skadi: { horn: [2, 3, 10], face: [[5, 3], [5, 4], [6, 5]], chest: [6, 9] },
 };
-const SCAR = '#b23a35';
 
 export function unitSprite(type, owner, frame, flip, rank = 0, look = 0) {
   return memo(`${type},${owner},${frame},${flip ? 1 : 0},${rank},${look}`, () => {
@@ -1094,7 +1093,7 @@ function manPix(type, c, frame, rank, look) {
   const bx0 = x + lean - (type === 'skadi' ? 2 : 0), marks = MARKS[type];
   b.art(bx0, y, BODY[type], key);
   if (rank) {
-    if (cut(0)) for (const [i, j] of marks.face) b.set(bx0 + i, y + j, SCAR);
+    if (cut(0)) for (const [i, j] of marks.face) b.set(bx0 + i, y + j, FIRE[0]);
   }
   const bare = b.d.slice(); // sem a arma, para o chifre saber onde a cobre
   const hx = ax + 5 + lean, hy = y + 10;
@@ -1176,7 +1175,7 @@ function manPix(type, c, frame, rank, look) {
   if (cut(2)) {
     if (type === 'shield') gash(x + 8 + lean * 2, y + 8, 6);
     else if (type === 'axe') gash(x + 2 + lean, y + 9, 4);
-    else { b.rect(bx0 + (type === 'skadi' ? 0 : 1), y + 9, 2, 2, CREAM[4]); b.set(bx0 + (type === 'skadi' ? 1 : 2), y + 10, SCAR); }
+    else { b.rect(bx0 + (type === 'skadi' ? 0 : 1), y + 9, 2, 2, CREAM[4]); b.set(bx0 + (type === 'skadi' ? 1 : 2), y + 10, FIRE[0]); }
   }
   if (ribbon) for (const [i, j, k] of [[0, 0, 4], [0, 1, 3], [1, 1, 3], [0, 2, 2], [1, 2, 3], [1, 3, 2]]) b.set(neck[0] + i, neck[1] + j, c[k]);
   b.outline();
