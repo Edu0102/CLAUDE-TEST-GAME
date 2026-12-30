@@ -1005,7 +1005,7 @@ const LEGS = {
 // Encaixe dos chifres no elmo [linha, esquerda, direita] e cortes [rosto, peito], em pontos a partir do canto de BODY
 const HORNS = [ // o da direita; o da esquerda é o espelho. Guerreiro e veterano
   [['..t', '.nt', 'nnm', 'nm.'], ['...t', '...t', '..nt', '.nnm', 'nnnm', 'nnm.']], // erguidos
-  [['...t', '..nt', 'nnm.'], ['.....t', '....nt', '..nnnm', 'nnnnm.', 'nnm...']], // abertos
+  [['....t', '...nt', 'nnnnm', 'nnm..'], ['.....t', '....nt', '..nnnm', 'nnnnm.', 'nnm...']], // abertos
   [['.nn.', 'nmnt', 'n..t', '..t.'], ['.nnn.', 'nnmnn', 'nm..n', 'n..tn', '...t.']], // de carneiro
 ];
 const MARKS = {
@@ -1110,7 +1110,7 @@ function manPix(type, c, frame, rank, look) {
     shield(b, x + 1 + lean, y + 11, 3.6, c);
   } else if (type === 'shield') { // machadinha atrás, escudo cobrindo quase o corpo todo
     if (hit) { neck = [hx + 3, hy - 1]; b.line(hx - 1, hy - 1, hx + 5, hy - 2, haft); b.art(hx + 4, hy - 3, ['HH', 'HH', 'hH', '.h'], { H: STEEL[4], h: edge }); }
-    else { const out = rank * 2; neck = [x - 2 - out, y + 4]; b.line(x, hy + 3, x - 1 - out, y + 2, haft); b.art(x - 4 - out, y, ['HHh', 'HHh', 'Hh.'], { H: STEEL[4], h: edge }); } // o machado abre espaço para o chifre
+    else { const out = rank && rank + 2; neck = [x - 2 - out, y + 4]; b.line(x, hy + 3, x - 1 - out, y + 2, haft); b.art(x - 4 - out, y, ['HHh', 'HHh', 'Hh.'], { H: STEEL[4], h: edge }); } // o machado abre espaço para o chifre
     shield(b, x + 6 + lean * 2, y + 11, 5.2, c);
   } else if (type === 'dane') { // cabo longo nas duas mãos, sem escudo
     if (hit) {
