@@ -18,6 +18,10 @@ Abra http://localhost:5173.
 - **Difícil:** rivais ganham 35% mais prata, crescem 35% mais rápido e atacam mais cedo.
 - **Viking:** Difícil com o Ragnarök desde o começo. A honra de todos cai enquanto ele dura. Fazer as pazes com todos os rivais que restam o encerra por 15 minutos; o próximo é definitivo.
 
+## Dicionário
+
+O botão **Dicionário**, no menu, explica tropas, construções, rituais, recursos com as pesquisas e mecânicas. Nomes e números vêm das tabelas do jogo (`src/dicionario.js`), então mudam junto com elas.
+
 ## Partidas salvas
 
 O jogo salva sozinho a cada 5 segundos, ao pausar e ao sair, e o menu mostra **Continuar**. Vencer, perder ou zarpar de novo apaga essa partida. Na pausa há mais 3 espaços para salvar à mão; esses só mudam quando você salva por cima.
@@ -260,6 +264,7 @@ O botão **Configurações** fica na tela inicial e no menu de pausa (`P`). As e
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `mascote-viking.js` | Mascote da tela de vitória |
 | `fog.js` | O que o jogador enxerga com a névoa |
+| `dicionario.js` | Verbetes do dicionário do menu |
 | `render.js`, `hud.js`, `main.js`, `touch.js` | Tela, interface, controles e gestos |
 
  As regras de branches estão em [CONTRIBUTING.md](CONTRIBUTING.md).
