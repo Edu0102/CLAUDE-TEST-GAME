@@ -1,5 +1,5 @@
 // Só para testar as tropas grandes e o Casco longo antes de aprovar: apagar este arquivo e a chamada em main.js antes de juntar na main
-import { spawn, townsOf, popCap, popUsed } from './sim.js';
+import { spawn, townsOf, popCap, popUsed, orderMove } from './sim.js';
 
 export function testar(game, actions, hud) {
   const bar = document.createElement('div');
@@ -29,6 +29,13 @@ export function testar(game, actions, hud) {
     const ship = w.units.find((u) => u.owner === 0 && u.type === 'ship') ?? spawn(w, 'ship', 0, home.dock.wx + 0.5, home.dock.wy + 0.5);
     actions.select([ship]);
     actions.look(ship.x, ship.y);
+  });
+  add('Drakkar longe do porto', (w, home) => {
+    const ship = w.units.find((u) => u.owner === 0 && u.type === 'ship');
+    if (!ship) return hud.say('Crie um drakkar antes');
+    const { wx, wy, lx, ly } = home.dock;
+    orderMove(w, [ship], wx + (wx - lx) * 11, wy + (wy - ly) * 11);
+    actions.select([ship]);
   });
   add('Deixar só 1 espaço', (w, home) => {
     free(w);
