@@ -1094,13 +1094,9 @@ function manPix(type, c, frame, rank, look) {
   const bx0 = x + lean - (type === 'skadi' ? 2 : 0), marks = MARKS[type];
   b.art(bx0, y, BODY[type], key);
   if (rank) {
-    const horn = HORNS[look % 3][rank - 1], [row, left, right] = marks.horn, bone = { n: CREAM[3], m: CREAM[1], t: CREAM[4] };
-    const top = y + row - horn.length + 1, n = horn[0].length;
-    b.art(bx0 + right, top, horn, bone);
-    b.art(bx0 + left - n + 1, top, horn.map((r) => [...r].reverse().join('')), bone);
-    if (rank === 2) for (const px of [left, right]) b.set(bx0 + px, y + row, GOLD[3]);
     if (cut(0)) for (const [i, j] of marks.face) b.set(bx0 + i, y + j, SCAR);
   }
+  const bare = b.d.slice(); // sem a arma, para o chifre saber onde a cobre
   const hx = ax + 5 + lean, hy = y + 10;
   if (type === 'axe') {
     if (hit) {
@@ -1115,7 +1111,7 @@ function manPix(type, c, frame, rank, look) {
     shield(b, x + 1 + lean, y + 11, 3.6, c);
   } else if (type === 'shield') { // machadinha atrás, escudo cobrindo quase o corpo todo
     if (hit) { neck = [hx + 3, hy - 1]; b.line(hx - 1, hy - 1, hx + 5, hy - 2, haft); b.art(hx + 4, hy - 3, ['HH', 'HH', 'hH', '.h'], { H: STEEL[4], h: edge }); }
-    else { neck = [x - 2, y + 4]; b.line(x, hy + 3, x - 1, y + 2, haft); b.art(x - 4, y, ['HHh', 'HHh', 'Hh.'], { H: STEEL[4], h: edge }); }
+    else { const out = rank * 2; neck = [x - 2 - out, y + 4]; b.line(x, hy + 3, x - 1 - out, y + 2, haft); b.art(x - 4 - out, y, ['HHh', 'HHh', 'Hh.'], { H: STEEL[4], h: edge }); } // o machado abre espaço para o chifre
     shield(b, x + 6 + lean * 2, y + 11, 5.2, c);
   } else if (type === 'dane') { // cabo longo nas duas mãos, sem escudo
     if (hit) {
@@ -1164,6 +1160,16 @@ function manPix(type, c, frame, rank, look) {
   }
   if (type !== 'skadi') b.set(hx - (type === 'bow' && hit ? 3 : 0), hy, SKIN[2]);
   if (type !== 'skadi') b.set(hx, hy - (type === 'bow' ? 1 : 0), SKIN[2]);
+  if (rank) { // o chifre passa na frente da arma, com contorno só sobre ela: no elmo ele nasce sem emenda
+    const horn = HORNS[look % 3][rank - 1], [row, left, right] = marks.horn, bone = { n: CREAM[3], m: CREAM[1], t: CREAM[4] };
+    const top = y + row - horn.length + 1, n = horn[0].length, h = new Pix(b.w, b.h);
+    h.art(bx0 + right, top, horn, bone);
+    h.art(bx0 + left - n + 1, top, horn.map((r) => [...r].reverse().join('')), bone);
+    if (rank === 2) for (const px of [left, right]) h.set(bx0 + px, y + row, GOLD[3]);
+    const own = h.d.slice();
+    h.outline();
+    h.d.forEach((v, i) => { if (own[i] || (v && b.d[i] !== bare[i])) b.d[i] = v; });
+  }
   const gash = (gx, gy, n) => { for (let i = 0; i < n; i++) { b.set(gx - i, gy + i, INK); b.set(gx - i + 1, gy + i, CREAM[4]); } };
   if (cut(1)) gash(bx0 + marks.chest[0], y + marks.chest[1], 3);
   // golpe no escudo; quem não tem escudo leva uma atadura no braço
