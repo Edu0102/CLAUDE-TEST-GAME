@@ -1,5 +1,5 @@
 // Verbetes do dicionário do menu. Nomes e números saem das tabelas do jogo: tropa, nível, pesquisa ou ritual novo entra sozinho
-import { UNITS, BONUS, LEVELS, FOCUS, RESOURCES, RESEARCH, GOODS, BASIC, techTop, HOUSES, POP_MAX, SHIP_MAX, RAGNAROK } from './config.js';
+import { UNITS, BONUS, sizeOf, LEVELS, FOCUS, RESOURCES, RESEARCH, GOODS, BASIC, techTop, HOUSES, POP_MAX, SHIP_MAX, RAGNAROK } from './config.js';
 import { TOWERS, ALTAR } from './towers.js';
 import { HALL } from './hall.js';
 import { RITES, FAITH, REST } from './rituals.js';
@@ -24,17 +24,17 @@ const troop = ([id, u]) => {
     icon: id, name: u.name,
     text: [
       prey && `Vence ${prey.name}: +${pct(BONUS - 1)} de dano.`, hunter && `Perde para ${hunter.name}.`,
-      u.hint && `${u.hint}.`, u.cap && `Leva ${u.cap} tropas entre ilhas. Até ${SHIP_MAX} por clã, fora do limite de tropas.`,
+      u.hint && `${u.hint}.`, u.cap && `Leva tropas entre ilhas. Até ${SHIP_MAX} por clã, fora do limite de tropas. Com a pesquisa ${RESEARCH.hull.name}, pode ser alongado parado em um porto do clã ou de quem tem pacto com ele.`,
       u.needs && `Pede a pesquisa ${RESEARCH[u.needs].name}.`,
     ].filter(Boolean).join(' '),
-    stats: [['Custo', cost({ silver: u.cost })], ['Treino', `${num(u.train)} s`], ['Vida', num(u.hp)], ['Dano', `${num(u.dmg)} a cada ${num(u.cd)} s`], ['Alcance', num(u.range)], ['Velocidade', num(u.speed)]],
+    stats: [['Custo', cost({ silver: u.cost })], u.cap ? ['Espaços a bordo', num(u.cap)] : ['Ocupa', sizeOf(id) > 1 ? `${sizeOf(id)} espaços` : '1 espaço'], ...(u.longer ? [['Alongar', `${cost(u.longer)} por +${RESEARCH.hull.gain} espaços`]] : []), ['Treino', `${num(u.train)} s`], ['Vida', num(u.hp)], ['Dano', `${num(u.dmg)} a cada ${num(u.cd)} s`], ['Alcance', num(u.range)], ['Velocidade', num(u.speed)]],
   };
 };
 
 const town = (l, i) => ({
   town: i, name: l.name,
   text: LEVELS[i + 1] ? `Cresce sozinha até ${LEVELS[i + 1].name}, em cerca de ${l.grow} s de paz.` : 'O maior nível de uma cidade.',
-  stats: [['Vida', num(l.hp)], ['Dano', num(l.dmg)], ['Abriga', `${l.pop} tropas`], ['Prata', `${num(l.silver)}/s`]],
+  stats: [['Vida', num(l.hp)], ['Dano', num(l.dmg)], ['Abriga', `${l.pop} espaços`], ['Prata', `${num(l.silver)}/s`]],
 });
 
 const rite = ([id, r]) => ({
@@ -91,7 +91,7 @@ export const CHAPTERS = [
   {
     name: 'Mecânicas', icon: 'war', entries: [
       { icon: 'honor', name: 'Experiência', text: `Cada nível dá +${pct(RANK_GAIN)} de vida e dano. Chifres, cortes e enfeites na arma mostram o nível, e o ${RANKS[2].name} ganha nome e apelido. Tropa parada perto de uma cidade com foco Militar chega a ${RANKS[1].name} em ${DRILL / 60} minutos.`, stats: RANKS.slice(1).map((r) => [r.name, `${r.kills} abates`]) },
-      { icon: 'pop', name: 'Limite de tropas', text: `Cresce com suas cidades, a Terra fértil e os Celeiros, até ${POP_MAX}.` },
+      { icon: 'pop', name: 'Limite de tropas', text: `Contado em espaços: as tropas grandes ocupam dois, também no drakkar. Cresce com suas cidades, a Terra fértil e os Celeiros, até ${POP_MAX}.` },
       { icon: 'ship', name: 'Travessia', text: 'Mandar tropas para outra ilha chama sozinho um drakkar livre.' },
       { icon: 'formation', name: 'Emboscada', text: `Floresta e o lado de trás dos picos escondem tropas até um inimigo chegar a ${num(SPOT)} tiles. Quem ataca aparece.` },
       { icon: 'fire', name: 'Fogo', text: 'Arcos podem atirar flechas incendiárias em cidades, torres e altares. Em chamas, a construção não se conserta nem cresce. Tropas do dono por perto apagam. Derruba torres, mas não toma cidades.', stats: [['Flecha', cost(FIRE.cost)], ['Dano', `${FIRE.dmg}/s`]] },
