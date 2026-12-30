@@ -3,7 +3,7 @@ import { STEPS } from './guide.js';
 
 export function testar(game, actions, hud) {
   const bar = document.createElement('div');
-  bar.style.cssText = 'position:fixed;top:112px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:5';
+  bar.style.cssText = 'position:fixed;top:100px;right:8px;display:flex;flex-direction:column;gap:4px;z-index:5';
   const add = (text, run) => {
     const b = document.createElement('button');
     b.textContent = text;
