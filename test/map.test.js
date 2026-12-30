@@ -39,3 +39,10 @@ test('todo mapa é jogável e justo: 6 a 9 ilhas separadas, portos ligados pelo 
   }
   assert.ok(counts.size >= 3, 'número de ilhas varia');
 });
+
+test('semente sem lugar para tudo ainda gera um mapa, sempre o mesmo', () => {
+  for (const seed of [125, 153]) {
+    assert.equal(makeMap(seed).towns.every((t) => t.pads.length === 2), true);
+    assert.deepEqual(makeMap(seed).tiles, makeMap(seed).tiles);
+  }
+});
