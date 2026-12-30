@@ -28,6 +28,7 @@
   const views = {
     tropas: () => ['axe', 'spear', 'bow', 'dane', 'shield', 'skadi'].flatMap((t) => [...frames.map((f) => big(6, S.unitSprite(t, 0, f))), ...(t === 'skadi' ? ['draw1', 'draw2', 'loose'].map((f) => big(6, S.unitSprite(t, 0, f))) : []), big(6, S.unitSprite(t, 1, 'idle', true)), ...owners.map((o) => big(2, S.unitSprite(t, o, 'idle')))]),
     guia: () => [...['down', 'up', 'left', 'right'].map((d) => big(6, S.pointerSprite(d))), ...[['select', false], ['order', false], ['select', true]].flatMap(([a, t]) => [false, true].map((p) => big(6, S.gestureSprite(a, t, p))))],
+    veteranos: () => ['axe', 'spear', 'bow', 'dane', 'shield', 'skadi'].flatMap((t) => [[0, 0], [1, 0], [1, 13], [1, 26], [2, 0], [2, 13], [2, 26]].map(([rank, look]) => big(5, S.unitSprite(t, 0, q.get('f') ?? 'idle', false, rank, look)))),
     navios: () => [...frames.map((f) => big(4, S.unitSprite('ship', 0, f))), ...owners.map((o) => big(3, S.unitSprite('ship', o, 'idle', o % 2)))],
     cidades: () => [...range(5).map((l) => big(4, S.townSprite(l, 0))), ...owners.slice(1).flatMap((o) => range(5).map((l) => big(2, S.townSprite(l, o))))],
     estragos: () => range(5).flatMap((l) => range(4).map((e) => big(4, S.townSprite(l, 0, 0, e)))),
