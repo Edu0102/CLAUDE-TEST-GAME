@@ -1334,6 +1334,10 @@ const ICONS = {
     b.stamp((t) => { for (let i = 0; i < 8; i++) { const a = i * 0.785; t.ell(7.5 + Math.cos(a) * 5.6, 7.5 + Math.sin(a) * 5.6, 1.5, 1.5, STEEL[2]); } t.ell(7.5, 7.5, 5.2, 5.2, (x, y) => STEEL[x + y < 14 ? 4 : 3]); });
     b.ell(7.5, 7.5, 2.2, 2.2, STEEL[0]);
   },
+  book(b) { // livro de capa de couro com runa dourada
+    b.rect(2, 1, 12, 14, WOOD[1]); b.rect(3, 12, 11, 2, CREAM[3]); b.rect(3, 13, 11, 1, CREAM[1]); b.rect(2, 1, 12, 11, FIRE[0]); b.rect(2, 1, 2, 13, WOOD[2]); b.rect(4, 1, 10, 1, FIRE[1]);
+    b.line(7, 3, 7, 10, GOLD[3]); b.line(8, 6, 11, 3, GOLD[3]); b.line(8, 9, 11, 6, GOLD[3]);
+  },
   pause(b) { for (const x of [3, 9]) { b.rect(x, 2, 4, 12, CREAM[3]); b.rect(x + 3, 2, 1, 12, CREAM[1]); } },
 };
 export function iconSprite(name) {
