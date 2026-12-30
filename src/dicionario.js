@@ -90,7 +90,7 @@ export const CHAPTERS = [
   },
   {
     name: 'Mecânicas', icon: 'war', entries: [
-      { icon: 'honor', name: 'Experiência', text: `Cada nível dá +${pct(RANK_GAIN)} de vida e dano. Tropa parada perto de uma cidade com foco Militar chega a ${RANKS[1].name} em ${DRILL / 60} minutos.`, stats: RANKS.slice(1).map((r) => [r.name, `${r.kills} abates`]) },
+      { icon: 'honor', name: 'Experiência', text: `Cada nível dá +${pct(RANK_GAIN)} de vida e dano. Chifres, cortes e enfeites na arma mostram o nível, e o ${RANKS[2].name} ganha nome e apelido. Tropa parada perto de uma cidade com foco Militar chega a ${RANKS[1].name} em ${DRILL / 60} minutos.`, stats: RANKS.slice(1).map((r) => [r.name, `${r.kills} abates`]) },
       { icon: 'pop', name: 'Limite de tropas', text: `Cresce com suas cidades, a Terra fértil e os Celeiros, até ${POP_MAX}.` },
       { icon: 'ship', name: 'Travessia', text: 'Mandar tropas para outra ilha chama sozinho um drakkar livre.' },
       { icon: 'formation', name: 'Emboscada', text: `Floresta e o lado de trás dos picos escondem tropas até um inimigo chegar a ${num(SPOT)} tiles. Quem ataca aparece.` },
