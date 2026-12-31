@@ -546,6 +546,7 @@ export function createHud(game, actions) {
       <div class="slide" role="group" aria-label="${tr('Tamanho da interface', 'Interface size')}"><span>Interface</span><div class="row">${SIZES.map(([k, n]) => `<button data-ui="${k}">${n}</button>`).join('')}</div></div>
       <p data-fit></p>
       <div class="slide" role="group" aria-label="${tr('Idioma', 'Language')}"><span>${tr('Idioma', 'Language')}</span><div class="row">${Object.entries(LANGS).map(([k, n]) => `<button class="${k === LANG ? 'on' : ''}" data-speak="${k}" lang="${k}" aria-pressed="${k === LANG}">${n}</button>`).join('')}</div></div>
+      <p data-kept role="status"></p>
       ${slider('fx', tr('Sons', 'Sounds'))}${slider('music', tr('Música', 'Music'))}
       <p data-muted></p>
       <label class="check"><input type="checkbox" data-blood ${settings.blood ? 'checked' : ''}><span><b>${tr('Sangue', 'Blood')}</b></span></label>
@@ -560,7 +561,7 @@ export function createHud(game, actions) {
       const { ui, unmute, speak } = e.target.dataset;
       if (ui) actions.set('ui', +ui);
       if (unmute) actions.mute();
-      if (speak && speak !== LANG) actions.speak(speak);
+      if (speak && speak !== LANG) actions.speak(speak).then((ok) => { if (!ok) box.querySelector('[data-kept]').textContent = tr('Não deu para salvar a partida, então o idioma não mudou.', 'The match could not be saved, so the language did not change.'); });
       if (ui || unmute) sync();
     };
     box.oninput = (e) => {

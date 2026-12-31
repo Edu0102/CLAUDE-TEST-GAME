@@ -129,8 +129,9 @@ const actions = {
     change(key, value);
     if (key === 'ui') scale(); else if (key === 'theme') wear(value).catch(console.error); else if (key !== 'blood') game.sound.mix();
   },
-  // as tabelas do jogo nascem em um idioma só: a página recarrega, e a partida fica em Continuar
-  speak(lang) { save().then(() => speak(lang)); },
+  // as tabelas do jogo nascem em um idioma só: a página recarrega, e a partida fica em Continuar.
+  // Sem conseguir salvar, nada muda e devolve false
+  async speak(lang) { const ok = await save(); if (ok) speak(lang); return ok; },
   // com as configurações abertas o som toca mesmo na pausa, para ouvir o volume escolhido
   configuring(open) { game.sound.setPaused(!open && game.paused); },
   // o menu da partida, no botão de três barras
@@ -634,17 +635,20 @@ function play() {
 // ms entre um salvamento e outro. Curto porque o navegador pode descartar o que se grava com a página já fechando
 const SAVE_EVERY = 5000;
 let savedAt = 0, shape, warned = false;
+// false só quando havia partida e ela não foi gravada
 async function save(slot) {
-  if (!game.started || game.over) return;
+  if (!game.started || game.over) return true;
   savedAt = performance.now();
   const at = [(r.view.x + r.view.w / 2) / TILE, (r.view.y + r.view.h / 2) / TILE];
   try {
     await write({ shape, w: game.w, house: CLANS[0].id, groups: game.groups, speed: game.speed, frozen: game.frozen, at }, slot);
+    return true;
   } catch (err) {
     console.error(err);
     // a automática avisa uma vez só; a feita à mão, sempre
     if (slot || !warned) hud.say(tr('Não deu para salvar a partida neste aparelho', 'Could not save the match on this device'));
     warned = true;
+    return false;
   }
 }
 const showSlots = () => readAll(shape).then((saves) => { if (game.paused) hud.slots(saves); }).catch(console.error);
