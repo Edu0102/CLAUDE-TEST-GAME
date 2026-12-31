@@ -19,7 +19,6 @@ import { visible } from './stealth.js';
 import { foe, relation, sealed, GELD } from './diplomacy.js';
 import { RITES, barred, cast, altarOf } from './rituals.js';
 import { STEPS, advance } from './guide.js';
-import { testarIdioma } from './testar-idioma.js';
 import { write, readAll, unpack, forget, shapeOf } from './partida.js';
 
 const $ = (id) => document.getElementById(id);
@@ -174,7 +173,6 @@ const actions = {
   },
 };
 const hud = createHud(game, actions);
-testarIdioma(game, actions);
 
 function alertAtPlace(text, x, y, color) {
   hud.toast(text, { x, y, color });
