@@ -118,7 +118,7 @@ Os rivais também pilham quem está em guerra com eles e tem prata guardada, e c
 
 ## Jarl
 
-Cada clã começa com um jarl, que não custa prata, não se recruta e não ocupa o limite de tropas. Ele tem 93 de vida e bate como um Guerreiro; a força dele é a liderança:
+Cada clã começa com um jarl, que não custa prata, não se recruta e não ocupa o limite de tropas. Ele tem 116 de vida e bate como um Guerreiro; a força dele é a liderança:
 
 - As tropas do clã a até 6 tiles dele causam 25% mais dano, e as que pegam fogo correm para a água, mesmo recrutas.
 - Com o bando em combate, ele fica atrás da linha. Uma ordem dada só a ele é obedecida.

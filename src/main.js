@@ -19,7 +19,6 @@ import { visible } from './stealth.js';
 import { foe, relation, sealed, GELD } from './diplomacy.js';
 import { RITES, barred, cast, altarOf } from './rituals.js';
 import { STEPS, advance } from './guide.js';
-import { testar } from './testar.js';
 import { JARL, jarlOf, heirIn, enthrone } from './jarl.js';
 import { nameOf } from './veterans.js';
 import { write, readAll, unpack, forget, shapeOf } from './partida.js';
@@ -781,4 +780,3 @@ shape = shapeOf(game.w);
 await wear(settings.theme).catch((err) => { console.error(err); return wear('legacy'); });
 title();
 requestAnimationFrame(frame);
-testar(game, actions, hud); // só para testar: não vai para a main
