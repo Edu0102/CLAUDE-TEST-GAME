@@ -2,7 +2,7 @@ import { WEATHER } from './weather.js';
 import { settings, change, fitUi } from './settings.js';
 import { DT, TILE, W, H, CLANS, playAs, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH, techTop } from './config.js';
 import {
-  createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall, drawable, orderFormation, lengthen, moored } from './sim.js';
+  createWorld, setMode, tick, townsOf, orderMove, orderAttack, orderBoard, orderStop, recall, drawable, orderFormation, lengthen, moored, bound } from './sim.js';
 import { orderRaid, flee, raiders, PLUNDER } from './plunder.js';
 import { lengthOf, lineup } from './formation.js';
 import { clearSprites } from './sprites.js';
@@ -20,7 +20,7 @@ import { write, readAll, unpack, forget, shapeOf } from './partida.js';
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const r = createRenderer(canvas, $('labels'));
-const game = { w: null, sel: [], groups: {}, hover: null, clan: null, view: null, fog: null, drag: null, started: false, paused: false, over: false, speed: 1, attack: false, chain: false, touch: matchMedia('(pointer: coarse)').matches, showOrders: false, sound: createSound() };
+const game = { w: null, sel: [], groups: {}, hover: null, clan: null, view: null, fog: null, drag: null, started: false, paused: false, frozen: false, over: false, speed: 1, attack: false, chain: false, touch: matchMedia('(pointer: coarse)').matches, showOrders: false, sound: createSound() };
 window.game = game; // para depurar no console
 const mouse = { x: 0, y: 0, in: false };
 const keys = new Set();
@@ -125,6 +125,7 @@ const actions = {
   },
   // com as configurações abertas o som toca mesmo na pausa, para ouvir o volume escolhido
   configuring(open) { game.sound.setPaused(!open && game.paused); },
+  // o menu da partida, no botão de três barras
   pause() {
     if (!game.started || game.over) return;
     game.paused = !game.paused;
@@ -133,6 +134,14 @@ const actions = {
     save();
     hud.pause(actions.pause);
     showSlots();
+  },
+  // a pausa do jogador: o mundo para, mas a câmera, a seleção e as ordens seguem valendo
+  freeze(on = !game.frozen) {
+    if (on && !live()) return;
+    game.frozen = on;
+    document.body.classList.toggle('frozen', on);
+    $('freeze').classList.toggle('on', on);
+    $('freeze').setAttribute('aria-pressed', on);
   },
   // guarda à mão no espaço n
   store(n) { save(n).then(showSlots); },
@@ -186,6 +195,7 @@ function pick(x, y, prefer, folk = false) {
   return tower ?? game.w.towns.find((t) => (!game.fog || game.fog.look(t)) && Math.abs(t.x - x) < 1.7 && y > t.y - 2.8 && y < t.y + 1.7) ?? best;
 }
 
+const BOUND = 'Tropas que vão embarcar não recebem outro passo';
 function command(x, y, queue, attack) {
   const { w, sound } = game;
   const town = game.sel[0]?.kind === 'town' ? game.sel[0] : null;
@@ -198,11 +208,12 @@ function command(x, y, queue, attack) {
   }
   const units = troopsSel();
   if (!units.length) return;
+  if (queue && bound(units)) return hud.say(BOUND);
   if (game.attack === 'raid') {
     // tocar em uma casa ou torre também vale: fica a cidade mais próxima que o jogador conhece
     const far = (t) => Math.hypot(t.x - x, t.y - y);
     const prey = w.towns.filter((t) => far(t) < 8 && (!game.fog || game.fog.look(t))).sort((a, b) => far(a) - far(b))[0];
-    const no = prey ? orderRaid(w, units, prey) : 'Escolha uma cidade inimiga';
+    const no = prey ? orderRaid(w, units, prey, queue) : 'Escolha uma cidade inimiga';
     if (prey) r.mark(prey.x, prey.y, '#ffd36b');
     if (no) hud.say(no); else sound.play('order');
     return;
@@ -214,7 +225,7 @@ function command(x, y, queue, attack) {
     return hud.say(`${relation(w, 0, t.owner).ally ? 'Vocês são aliados' : relation(w, 0, t.owner).state === 'pact' ? 'Vocês têm um pacto' : 'Vocês não estão em guerra'} com o ${clanOf(t.owner).name}. ${game.touch ? 'Use Avançar e toque' : 'Use A e clique'} para atacar sem aviso`);
   }
   if (t && t.owner !== 0 && t.hp > 0) { err = orderAttack(w, units, t, queue); color = '#ff7a5c'; }
-  else if (t?.type === 'ship' && units.some((u) => u.type !== 'ship')) err = orderBoard(w, units, t);
+  else if (t?.type === 'ship' && units.some((u) => u.type !== 'ship')) err = orderBoard(w, units, t, null, queue);
   else { err = orderMove(w, units, x, y, { attack, queue }); if (attack) color = '#ff7a5c'; }
   r.mark(t ? t.x : x, t ? t.y : y, color);
   if (err) hud.say(err); else sound.play('order');
@@ -253,7 +264,7 @@ function drawEnd(queue) {
   const { path } = game;
   game.path = null;
   if (!path) return;
-  const err = orderFormation(game.w, troopsSel(), path, queue);
+  const err = queue && bound(troopsSel()) ? BOUND : orderFormation(game.w, troopsSel(), path, queue);
   if (err) hud.say(err); else game.sound.play('order');
   // só um toque, sem arrastar, ou encadeando: continua no modo de desenho
   if (lengthOf(path) >= 1 && !queue) actions.select(game.sel);
@@ -393,7 +404,7 @@ mini.addEventListener('pointermove', (e) => { if (e.buttons & 1) r.center(...min
 addEventListener('keydown', (e) => {
   if (e.key === 'Shift') game.showOrders = true;
   if (!game.started || game.over || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === 'KeyP' && !e.repeat) return actions.pause();
+  if (e.code === 'KeyO' && !e.repeat) return actions.pause();
   if (e.code === 'KeyM' && !e.repeat) return actions.mute();
   if (game.paused) { if (e.key === 'Escape') actions.pause(); return; }
   if (e.code.startsWith('Arrow')) { keys.add(e.code); e.preventDefault(); return; }
@@ -405,7 +416,8 @@ addEventListener('keydown', (e) => {
   }
   const hire = { KeyQ: 'axe', KeyW: 'spear', KeyE: 'bow', KeyZ: 'dane', KeyN: 'shield', KeyU: 'skadi', KeyR: 'ship' }[e.code];
   if (hire) return hud.hire(hire);
-  if (e.code === 'KeyA') actions.attack();
+  if (e.code === 'KeyP') actions.freeze();
+  else if (e.code === 'KeyA') actions.attack();
   else if (e.code === 'KeyD') actions.draw();
   else if (e.code === 'KeyS') actions.stop();
   else if (e.code === 'KeyI') actions.torch();
@@ -508,6 +520,8 @@ function onEvent(e) {
     if (e.town.owner !== 0) return;
     alertAtPlace(`${clanOf(e.by).name} veio pilhar ${e.town.name}`, e.x, e.y, clanOf(e.by).color);
     sound.play('horn');
+  } else if (e.type === 'halt') {
+    if (e.owner === 0) alertAtPlace(e.why, e.x, e.y, '#ff8a72');
   } else if (e.type === 'wreck') local('death', 1);
   else if (e.type === 'stow') local('build', 0.5);
   else if (e.type === 'chest') {
@@ -567,6 +581,7 @@ function onEvent(e) {
 const newWorld = (seed) => enter(createWorld(seed));
 function enter(w) {
   game.w = w;
+  actions.freeze(false);
   Object.assign(game, { sel: [], clan: null, view: null, groups: {}, over: false, paused: false, attack: false, rite: null, drag: null, drawing: false, path: null, tip: null });
   for (const u of [...game.w.units, ...game.w.folk]) { u.px = u.x; u.py = u.y; }
   alerts = [];
@@ -606,7 +621,7 @@ async function save(slot) {
   savedAt = performance.now();
   const at = [(r.view.x + r.view.w / 2) / TILE, (r.view.y + r.view.h / 2) / TILE];
   try {
-    await write({ shape, w: game.w, house: CLANS[0].id, groups: game.groups, speed: game.speed, at }, slot);
+    await write({ shape, w: game.w, house: CLANS[0].id, groups: game.groups, speed: game.speed, frozen: game.frozen, at }, slot);
   } catch (err) {
     console.error(err);
     // a automática avisa uma vez só; a feita à mão, sempre
@@ -616,11 +631,12 @@ async function save(slot) {
 }
 const showSlots = () => readAll(shape).then((saves) => { if (game.paused) hud.slots(saves); }).catch(console.error);
 function resume(saved) {
-  const { w, house, groups, speed, at } = unpack(saved);
+  const { w, house, groups, speed, frozen, at } = unpack(saved);
   dress(house);
   enter(w);
   Object.assign(game, { groups, speed });
   play();
+  if (frozen) actions.freeze(true);
   r.center(...at);
 }
 // o menu abre na hora; as partidas salvas entram quando a leitura termina
@@ -648,11 +664,14 @@ function finish(won) {
   hud.end(won, () => { const { mode } = game.w, fog = !!game.fog; newWorld(anySeed()); start(mode, fog); });
 }
 
-let last = performance.now(), acc = 0, hudT = 0;
+let last = performance.now(), scene = 0, acc = 0, hudT = 0;
 function step() {
   for (const u of [...game.w.units, ...game.w.folk]) { u.px = u.x; u.py = u.y; }
   tick(game.w);
   for (const u of [...game.w.units, ...game.w.folk]) if (u.px === undefined || Math.hypot(u.px - u.x, u.py - u.y) > 2) { u.px = u.x; u.py = u.y; }
+  tell();
+}
+function tell() {
   for (const e of game.w.events) onEvent(e);
   game.w.events.length = 0;
 }
@@ -660,9 +679,10 @@ function frame(now) {
   // aba em segundo plano: não corre atrás do tempo perdido
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  if (!game.frozen) scene += dt; // relógio do cenário: água, nuvens e bandeiras
   const playing = game.started && !game.paused && !game.over;
   if (playing) {
-    acc += dt * game.speed;
+    if (game.frozen) tell(); else acc += dt * game.speed;
     while (acc >= DT && !game.over) {
       acc -= DT;
       step();
@@ -698,7 +718,7 @@ function frame(now) {
   const at = game.rite && mouse.in && mouse.over ? r.toTile(mouse.x, mouse.y) : null;
   const aim = game.rite === 'corvo' ? crewAt() : at && { x: at[0], y: at[1] };
   const [land, men] = game.path ? drawable(troopsSel()) : [0, []];
-  r.draw({ ...game, aim, slots: men.length && game.path.length > 1 ? lineup(game.w.map, land, men, game.path).flat() : [], showOrders: game.showOrders || game.chain, drag: game.drag?.live ? game.drag : null }, playing ? acc / DT : 1, dt, now / 1000);
+  r.draw({ ...game, aim, slots: men.length && game.path.length > 1 ? lineup(game.w.map, land, men, game.path).flat() : [], showOrders: game.showOrders || game.chain || game.frozen, drag: game.drag?.live ? game.drag : null }, playing ? acc / DT : 1, dt, scene);
   hudT -= dt;
   if (hudT <= 0 && game.started) {
     hudT = 0.12;

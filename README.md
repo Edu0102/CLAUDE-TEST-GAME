@@ -25,7 +25,7 @@ O botão **Dicionário**, no menu, explica tropas, construções, rituais, recur
 
 ## Partidas salvas
 
-O jogo salva sozinho a cada 5 segundos, ao pausar e ao sair, e o menu mostra **Continuar**. Vencer, perder ou zarpar de novo apaga essa partida. Na pausa há mais 3 espaços para salvar à mão; esses só mudam quando você salva por cima.
+O jogo salva sozinho a cada 5 segundos, ao abrir o menu da partida e ao sair, e o menu mostra **Continuar**. Vencer, perder ou zarpar de novo apaga essa partida. No menu da partida (`O`) há mais 3 espaços para salvar à mão; esses só mudam quando você salva por cima.
 
 As partidas ficam no aparelho. Uma versão nova do jogo que muda o que a partida guarda não abre as antigas: elas somem do menu.
 
@@ -158,6 +158,7 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Mover, atacar, embarcar, desembarcar | Botão direito no alvo |
 | Avançar atacando | `A` e clique |
 | Encadear ordens | `Shift` + botão direito |
+| Pausar o jogo e dar ordens, ou voltar | `P` |
 | Traçar a formação das tropas selecionadas | `D` e arrastar |
 | Parar | `S` |
 | Ligar ou desligar as flechas incendiárias dos arcos selecionados | `I` |
@@ -168,7 +169,7 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Treinar o clã inteiro / relações entre os clãs / recursos / rituais | `T` / `C` / `X` / `B` |
 | Criar grupo (cada tropa fica em um só) / chamar grupo | `Shift`+`1`-`9` / `1`-`9` |
 | Câmera | Setas, borda da tela, botão do meio, minimapa |
-| Zoom / velocidade / pausa / som | Roda do mouse / `V` / `P` / `M` |
+| Zoom / velocidade / som / menu da partida | Roda do mouse / `V` / `M` / `O` |
 | Ir ao último alerta | `Espaço` |
 | Próxima tropa parada longe de casa | `.` |
 
@@ -187,6 +188,12 @@ Três tropas ficam fora desse triângulo e precisam ser liberadas no painel `X`,
 As três são grandes: cada uma ocupa **dois espaços**, no limite de tropas e no drakkar.
 
 "Flechas" são as de arcos, cidades, torres e drakkars.
+
+## Pausa
+
+`P` (ou o botão de pausa no topo) para o mundo, mas não o jogador: câmera, seleção, ordens, recrutamento e rituais continuam valendo, e tudo começa a ser cumprido quando o jogo volta a andar. O traço no mapa mostra as ordens das tropas selecionadas.
+
+Uma ordem nova troca a anterior; com `Shift` (ou **Encadear**, no celular) ela entra depois das outras. Embarcar, atravessar o mar e pilhar também encadeiam: o bando se junta, chama o drakkar e parte. Eles são sempre o último passo, porque a bordo a fila se perde.
 
 ## Desenhar a formação
 
@@ -248,7 +255,7 @@ Para repetir um mapa, use `?seed=6` no endereço.
 
 ## Configurações
 
-O botão **Configurações** fica na tela inicial e no menu de pausa (`P`). As escolhas ficam guardadas no aparelho.
+O botão **Configurações** fica na tela inicial e no menu da partida (`O`). As escolhas ficam guardadas no aparelho.
 
 - **Interface:** Pequena, Normal, Grande ou Enorme. Em telas pequenas, o aumento para no que cabe.
 - **Sons** e **Música:** um volume para cada. O vento e os tambores contam como música. O botão de som (`M`) continua silenciando tudo.

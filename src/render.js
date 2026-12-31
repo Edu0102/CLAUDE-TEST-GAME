@@ -436,12 +436,15 @@ export function createRenderer(canvas, overlay) {
   }
 
   function draw(state, k, dt, time) {
+    // no congelado só as marcas das ordens andam; o que o cenário soltaria neste quadro é descartado
+    const beat = dt, held = bits.length;
+    if (state.frozen) dt = 0;
     const { sel, drag, hover } = state;
     const selected = new Set(sel), allTowns = towns(), allTowers = towers(), allUnits = units();
     // verde: seu; azul: pacto; creme: neutro; vermelho: inimigo
     const hp = (e) => (e.owner === 0 ? '#7ddc6a' : e.owner < 0 ? '#d8cfae' : { war: '#e8604a', pact: '#6fb4ff', neutral: '#d8cfae' }[relation(world, 0, e.owner).state]);
     if (shake > 0) shake -= dt;
-    const vx = Math.floor(view.x + (shake > 0 ? (Math.random() - 0.5) * 5 * shake * 2 : 0)), vy = Math.floor(view.y + (shake > 0 ? (Math.random() - 0.5) * 5 * shake * 2 : 0));
+    const vx = Math.floor(view.x + (dt && shake > 0 ? (Math.random() - 0.5) * 5 * shake * 2 : 0)), vy = Math.floor(view.y + (dt && shake > 0 ? (Math.random() - 0.5) * 5 * shake * 2 : 0));
     const box = { x: vx, y: vy, w: view.w, h: view.h };
     // a cena é desenhada em pixels inteiros do mapa; a fração que falta desloca o canvas, em pixels inteiros da tela
     const slide = (v) => -Math.round((v - Math.floor(v)) * view.zoom * devicePixelRatio) / devicePixelRatio;
@@ -489,6 +492,7 @@ export function createRenderer(canvas, overlay) {
       g.drawImage(r, Math.round((u.px + (u.x - u.px) * k) * TILE) - wide, Math.round((u.py + (u.y - u.py) * k) * TILE) - Math.round(wide * 0.55));
     }
     if (state.showOrders) {
+      const dot = state.frozen ? 2 : 1; // congelado, o plano fica mais visível e cada parada ganha um marco
       for (const u of sel) {
         if (u.kind !== 'unit') continue;
         let [x, y] = [u.x, u.y];
@@ -497,7 +501,8 @@ export function createRenderer(canvas, overlay) {
           const tx = q.target?.x ?? (q.pair ? q.pair.wx + 0.5 : q.x), ty = q.target?.y ?? (q.pair ? q.pair.wy + 0.5 : q.y);
           const n = Math.hypot(tx - x, ty - y) * 2;
           g.fillStyle = q.target || q.attack ? '#ff8a6a' : '#fff0b8';
-          for (let i = 1; i < n; i++) g.fillRect(Math.round((x + ((tx - x) * i) / n) * TILE), Math.round((y + ((ty - y) * i) / n) * TILE), 1, 1);
+          for (let i = 1; i < n; i++) g.fillRect(Math.round((x + ((tx - x) * i) / n) * TILE), Math.round((y + ((ty - y) * i) / n) * TILE), dot, dot);
+          if (state.frozen) g.fillRect(Math.round(tx * TILE) - 2, Math.round(ty * TILE) - 2, 5, 5);
           [x, y] = [tx, ty];
         }
       }
@@ -663,6 +668,7 @@ export function createRenderer(canvas, overlay) {
       if (a.lit && !calm.matches) bits.push({ x: a.x * TILE, y: a.y * TILE - 8 - lift(q), vx: 0, vy: -6, g: 0, t: 0, life: 0.35, c: Math.random() < 0.5 ? '#ffc24d' : '#d4552f', s: 1 });
     }
 
+    if (state.frozen) bits.length = held;
     for (const b of bits) {
       b.t += dt;
       b.vy += b.g * dt;
@@ -715,7 +721,7 @@ export function createRenderer(canvas, overlay) {
     for (const t of allTowers) if (t.hp && seen(t.x, t.y, 6) && (t.hp < maxHp(t) - 1 || real(t) === hover || selected.has(real(t)))) bar(t.x * TILE, t.y * TILE - (t.altar ? 46 : HIGH[t.level]), 26, t.hp / maxHp(t), hp(t));
 
     for (const m of marks) {
-      m.t += dt;
+      m.t += beat;
       const r = Math.max(2, Math.round(11 - m.t * 22));
       g.drawImage(ring(r, m.color), Math.round(m.x * TILE) - r, Math.round(m.y * TILE) - Math.round(r * 0.55));
     }
