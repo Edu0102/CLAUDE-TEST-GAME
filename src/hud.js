@@ -73,7 +73,7 @@ export function createHud(game, actions) {
     if (d.tip) { localStorage.setItem('semDica', '1'); update(); }
     b.blur(); // devolve o teclado ao jogo
   });
-  for (const id of ['speed', 'mute', 'pause', 'idle', 'recall', 'army', 'capital']) $(id).onclick = () => { actions[id](); $(id).blur(); };
+  for (const id of ['speed', 'mute', 'freeze', 'pause', 'idle', 'recall', 'army', 'capital']) $(id).onclick = () => { actions[id](); $(id).blur(); };
 
   $('groups').onclick = (e) => { const b = e.target.closest('button'); if (b) actions.group(b.dataset.group); };
   const forUser = (mouse, touch) => (game.touch ? touch : mouse); // texto para quem usa mouse ou toque
@@ -437,9 +437,11 @@ export function createHud(game, actions) {
   const HELP = () => forUser(HELP_MOUSE, `<dl><dt>Tocar em tropa, cidade ou torre</dt><dd>Selecionar (duas vezes: todas do tipo)</dd><dt>Tocar no mapa ou no inimigo</dt><dd>Mover ou atacar com as tropas selecionadas. Em outra ilha, chama um drakkar; no navio, embarca</dd>
     <dt>Arrastar</dt><dd>Mover a câmera</dd><dt>Segurar e arrastar</dt><dd>Caixa de seleção</dd><dt>Pinça</dt><dd>Zoom</dd><dt>Avançar e tocar</dt><dd>Ir atacando pelo caminho</dd><dt>Formação e arrastar</dt><dd>Traçar onde as tropas ficam</dd>
     <dt>Pilhar e tocar</dt><dd>Roubar prata de uma cidade inimiga. Fugir: embarcar e voltar</dd>
+    <dt>${img('freeze')}</dt><dd>Congelar o jogo e dar ordens. Encadear soma uma ordem à outra</dd>
     <dt>+1 +2 +3</dt><dd>Guardar as tropas em um grupo</dd></dl>`);
   const HELP_MOUSE = `<dl><dt>Arrastar</dt><dd>Selecionar tropas</dd><dt>Botão direito</dt><dd>Mover, atacar, embarcar. Em outra ilha, chama um drakkar</dd>
     <dt>A + clique</dt><dd>Avançar atacando</dd><dt>D + arrastar</dt><dd>Traçar a formação</dd><dt>Shift</dt><dd>Encadear ordens</dd>
+    <dt>O</dt><dd>Congelar o jogo e dar ordens</dd>
     <dt>I</dt><dd>Flechas incendiárias dos arcos</dd><dt>L + clique</dt><dd>Pilhar uma cidade inimiga. L de novo: fugir</dd>
     <dt>Q W E Z N R</dt><dd>Recrutar na cidade</dd><dt>T · C · X · B</dt><dd>Treinar · relações · recursos · rituais</dd><dt>Shift + 1-9</dt><dd>Criar grupo (1-9 chama)</dd>
     <dt>F · H · .</dt><dd>Exército · capital · paradas</dd><dt>G</dt><dd>Recolher às cidades</dd><dt>Espaço</dt><dd>Ir ao último alerta</dd>

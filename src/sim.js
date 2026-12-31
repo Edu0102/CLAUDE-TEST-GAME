@@ -15,7 +15,7 @@ import { initRites, tickRites, addFaith, fury, drag, hide, FAITH } from './ritua
 import { kindle, ignite, tickFire } from './fire.js';
 import { PANIC, burning, panic } from './panic.js';
 import { credit, prowess, tickDrill } from './veterans.js';
-import { initPlunder, tickPlunder, startRaid, raid, haven, stow, spill, wreck, burden } from './plunder.js';
+import { initPlunder, tickPlunder, orderRaid, startRaid, raid, haven, stow, spill, wreck, burden } from './plunder.js';
 import { statsOf, initTowers, towerHp, tickWorks, raze, inherit } from './towers.js';
 import { tickHalls, fellHall } from './hall.js';
 
@@ -207,7 +207,7 @@ export function orderMove(w, units, x, y, { attack = false, queue = false } = {}
     for (const s of ships) if (s.cargo.length) give(s, unloadOrder(w, region, x, y, null), queue);
     formation(w, troops.filter((u) => u.region === region), region, x, y, attack, queue);
     const away = troops.filter((u) => u.region !== region);
-    if (away.length) return ferry(w, away, region, x, y, null);
+    if (away.length) return ferry(w, away, region, x, y, null, queue);
     const c = nearestCoast(w.map, region, x, y);
     formation(w, empty, 0, c.wx, c.wy, attack, queue);
     return null;
@@ -271,15 +271,34 @@ export function orderAttack(w, units, target, queue = false) {
     else if (apart(u)) away.push(u);
     else give(u, { type: 'attack', target }, queue);
   }
-  return away.length ? ferry(w, away, target.region, target.x, target.y, target) : null;
+  return away.length ? ferry(w, away, target.region, target.x, target.y, target, queue) : null;
 }
 
 export const unloadOrder = (w, region, x, y, target) => ({ type: 'unload', pair: nearestCoast(w.map, region, x, y), region, x, y, target });
 const boarding = (w, ship) => w.units.filter((u) => u.order?.type === 'board' && u.order.ship === ship);
 
-export function orderBoard(w, units, ship, then = null) {
+// Embarcar, atravessar ou pilhar depois das ordens atuais: o bando espera todos ficarem livres e parte junto.
+// step é { ship }, { raid } ou { region, target }, com x e y para o traço no mapa. false: ninguém tem ordem, dá para ir já
+export function later(troops, queue, step) {
+  if (!queue || !troops.some((u) => u.order)) return false;
+  for (const u of troops) give(u, { type: 'later', band: troops, ...step }, true);
+  return true;
+}
+function depart(w, o) {
+  const band = o.band.filter(alive);
+  if (band.some((u) => u.queue.some((q) => q.band === o.band))) return;
+  const crew = band.filter((u) => u.order?.band === o.band);
+  crew.forEach(finish);
+  const why = o.raid ? orderRaid(w, crew, o.raid) : !o.ship ? ferry(w, crew, o.region, o.x, o.y, o.target)
+    : o.ship.hp > 0 ? orderBoard(w, crew, o.ship) : 'O drakkar que ia levar as tropas afundou';
+  if (why) w.events.push({ type: 'halt', x: crew[0].x, y: crew[0].y, owner: crew[0].owner, why });
+}
+// quem já vai embarcar não recebe mais um passo: a fila se perde a bordo
+export const bound = (units) => units.some((u) => [u.order, ...u.queue].some((o) => ['later', 'board', 'raid'].includes(o?.type)));
+
+export function orderBoard(w, units, ship, then = null, queue = false) {
   const troops = units.filter((u) => u.type !== 'ship');
-  if (!troops.length) return null;
+  if (!troops.length || later(troops, queue, { ship, x: ship.x, y: ship.y })) return null;
   const fleet = [ship, ...w.units.filter((s) => s !== ship && s.type === 'ship' && s.owner === ship.owner && !s.order
     && Math.hypot(s.x - ship.x, s.y - ship.y) < 10)];
   let left = troops;
@@ -306,7 +325,8 @@ const NO_SHIP = 'Sem drakkar livre: construa um em uma cidade sua';
 export const freeShips = (w, o) => w.units.filter((s) => s.type === 'ship' && s.owner === o && !s.order && !s.cargo.length && !s.loot);
 
 // Travessia automática: navios livres buscam as tropas e desembarcam no destino
-export function ferry(w, troops, region, x, y, target) {
+export function ferry(w, troops, region, x, y, target, queue = false) {
+  if (later(troops, queue, { region, x, y, target })) return null;
   const owner = troops[0].owner;
   let left = troops.slice();
   while (left.length) {
@@ -584,6 +604,7 @@ export function finish(u) {
 }
 
 function act(w, u) {
+  if (u.order?.type === 'later') depart(w, u.order);
   const o = u.order, s = UNITS[u.type], far = Math.max(AGGRO, s.range);
   const scan = () => {
     if (hostile(w, u, u.target) && gap(u, u.target) < far + 2) return u.target;
@@ -596,7 +617,7 @@ function act(w, u) {
     return (u.target = nearestEnemy(w, u, far, reach));
   };
 
-  if (!o) {
+  if (!o || o.type === 'later') {
     const t = scan();
     if (t && (gap(u, t) <= s.range || (u.region > 0 && Math.hypot(t.x - u.home.x, t.y - u.home.y) < AGGRO + 3))) {
       if (!fight(w, u, (u.chase ??= {}), t)) u.target = null;

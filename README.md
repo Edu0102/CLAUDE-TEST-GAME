@@ -158,6 +158,7 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Mover, atacar, embarcar, desembarcar | Botão direito no alvo |
 | Avançar atacando | `A` e clique |
 | Encadear ordens | `Shift` + botão direito |
+| Congelar o jogo e dar ordens, ou voltar | `O` |
 | Traçar a formação das tropas selecionadas | `D` e arrastar |
 | Parar | `S` |
 | Ligar ou desligar as flechas incendiárias dos arcos selecionados | `I` |
@@ -187,6 +188,12 @@ Três tropas ficam fora desse triângulo e precisam ser liberadas no painel `X`,
 As três são grandes: cada uma ocupa **dois espaços**, no limite de tropas e no drakkar.
 
 "Flechas" são as de arcos, cidades, torres e drakkars.
+
+## Congelar
+
+`O` (ou o floco de neve no topo) para o mundo, mas não o jogador: câmera, seleção, ordens, recrutamento e rituais continuam valendo, e tudo começa a ser cumprido quando o jogo volta a andar. O traço no mapa mostra as ordens das tropas selecionadas.
+
+Uma ordem nova troca a anterior; com `Shift` (ou **Encadear**, no celular) ela entra depois das outras. Embarcar, atravessar o mar e pilhar também encadeiam: o bando se junta, chama o drakkar e parte. Eles são sempre o último passo, porque a bordo a fila se perde.
 
 ## Desenhar a formação
 

@@ -1,7 +1,7 @@
 import { DT, UNITS, LEVELS, NEUTRAL, PORT, fitting } from './config.js';
 import { foe, like } from './diplomacy.js';
 import { statsOf } from './towers.js';
-import { townsOf, freeShips, sendCrew, unloadOrder, give, goTo, fight, finish, hostile, nearestEnemy, orderMove, gap, alive, seats } from './sim.js';
+import { townsOf, freeShips, sendCrew, unloadOrder, give, goTo, fight, finish, hostile, nearestEnemy, orderMove, gap, alive, seats, later } from './sim.js';
 
 // hold: prata que enche um drakkar; bag: máximo de um saco; share: fração da prata do dono dividida entre as casas da cidade;
 // slow: quanto o navio cheio perde de velocidade; hp: vida de cada casa;
@@ -82,7 +82,7 @@ function landing(w, town, o) {
 }
 
 // Manda tropas (e drakkars já carregados) pilhar a cidade. Devolve null ou um aviso para o jogador
-export function orderRaid(w, units, town) {
+export function orderRaid(w, units, town, queue = false) {
   const troops = units.filter((u) => u.type !== 'ship'), loaded = units.filter((u) => u.cargo?.length);
   if (!troops.length && !loaded.length) return 'Selecione tropas para pilhar';
   const o = units[0].owner;
@@ -91,7 +91,8 @@ export function orderRaid(w, units, town) {
   if (!foe(w, o, town.owner)) return 'Só dá para pilhar clãs em guerra com você';
   const pair = landing(w, town, o);
   const then = () => ({ type: 'unload', pair, region: town.region, x: town.x, y: town.y, target: null, raid: town });
-  for (const s of loaded) give(s, then());
+  for (const s of loaded) give(s, then(), queue);
+  if (later(troops, queue, { raid: town, x: town.x, y: town.y })) return null;
   let left = troops;
   while (left.length) {
     const { region, x, y } = left[0], free = freeShips(w, o), to = region === town.region ? { x: pair.wx, y: pair.wy } : { x, y };
