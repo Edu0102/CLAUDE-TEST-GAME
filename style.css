@@ -280,7 +280,11 @@ body:not(.touch) #nav .only-touch, .touch kbd { display: none; }
   .gauges { gap: 6px; }
   .gauges canvas { width: min(192px, 50% - 3px); }
   .split { margin: 0 2px; }
-  .queue { padding-left: 0; }
+  .civic { overflow-x: auto; scrollbar-width: none; }
+  .civic > * { flex: none; }
+  .civic .queue { flex: 1 0 auto; padding-left: 0; }
+  /* com fila de treino ou Grande Salão na linha, o nome fica só no foco escolhido, para tudo caber */
+  .civic:has([data-raise], .queue) [data-focus]:not(.on) > span { display: none; }
   .touch #panel .civic button, .touch #panel .hire button { min-height: 36px; }
   #panel .hire { margin-top: 0; }
   .isle { display: none; }
