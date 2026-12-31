@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, UNITS } from '../src/config.js';
+import { COUNTER } from '../src/ai.js';
 import {
   createWorld, tick, spawn, orderMove, orderAttack, orderBoard, orderStop, recruit, cancelRecruit, setFocus, maxHp, townsOf, popCap, popUsed, income, costOf, splitOrder, train, recall,
 } from '../src/sim.js';
@@ -34,6 +35,11 @@ test('triângulo de tropas: quem tem vantagem vence o duelo', () => {
     run(w, 60, () => a.hp <= 0 || b.hp <= 0);
     assert.ok(a.hp > 0 && b.hp <= 0, `${type} deveria vencer ${b.type}`);
   }
+});
+
+test('triângulo: guerreiro vence arqueiro, arqueiro vence lanceiro, lanceiro vence guerreiro, e a IA responde com quem vence', () => {
+  assert.deepEqual(['axe', 'bow', 'spear'].map((k) => UNITS[k].beats), ['bow', 'spear', 'axe']);
+  assert.deepEqual(['axe', 'bow', 'spear'].map((k) => COUNTER[k]), ['spear', 'axe', 'bow']);
 });
 
 test('ordem para outra ilha: sem navio avisa, com navio atravessa sozinha', () => {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DT, UNITS } from '../src/config.js';
+import { BONUS, DT, UNITS } from '../src/config.js';
 import { createWorld, tick, spawn, orderAttack, orderFormation, recruit, train, planTraining, townsOf, maxHp } from '../src/sim.js';
 import { research, researchCost, locked, manage } from '../src/economy.js';
 
@@ -37,7 +37,7 @@ test('Fúria Thor e Muralha Heimdall só são recrutadas depois da pesquisa', ()
   }
 });
 
-test('flechas ferem mais a Fúria Thor e menos a Muralha Heimdall', () => {
+test('flechas ferem mais quem não tem escudo e menos quem tem', () => {
   const hurt = (type) => {
     const w = calm(), t = townsOf(w, 0)[0], bow = at(w, 'bow', 1, t, -2), foe = at(w, type, 2, t, 2);
     foe.cd = 1e9;
@@ -45,9 +45,11 @@ test('flechas ferem mais a Fúria Thor e menos a Muralha Heimdall', () => {
     run(w, 10, () => foe.hp < foe.maxHp);
     return foe.maxHp - foe.hp;
   };
-  const plain = hurt('spear');
+  const plain = hurt('bow');
   assert.ok(Math.abs(hurt('dane') / plain - UNITS.dane.pierced) < 1e-9);
   assert.ok(Math.abs(hurt('shield') / plain - UNITS.shield.pierced) < 1e-9);
+  assert.ok(hurt('axe') < plain, 'o escudo do guerreiro segura parte da flecha');
+  assert.ok(Math.abs(hurt('spear') / plain - BONUS * UNITS.spear.pierced) < 1e-9);
 });
 
 test('contra cidades a Fúria Thor bate o normal, sem a vantagem do triângulo', () => {

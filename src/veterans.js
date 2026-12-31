@@ -1,14 +1,14 @@
 import { DT, UNITS } from './config.js';
 import { hash2 } from './map.js';
 
-// Experiência: abates promovem; treinar parado em cidade Militar leva só até Guerreiro
+// Experiência: abates promovem; treinar parado em cidade Militar leva só até Calejado
 export const RANKS = [
   { name: 'Recruta', plural: 'recrutas', kills: 0 },
-  { name: 'Guerreiro', plural: 'guerreiros', kills: 2 },
+  { name: 'Calejado', plural: 'calejados', kills: 2 },
   { name: 'Veterano', plural: 'veteranos', kills: 5 },
 ];
 export const RANK_GAIN = 0.1; // de vida e de dano, por nível
-export const DRILL = 180; // segundos de treino até Guerreiro
+export const DRILL = 180; // segundos de treino até Calejado
 const DRILL_RANGE = 11, DRILL_CALM = 10;
 
 export const prowess = (u) => 1 + RANK_GAIN * (u.rank ?? 0);
@@ -46,6 +46,6 @@ export function tickDrill(w) {
   for (const u of w.units) if (drills(w, u) && ++u.drill >= DRILL) promote(w, u, 1);
 }
 
-// "2 veteranos · 1 guerreiro"
+// "2 veteranos · 1 calejado"
 export const ranksOf = (units) => [2, 1].map((r) => [r, units.filter((u) => u.rank === r).length]).filter(([, n]) => n)
   .map(([r, n]) => `${n} ${n > 1 ? RANKS[r].plural : RANKS[r].name.toLowerCase()}`).join(' · ');

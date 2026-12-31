@@ -27,7 +27,7 @@ const troop = ([id, u]) => {
       u.hint && `${u.hint}.`, u.cap && `Leva tropas entre ilhas. Até ${SHIP_MAX} por clã, fora do limite de tropas. Com a pesquisa ${RESEARCH.hull.name}, pode ser alongado parado em um porto do clã ou de quem tem pacto com ele.`,
       u.needs && `Pede a pesquisa ${RESEARCH[u.needs].name}.`,
     ].filter(Boolean).join(' '),
-    stats: [['Custo', cost({ silver: u.cost })], u.cap ? ['Espaços a bordo', num(u.cap)] : ['Ocupa', sizeOf(id) > 1 ? `${sizeOf(id)} espaços` : '1 espaço'], ...(u.longer ? [['Alongar', `${cost(u.longer)} por +${RESEARCH.hull.gain} espaços`]] : []), ['Treino', `${num(u.train)} s`], ['Vida', num(u.hp)], ['Dano', `${num(u.dmg)} a cada ${num(u.cd)} s`], ['Alcance', num(u.range)], ['Velocidade', num(u.speed)]],
+    stats: [['Custo', cost({ silver: u.cost })], u.cap ? ['Espaços a bordo', num(u.cap)] : ['Ocupa', sizeOf(id) > 1 ? `${sizeOf(id)} espaços` : '1 espaço'], ...(u.longer ? [['Alongar', `${cost(u.longer)} por +${RESEARCH.hull.gain} espaços`]] : []), ['Treino', `${num(u.train)} s`], ['Vida', num(u.hp)], ['Dano', `${num(u.dmg)} a cada ${num(u.cd)} s`], ['Alcance', num(u.range)], ['Velocidade', num(u.speed)], ...(u.pierced && !u.hint ? [['Dano de flechas', `${u.pierced > 1 ? '+' : '-'}${pct(Math.abs(u.pierced - 1))}`]] : [])],
   };
 };
 
@@ -95,7 +95,7 @@ export const CHAPTERS = [
       { icon: 'pause', name: 'Pausa', text: 'O jogo para, e você olha o mapa, seleciona, recruta e dá ordens. Encadeadas, elas são cumpridas uma depois da outra quando o jogo volta a andar. Embarcar, atravessar ou pilhar é sempre o último passo.' },
       { icon: 'ship', name: 'Travessia', text: 'Mandar tropas para outra ilha chama sozinho um drakkar livre.' },
       { icon: 'formation', name: 'Emboscada', text: `Floresta e o lado de trás dos picos escondem tropas até um inimigo chegar a ${num(SPOT)} tiles. Quem ataca aparece.` },
-      { icon: 'fire', name: 'Fogo', text: 'Arcos podem atirar flechas incendiárias em cidades, torres e altares. Em chamas, a construção não se conserta nem cresce. Tropas do dono por perto apagam. Derruba torres, mas não toma cidades.', stats: [['Flecha', cost(FIRE.cost)], ['Dano', `${FIRE.dmg}/s`]] },
+      { icon: 'fire', name: 'Fogo', text: 'Arqueiros podem atirar flechas incendiárias em cidades, torres e altares. Em chamas, a construção não se conserta nem cresce. Tropas do dono por perto apagam. Derruba torres, mas não toma cidades.', stats: [['Flecha', cost(FIRE.cost)], ['Dano', `${FIRE.dmg}/s`]] },
       { icon: 'fire', name: 'Pânico', text: `Tropas coladas em uma construção em chamas por mais de ${PANIC.hold} s podem pegar fogo: correm e não obedecem. Água e chuva apagam.`, stats: [['Dano', `${PANIC.dmg}/s`], ['Dura até', `${PANIC.lasts} s`]] },
       { icon: 'tribute', name: 'Pilhagem', text: `Derrube casas inimigas e leve a prata de drakkar. Quanto mais cheio, mais lento, até ${pct(PLUNDER.slow)}. Afundado, a prata boia por ${PLUNDER.float} s para quem pegar.`, stats: [['Por casa', `até ${PLUNDER.bag} prata`], ['Drakkar cheio', `${PLUNDER.hold} prata`]] },
       ...Object.values(WEATHER).filter((s) => s !== WEATHER.clear).map((s) => ({ icon: s.icon, name: s.name, text: `Para todos os clãs: ${s.hint}.` })),
