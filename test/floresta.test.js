@@ -31,7 +31,7 @@ test('arqueiro com fogo ligado acende a árvore com uma flecha só, e as outras 
   const { w, at, clan } = world('clear', line), x = at[0] % W, y = Math.floor(at[0] / W);
   clan.stock.timber = 100;
   const bows = [0, 1, 2].map((i) => Object.assign(spawn(w, 'bow', 0, x + i + 0.5, y + 3.5), { torch: true })), axe = spawn(w, 'axe', 0, x + 0.5, y + 4.5);
-  assert.equal(orderBurn(w, [...bows, axe], x, y), null);
+  assert.equal(orderBurn(w, [...bows, axe], x + 0.4, y + 0.7), null);
   assert.equal(axe.order, null);
   run(w, 1.5);
   assert.ok(w.trees.some((t) => t.i === at[0]));

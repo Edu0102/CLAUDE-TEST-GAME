@@ -143,7 +143,7 @@ test('o dono apaga o fogo do Grande Salão mesmo sob ataque, com até quatro que
   }
 });
 
-test('a Guarda Skadi mira o drakkar com prata, depois o mais próximo, e larga o que já arde', { skip: !fire.noFlame && 'a Guarda Skadi ainda não acerta drakkars' }, () => {
+test('a Guarda Skadi mira o drakkar com prata, depois o mais próximo, e larga o que já arde', () => {
   const { w, t } = world(), c = w.map.coast[t.region][0], skadi = spawn(w, 'skadi', 1, c.lx + 0.5, c.ly + 0.5);
   const [near, far, out] = [3, 9, 20].map((d) => spawn(w, 'ship', 0, c.lx + 0.5 + d, c.ly + 0.5));
   out.loot = 150;

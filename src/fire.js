@@ -52,11 +52,11 @@ function tickWoods(w) {
 
 // Manda os arqueiros com fogo ligado acenderem a árvore em x, y. Devolve null ou um aviso para o jogador
 export function orderBurn(w, units, x, y, queue = false) {
+  x = Math.floor(x); y = Math.floor(y);
   const region = landAt(w, x, y), bows = units.filter((u) => u.type === 'bow' && u.torch && u.region === region);
   if (!bows.length) return 'Leve os arqueiros até a ilha da mata';
   if (w.weather.type === 'rain') return 'A chuva não deixa a mata pegar fogo';
   if (missing(w, bows[0].owner, FIRE.cost).length) return 'Falta madeira para a flecha incendiária';
-  x = Math.floor(x); y = Math.floor(y);
   for (const u of bows) give(u, { type: 'burn', tree: { kind: 'tree', type: 'tree', owner: NEUTRAL, i: y * W + x, x: x + 0.5, y: y + 0.5 } }, queue);
   return null;
 }
