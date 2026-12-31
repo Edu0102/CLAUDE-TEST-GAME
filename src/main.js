@@ -1,3 +1,4 @@
+import { testar } from './testar.js';
 import { WEATHER } from './weather.js';
 import { settings, change, fitUi } from './settings.js';
 import { DT, TILE, W, H, CLANS, playAs, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH, techTop } from './config.js';
@@ -739,3 +740,4 @@ newWorld(asked || anySeed());
 shape = shapeOf(game.w);
 title();
 requestAnimationFrame(frame);
+testar(game, actions, hud); // só para testar: não vai para a main
