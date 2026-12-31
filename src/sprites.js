@@ -944,10 +944,11 @@ export function resourceSprite(kind, richness, frame = 0) {
 
 // ---------------------------------------------------------------- natureza
 // lean: quantos pixels a copa pende para o lado do vento
-export function treeSprite(variant, lean = 0) {
-  return memo(`tree${variant} ${lean}`, () => {
+// grow: tamanho da muda que rebrota no chão queimado, ao lado do toco; 1 é a árvore inteira
+export function treeSprite(variant, lean = 0, grow = 1) {
+  return memo(`tree${variant} ${lean} ${grow}`, () => {
     const b = new Pix(24, 34), cx = 11, F = 30;
-    const [h, hw, tiers, snow] = [[25, 8, 4, 0], [20, 8, 3, 0], [26, 8, 4, 1], [18, 7, 3, 1]][variant];
+    const [h, hw, tiers, snow] = [[25, 8, 4, 0], [20, 8, 3, 0], [26, 8, 4, 1], [18, 7, 3, 1]][variant].map((v, i) => (i < 2 ? v * grow : i > 2 && grow < 1 ? 0 : v));
     b.rect(cx, F - 4, 2, 4, WOOD[2]); b.rect(cx + 1, F - 4, 1, 4, WOOD[1]);
     const step = (h - 3) / tiers;
     for (let t = tiers - 1; t >= 0; t--) {
@@ -968,8 +969,41 @@ export function treeSprite(variant, lean = 0) {
         }
       }
     }
+    if (grow < 1) { b.rect(cx + 6, F - 4, 3, 4, WOOD[0]); b.set(cx + 6, F - 5, WOOD[0]); b.rect(cx + 6, F - 4, 1, 3, STONE[1]); }
     b.outline('#13212b');
-    b.under(() => b.ell(cx + 2, F - 1, 7, 2.6, SHADOW));
+    b.under(() => (grow < 1 ? ashes(b, cx, F, variant) : b.ell(cx + 2, F - 1, 7, 2.6, SHADOW)));
+    return b.sprite(cx, F);
+  });
+}
+// chão queimado em volta do pé
+function ashes(b, cx, F, seed) {
+  b.ell(cx + 3, F - 1, 9, 2.6, SHADOW);
+  b.ell(cx + 1, F - 1, 9, 3.4, (x, y) => (rnd(x, y, seed) > 0.8 ? STONE[2] : rnd(x, y, seed) > 0.45 ? STONE[0] : WOOD[0]));
+}
+
+// árvore carbonizada: a mesma altura de treeSprite(variant), só tronco e galhos quebrados; hot: ainda em brasa
+const SNAGS = [ // topo quebrado em relação ao pé e galhos [altura, dx, dy]
+  { top: 21, tilt: 1, arms: [[8, -6, 4], [12, 6, 4], [16, -4, 3]] },
+  { top: 16, tilt: -1, arms: [[7, 6, 4], [11, -5, 4]] },
+  { top: 22, tilt: 0, arms: [[7, 5, 2], [11, -6, 5], [15, 5, 4], [18, -3, 2]] },
+  { top: 13, tilt: 1, arms: [[6, -5, 3], [9, 5, 4]] },
+];
+export function charredSprite(variant, hot) {
+  return memo(`charred${variant} ${hot}`, () => {
+    const b = new Pix(24, 34), cx = 11, F = 30, { top, tilt, arms } = SNAGS[variant];
+    const lean = (h) => Math.round((tilt * h) / 12);
+    for (const [h, dx, dy] of arms) { b.line(cx + lean(h), F - h, cx + lean(h) + dx, F - h - dy, WOOD[dx < 0 ? 1 : 0]); b.set(cx + lean(h) + dx, F - h - dy - 1, WOOD[0]); }
+    for (let h = 0; h < top; h++) {
+      const x = cx + lean(h), wide = h < 3 ? 4 : h < top * 0.6 ? 3 : 2;
+      for (let i = 0; i < wide; i++) b.set(x - (h < 3 ? 1 : 0) + i, F - 1 - h, i ? WOOD[0] : rnd(h, variant, 4) > 0.3 ? STONE[1] : STONE[2]);
+      if (hot && h < top * 0.7 && rnd(h, variant, 7) > 0.6) b.set(x + 1, F - 1 - h, FIRE[rnd(h, variant) > 0.5 ? 2 : 1]);
+    }
+    b.set(cx + lean(top), F - top - 1, WOOD[0]); // lasca do topo
+    b.outline('#13212b');
+    b.under(() => {
+      ashes(b, cx, F, variant);
+      if (hot) for (let i = 0; i < 7; i++) b.set(cx - 6 + rnd(i, variant, 2) * 15, F - 3 + rnd(i, variant, 3) * 4, FIRE[i % 3 + 1]);
+    });
     return b.sprite(cx, F);
   });
 }

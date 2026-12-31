@@ -2,11 +2,13 @@ import { DT, NEUTRAL } from './config.js';
 import { nearestCoast } from './map.js';
 import { alive, damage, gap, goTo, walk } from './sim.js';
 
-// Tropa a até near tiles de uma construção em chamas esquenta; depois de hold segundos, cada segundo ali tem chance de acendê-la.
+// Tropa a até near tiles de uma construção ou árvore em chamas esquenta, no dobro da velocidade se está debaixo da árvore; depois de hold segundos, cada segundo ali tem chance de acendê-la.
 // Longe do fogo ela esfria no dobro da velocidade. Em chamas por até lasts segundos, sofre dmg por segundo, corre speed vezes mais depressa e não obedece
 export const PANIC = { near: 1.5, hold: 8, chance: 0.2, lasts: 6, dmg: 4, speed: 1.4 };
 
-export const burning = (w) => [...w.towns, ...w.towers].filter((t) => t.fire > 0);
+const UNDER = 0.75; // tiles do tronco em que a tropa está debaixo da copa
+
+export const burning = (w) => [...[...w.towns, ...w.towers].filter((t) => t.fire > 0), ...w.trees];
 
 function calmDown(u) {
   u.blaze = u.heat = 0;
@@ -42,9 +44,9 @@ export function panic(w, u, fires) {
     if (rain || u.blaze <= 0) calmDown(u); else run(w, u);
     return true;
   }
-  const t = !rain && fires.find((b) => gap(u, b) <= PANIC.near);
+  const near = rain ? [] : fires.filter((b) => gap(u, b) <= PANIC.near), under = near.find((b) => b.kind === 'tree' && gap(u, b) < UNDER), t = under ?? near[0];
   if (!t) { if (u.heat) u.heat = Math.max(0, u.heat - 2 * DT); return false; }
-  u.heat = (u.heat ?? 0) + DT;
+  u.heat = (u.heat ?? 0) + DT * (under ? 2 : 1);
   if (u.heat < PANIC.hold || w.rng() >= PANIC.chance * DT) return false;
   // quem se queima no fogo do próprio clã não conta como abate dele
   Object.assign(u, { blaze: PANIC.lasts, arson: t.arson === u.owner ? NEUTRAL : t.arson, target: null });

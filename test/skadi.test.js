@@ -33,13 +33,13 @@ test('a Guarda Skadi acerta da praia de uma ilha quem está na areia da outra; o
   }
 });
 
-test('em outra ilha não atira em quem está na grama; navio nunca', () => {
+test('em outra ilha não atira em quem está na grama; navio, só com o Fogo ligado', () => {
   const { w, p, q, put } = shores(), skadi = put('skadi', 0, p), foe = put('axe', 1, q), ship = spawn(w, 'ship', 1, p.wx + 0.5, p.wy + 0.5);
   ship.cd = 1e9;
   w.map.tiles[q.ly * W + q.lx] = GRASS;
   const rel = w.rel[0][1];
   rel.state = 'neutral';
-  assert.match(orderAttack(w, [skadi], ship), /navios/);
+  assert.match(orderAttack(w, [skadi], ship), /Ligue o Fogo/);
   assert.match(orderAttack(w, [skadi], foe), /drakkar/);
   assert.deepEqual([rel.state, skadi.order], ['neutral', null], 'ordem impossível não abre guerra');
   rel.state = 'war';

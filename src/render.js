@@ -26,7 +26,10 @@ const RISE = 2.4; // segundos de obra quando a cidade sobe de nível ou ganha um
 const YARD = { town: [-26, 24, 4, 17], hall: [-35, 24, 5, 17], house: [0, 30, 3, 14], tower: [-17, 12, 3, 15] };
 const HIGH = [10, 74, 80, 84]; // altura da barra de vida em cada nível de torre // andaime: esquerda, chão, postes e vão entre eles
 // pés das labaredas em cada construção, da primeira a pegar fogo à última
-const FLAMES = { town: [[-12, 2], [11, -4], [-2, -12], [20, 8], [-22, 10]], tower: [[-5, 6], [5, -8], [0, -24]], altar: [[-8, 0], [8, 0], [0, -12]], house: [[0, 0]], man: [[0, -2]] };
+const FLAMES = { town: [[-12, 2], [11, -4], [-2, -12], [20, 8], [-22, 10]], tower: [[-5, 6], [5, -8], [0, -24]], altar: [[-8, 0], [8, 0], [0, -12]], house: [[0, 0]], man: [[0, -2]], tree: [[-2, -3], [3, -9], [-1, -15]] };
+// convés, vela e pontas do drakkar, por alongada; simétricos, valem para os dois lados em que ele navega
+const DECKS = [];
+const deck = (long) => (DECKS[long] ??= [[0, -9], [0, -20], [-16 - art.STRETCH * long, -9], [16 + art.STRETCH * long, -9]]);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 function make(w, h, paint) {
@@ -138,6 +141,14 @@ export function createRenderer(canvas, overlay) {
     view.y = y * TILE - sy / z;
     clamp();
   }
+  // tile da árvore viva desenhada em x, y: a copa sobe quase dois tiles acima do pé e afina até a ponta, com folga na base; vale a da frente
+  function treeAt(x, y) {
+    const near = scenery.slice(Math.max(0, Math.floor(y) - 1), Math.floor(y) + 3).flat().sort((a, b) => b.y - a.y);
+    return near.find((s) => {
+      const up = s.y - y * TILE;
+      return s.tree !== undefined && world.ash[s.tile] <= world.time && up > -6 && up < 26 && Math.abs(x * TILE - s.x) < 9 - up * 0.25;
+    })?.tile;
+  }
   const seen = (x, y, m = 2) => x * TILE > view.x - m * TILE && y * TILE > view.y - m * TILE && x * TILE < view.x + view.w + m * TILE && y * TILE < view.y + view.h + m * TILE;
 
   // com névoa, só entra na tela o que o jogador enxerga ou lembra
@@ -183,7 +194,7 @@ export function createRenderer(canvas, overlay) {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (w.map.tiles[idx(x, y)] !== FOREST) continue;
       const jx = Math.round((hash2(x, y, 11) - 0.5) * 7), jy = Math.round((hash2(x, y, 12) - 0.5) * 6);
-      scenery[y].push({ s: art.treeSprite((hash2(x, y, 9) * 4) | 0), tree: (hash2(x, y, 9) * 4) | 0, x: x * TILE + 8 + jx, y: y * TILE + 14 + jy });
+      scenery[y].push({ s: art.treeSprite((hash2(x, y, 9) * 4) | 0), tree: (hash2(x, y, 9) * 4) | 0, tile: idx(x, y), x: x * TILE + 8 + jx, y: y * TILE + 14 + jy });
     }
     const colors = { [DEEP]: '#1b3354', [SHALLOW]: '#2f6b80', [SAND]: '#d9c08c', [FOREST]: '#2f5a45', [ROCK]: '#7f8794' };
     mini = make(W, H, (c) => {
@@ -292,7 +303,7 @@ export function createRenderer(canvas, overlay) {
   const ablaze = (t) => t.fire > 0 && !t.real;
   const blazes = new WeakMap(); // cidade, torre, lote ou tropa -> labaredas
   // labaredas da construção em x, y do mapa, em pixels; part de 0 a 1. A fumaça e as brasas saem da ponta e o vento as leva
-  function flames(items, key, feet, x, y, z, part, dt, big = true) {
+  function flames(items, key, feet, x, y, z, part, dt, big = true, puff = 0.12) {
     let f = blazes.get(key);
     if (!f || f.feet !== feet) {
       if (!part) return;
@@ -308,10 +319,29 @@ export function createRenderer(canvas, overlay) {
     if (calm.matches) return;
     feet.forEach(([fx, fy], i) => {
       const s = strength(f, i, part);
-      if (!s || Math.random() > 0.12) return;
+      if (!s || Math.random() > puff) return;
       const smoke = Math.random() < 0.5, up = f.tall * s * 0.8;
       bits.push({ x: x + fx + up * gust * 0.7 + (Math.random() - 0.5) * 8, y: y + fy - up, vx: 4 + gust * 60, vy: -20, g: 0, t: 0, life: smoke ? 1.8 : 0.9, c: smoke ? (wet > 0.3 ? '#e6eff0' : '#4a4650') : '#ffc24d', s: smoke ? 2 : 1, smoke });
     });
+  }
+
+  // Uma mata inteira arde junto e cada labareda é uma grade simulada: as árvores dividem poucas, em rodízio, por força do fogo
+  const grove = Array.from({ length: 12 }, () => ({}));
+  function burntTree(items, s, t, stoked, dt) {
+    const { burn: whole, bare } = FIRE.tree, left = world.ash[s.tile] - world.time;
+    if (!t && left < 20) { // a mata rebrota
+      const grow = left < 10 ? 0.7 : 0.4;
+      return items.push({ ...s, s: art.treeSprite(s.tree, 0, grow), grow });
+    }
+    const hot = left > bare - 30;
+    items.push(t && t.fire > whole / 2 ? s : { s: art.charredSprite(s.tree, hot), x: s.x, y: s.y });
+    if (!t) {
+      if (hot && !calm.matches && Math.random() < 0.01) bits.push({ x: s.x, y: s.y - 6, vx: 3 + gust * 50, vy: -10, g: 0, t: 0, life: 2, c: '#4a4650', s: 1, smoke: true });
+      return;
+    }
+    const force = Math.min(3, 1 + Math.floor((whole - t.fire) / 0.7), Math.ceil(t.fire / 1.5)), key = grove[(force - 1) * 4 + ((hash2(s.tile, 5) * 4) | 0)];
+    flames(items, key, FLAMES.tree, s.x, s.y, s.y + 0.1, force / 3, stoked.has(key) ? 0 : dt, false, 0.05);
+    stoked.add(key);
   }
 
   // Pilhagem sem palavras: o que dá para roubar e quanto já está no navio
@@ -358,6 +388,7 @@ export function createRenderer(canvas, overlay) {
     if (world.time - f.hurt < 0.08) g.drawImage(silhouette(s.canvas), Math.round(x) - s.ax, Math.round(y) - s.ay);
   }
 
+  const bobOf = (u, time) => (u.type === 'ship' ? Math.round(Math.sin(time * 1.8 + u.id)) : 0);
   function drawUnit(u, k, time) {
     g.globalAlpha = u.hidden && u.owner === 0 ? 0.55 : 1; // sua tropa escondida fica translúcida
     const x = (u.px + (u.x - u.px) * k) * TILE, y = (u.py + (u.y - u.py) * k) * TILE;
@@ -365,7 +396,7 @@ export function createRenderer(canvas, overlay) {
     const pull = u.moving ? 0 : (u.drawn ?? 0) / UNITS[u.type].draw;
     const frame = pull > 0 ? (pull > 0.6 ? 'attack' : pull > 0.3 ? 'draw2' : 'draw1') : world.time - u.struck < 0.28 ? (u.type === 'skadi' ? 'loose' : 'attack') : u.moving ? (Math.floor(time * (ship ? 3 : 6.5) + u.id * 0.37) % 2 ? 'walk1' : 'walk2') : 'idle';
     const s = art.unitSprite(u.type, u.owner, frame, u.flip, long(u) || u.rank, lookOf(world, u));
-    const bob = ship ? Math.round(Math.sin(time * 1.8 + u.id)) : 0;
+    const bob = bobOf(u, time);
     put(s, x, y + bob);
     if (world.time - u.hurt < 0.08) g.drawImage(silhouette(s.canvas), Math.round(x) - s.ax, Math.round(y + bob) - s.ay);
     // o ladrão leva o saco erguido e pinga moedas; no navio, um saco no convés a cada terço da carga
@@ -498,9 +529,10 @@ export function createRenderer(canvas, overlay) {
         let [x, y] = [u.x, u.y];
         for (const q of [u.order, ...u.queue]) {
           if (!q) continue;
-          const tx = q.target?.x ?? (q.pair ? q.pair.wx + 0.5 : q.x), ty = q.target?.y ?? (q.pair ? q.pair.wy + 0.5 : q.y);
+          const goal = q.target ?? q.tree;
+          const tx = goal?.x ?? (q.pair ? q.pair.wx + 0.5 : q.x), ty = goal?.y ?? (q.pair ? q.pair.wy + 0.5 : q.y);
           const n = Math.hypot(tx - x, ty - y) * 2;
-          g.fillStyle = q.target || q.attack ? '#ff8a6a' : '#fff0b8';
+          g.fillStyle = goal || q.attack ? '#ff8a6a' : '#fff0b8';
           for (let i = 1; i < n; i++) g.fillRect(Math.round((x + ((tx - x) * i) / n) * TILE), Math.round((y + ((ty - y) * i) / n) * TILE), dot, dot);
           if (state.frozen) g.fillRect(Math.round(tx * TILE) - 2, Math.round(ty * TILE) - 2, 5, 5);
           [x, y] = [tx, ty];
@@ -578,8 +610,13 @@ export function createRenderer(canvas, overlay) {
     }
 
     // objetos em ordem de profundidade
-    const items = [];
-    for (let y = Math.max(0, Math.floor(vy / TILE) - 1); y < Math.min(H, (vy + view.h) / TILE + 5); y++) for (const s of scenery[y]) if (s.x > vx - 72 && s.x < vx + view.w + 24) items.push(s);
+    const items = [], alight = new Map(world.trees.map((t) => [t.i, t])), stoked = new Set();
+    for (let y = Math.max(0, Math.floor(vy / TILE) - 1); y < Math.min(H, (vy + view.h) / TILE + 5); y++) for (const s of scenery[y]) {
+      if (s.x <= vx - 72 || s.x >= vx + view.w + 24) continue;
+      // longe dos olhos, a mata lembrada segue inteira
+      if (world.ash[s.tile] > world.time && (!fog || fog.sees(s.tile % W, y))) burntTree(items, s, alight.get(s.tile), stoked, dt);
+      else items.push(s);
+    }
     for (const t of allTowns) {
       const n = housesOf(t);
       for (let i = t.houses ?? n; i < n; i++) onEvent({ type: 'house', plot: t.plots[i], x: t.plots[i][0] + 1, y: t.plots[i][1] + 1 });
@@ -619,7 +656,8 @@ export function createRenderer(canvas, overlay) {
     for (const u of allUnits) {
       if (!seen(u.x, u.y, 3)) continue;
       items.push({ u, z: u.y * TILE });
-      if (u.blaze > 0 || blazes.has(u)) flames(items, u, FLAMES.man, (u.px + (u.x - u.px) * k) * TILE, (u.py + (u.y - u.py) * k) * TILE, u.y * TILE + 0.1, u.blaze > 0 ? 1 : 0, dt, false);
+      if (u.type !== 'ship' && (u.blaze > 0 || blazes.has(u))) flames(items, u, FLAMES.man, (u.px + (u.x - u.px) * k) * TILE, (u.py + (u.y - u.py) * k) * TILE, u.y * TILE + 0.1, u.blaze > 0 ? 1 : 0, dt, false);
+      if (u.type === 'ship' && (u.fire > 0 || blazes.has(u))) flames(items, u, deck(long(u)), (u.px + (u.x - u.px) * k) * TILE, (u.py + (u.y - u.py) * k) * TILE + bobOf(u, time), u.y * TILE + 0.1, u.fire / FIRE.ship.max, dt);
     }
     for (const c of world.chests) if (seen(c.x, c.y, 3) && (!fog || fog.sees(c.x, c.y)) && (c.until - world.time > 6 || time % 0.4 < 0.28)) items.push({ s: art.chestSprite(), x: c.x * TILE, y: c.y * TILE + (calm.matches ? 0 : Math.sin(time * 2 + c.x) * 1.5), z: c.y * TILE });
     for (const f of world.folk) if (!f.aboard && seen(f.x, f.y, 3) && (!fog || fog.shows(f))) items.push({ f, z: f.y * TILE });
@@ -627,7 +665,7 @@ export function createRenderer(canvas, overlay) {
     const sway = (i) => Math.round(gust * (calm.matches ? 2 : 2 + 1.6 * Math.sin(time * 3.2 - i.x * 0.03 + i.y * 0.02)));
     for (const i of items) {
       if (gust && i.tree !== undefined) {
-        put(art.treeSprite(i.tree, sway(i)), i.x, i.y);
+        put(art.treeSprite(i.tree, sway(i), i.grow), i.x, i.y);
         if (!calm.matches && Math.random() < 0.004 * gust) bits.push({ x: i.x, y: i.y - 14, vx: 60 + Math.random() * 40, vy: -4, g: 12, t: 0, life: 1.6, c: Math.random() < 0.5 ? '#5f8f5a' : '#3f6d4c', s: 1 });
         continue;
       }
@@ -662,6 +700,13 @@ export function createRenderer(canvas, overlay) {
         for (let i = -9; i < 7; i += 0.5) { dot(i, 0, '#c39a5f'); dot(i, 1, '#50352f'); }
         for (let i = -9; i < -4; i += 0.5) for (const side of [-1, 2]) dot(i, side, clanOf(a.from.owner).color);
         for (let i = 6; i < 11; i += 0.5) for (let side = -2; side <= 3; side += 0.5) if (Math.abs(side - 0.5) <= (11 - i) / 2) dot(i, side, '#f2f6f2');
+        if (a.lit) { // trapo em chamas atrás da ponta, que o voo joga para trás
+          const lick = calm.matches ? 0 : Math.floor(time * 12) % 3;
+          for (const [len, wide, c] of [[9 + lick, 3.4, '#d4552f'], [7 + lick, 2.4, '#f08a35'], [5, 1.8, '#ffc24d'], [3, 1, '#fff0a8']]) {
+            for (let i = 0; i < len; i += 0.5) for (let side = -4; side <= 5; side += 0.5) if (Math.abs(side - 0.5) <= wide * (1 - i / len) ** 0.7) dot(10 - i, side, c);
+          }
+          if (!calm.matches) bits.push({ x: X - ux * 4, y: Y - uy * 4, vx: (Math.random() - 0.5) * 14, vy: -8, g: 0, t: 0, life: 0.5, c: Math.random() < 0.5 ? '#ffc24d' : '#d4552f', s: Math.random() < 0.4 ? 2 : 1 });
+        }
         continue;
       }
       for (let i = 0; i < 6; i++) { g.fillStyle = i > 4 ? (a.lit ? '#ffc24d' : '#e9eef2') : a.lit && i > 2 ? '#f08a35' : '#5a4030'; g.fillRect(Math.round(a.x * TILE + dx * i), Math.round(a.y * TILE - 8 - lift(q) + (dy - slope) * i), 1, 1); }
@@ -699,10 +744,22 @@ export function createRenderer(canvas, overlay) {
     }
     // o fogo ilumina em volta, mais ainda de noite
     g.globalCompositeOperation = 'lighter';
-    for (const t of [...allTowns, ...allTowers]) {
+    const shine = lr < 225 ? 1 : 0.5;
+    for (const t of [...allTowns, ...allTowers, ...allUnits]) {
       if (!ablaze(t) || !seen(t.x, t.y, 5)) continue;
-      g.globalAlpha = (lr < 225 ? 1 : 0.5) * Math.min(1, 0.3 + t.fire / FIRE.max);
+      g.globalAlpha = shine * Math.min(1, 0.3 + t.fire / (t.type === 'ship' ? FIRE.ship.max : FIRE.max));
       g.drawImage(glow, t.x * TILE - 56, t.y * TILE - 64, 112, 112);
+    }
+    // uma luz só a cada 4x4 tiles de mata: somadas árvore a árvore, estourariam em branco
+    const lamps = new Map();
+    for (const t of world.trees) {
+      if (!seen(t.x, t.y, 5) || (fog && !fog.sees(t.x, t.y))) continue;
+      const cell = (t.y >> 2) * W + (t.x >> 2), { x, y, fire } = lamps.get(cell) ?? t; // fica na primeira que acendeu
+      lamps.set(cell, { x, y, fire: Math.max(fire, t.fire) });
+    }
+    for (const t of lamps.values()) {
+      g.globalAlpha = shine * 0.7 * Math.min(1, t.fire / 4);
+      g.drawImage(glow, t.x * TILE - 48, t.y * TILE - 56, 96, 96);
     }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
@@ -830,5 +887,5 @@ export function createRenderer(canvas, overlay) {
     m.strokeRect(Math.round(view.x / TILE) + 0.5, Math.round(view.y / TILE) + 0.5, Math.round(view.w / TILE) - 1, Math.round(view.h / TILE) - 1);
   }
 
-  return { view, resize, clamp, center, zoomTo, toTile, toScreen, seen, setWorld, setFog, onEvent, mark, draw, drawMini };
+  return { view, resize, clamp, center, zoomTo, toTile, toScreen, treeAt, seen, setWorld, setFog, onEvent, mark, draw, drawMini };
 }

@@ -15,3 +15,9 @@ test('o dicionário traz toda tropa, cidade, ritual e pesquisa do jogo', () => {
 test('nenhum verbete sai com valor faltando', () => {
   for (const e of all) assert.doesNotMatch(JSON.stringify([e.name, e.text, e.stats ?? []]), /undefined|NaN|null|Infinity|\.\./, e.name);
 });
+
+test('o dicionário explica o fogo em cada lugar e a pausa do Grande Salão', () => {
+  const text = (name) => all.find((e) => e.name === name).text;
+  for (const name of ['Floresta em chamas', 'Barcos em chamas']) assert.match(text(name), /Fogo ligado/);
+  assert.match(text('Grande Salão'), /pausa a contagem/);
+});

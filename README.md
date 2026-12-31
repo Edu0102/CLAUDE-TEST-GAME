@@ -66,16 +66,37 @@ O centro de cada cidade mostra o que sofreu. As flechas ficam cravadas nele, as 
 
 ## Fogo
 
-Com arqueiros selecionados, `I` (ou **Fogo** no painel) liga as flechas incendiárias. Contra cidades, torres e altares, cada uma gasta 2 de madeira e põe a construção em chamas; contra tropas, ou sem madeira, a flecha sai comum. Depois de bem acesa a construção, os arqueiros só gastam madeira para manter o fogo.
+Com arqueiros ou a Guarda Skadi selecionados, `I` (ou **Fogo** no painel) liga as flechas incendiárias. As dos arqueiros servem contra construções e [florestas](#floresta-em-chamas); as da Guarda Skadi, contra [barcos](#barcos-em-chamas). Contra cidades, torres e altares, cada uma gasta 2 de madeira e põe a construção em chamas; contra tropas, ou sem madeira, a flecha sai comum. Depois de bem acesa a construção, os arqueiros só gastam madeira para manter o fogo.
 
 - **Dano:** 10 por segundo, menos o que as Paliçadas seguram. Em chamas, a construção não se conserta e a cidade não cresce. Bem aceso, o fogo dura 20 segundos.
 - **Apagar:** cada tropa do dono a até 3 tiles, e que não esteja lutando, apaga mais depressa. Quatro cortam o tempo a um terço.
 - **Chuva:** apaga tudo em 2 segundos, e nenhuma flecha sai em chamas.
 - **Ventania:** o fogo não se apaga sozinho e, a cada 5 segundos, passa a outra construção da mesma cidade.
 
-**Pânico:** tropas que ficam mais de 8 segundos coladas em uma construção em chamas (até 1,5 tile) podem pegar fogo. Elas queimam por até 6 segundos, a 4 de dano por segundo, correm mais depressa e não obedecem. Recrutas correm sem rumo; calejados e veteranos correm para a água, que apaga o fogo. A chuva também apaga. Depois, cada uma volta ao que fazia. Vale para todos os clãs, até para quem ateou o fogo.
+**Pânico:** tropas que ficam mais de 8 segundos coladas em uma construção ou árvore em chamas (até 1,5 tile) podem pegar fogo. Debaixo da copa em chamas, bastam 4 segundos. Elas queimam por até 6 segundos, a 4 de dano por segundo, correm mais depressa e não obedecem. Recrutas correm sem rumo; calejados e veteranos correm para a água, que apaga o fogo. A chuva também apaga. Depois, cada uma volta ao que fazia. Vale para todos os clãs, até para quem ateou o fogo.
 
-O fogo derruba torres, mas não toma cidades: para em 10% da vida delas. Quem toma a cidade a recebe já apagada. Os rivais usam fogo quando têm 60 de madeira ou mais, e mandam tropas paradas apagar o deles.
+O fogo derruba torres, mas não toma cidades: para em 10% da vida delas. Quem toma a cidade a recebe já apagada. Na cidade do [Grande Salão](#grande-salão), ele pausa a contagem.
+
+### Floresta em chamas
+
+Com o Fogo ligado, use Avançar (`A`) e escolha uma árvore: um arqueiro a acende, por 2 de madeira.
+
+- **Fogo:** cada árvore arde 12 segundos e passa o fogo às vizinhas a cada 2.
+- **Ventania:** o fogo salta até 3 tiles a favor do vento, para a direita do mapa, e também entre mata e torre. Torres de quem não está em guerra com quem acendeu a mata não pegam fogo.
+- **Chuva:** apaga tudo, e nenhuma árvore pega fogo.
+- **Emboscada:** as chamas revelam quem se esconde ali. A mata queimada fica 2 minutos sem esconder nem atrasar ninguém.
+
+### Barcos em chamas
+
+Só a Guarda Skadi acende drakkars, com o Fogo ligado, por 12 de madeira a flecha. O fogo dura 12 segundos e causa 10 de dano por segundo ao navio. Cada tropa a bordo sofre 4 por segundo, mas apaga mais meio segundo de fogo a cada segundo. A chuva apaga; no mar, a ventania não muda nada.
+
+### Os rivais e o fogo
+
+Eles usam fogo quando têm 30 de madeira ou mais, e mandam até quatro tropas paradas apagar o deles.
+
+- **Mata:** queimam a de onde foram feridos em uma emboscada, ou aquela em que viram um inimigo sumir. Não acendem se há tropas deles a até 3 tiles da árvore, e nunca adivinham quem não viram.
+- **Barcos:** a Guarda Skadi deles mira primeiro os drakkars que levam prata, depois os mais próximos.
+- **Grande Salão:** os arqueiros que o atacam põem a cidade em chamas. O dono manda até quatro tropas que não estão lutando apagar o fogo, mesmo sob ataque.
 
 ## Pilhagem
 
@@ -107,12 +128,13 @@ Os rivais seguem as mesmas regras. Eles recuam tropas experientes muito feridas 
 
 ## Emboscadas
 
-Dentro da floresta e logo atrás dos picos, uma tropa fica escondida: os outros clãs não a veem nem a atacam até chegarem a 2,5 tiles dela. Quem ataca aparece por 4 segundos. Vale para todos os clãs, com ou sem névoa. As suas tropas escondidas ficam translúcidas, e o painel mostra quantas são.
+Dentro da floresta e logo atrás dos picos, uma tropa fica escondida: os outros clãs não a veem nem a atacam até chegarem a 2,5 tiles dela. Quem ataca aparece por 4 segundos, e a [mata em chamas](#floresta-em-chamas) não esconde ninguém. Vale para todos os clãs, com ou sem névoa. As suas tropas escondidas ficam translúcidas, e o painel mostra quantas são.
 
 ## Grande Salão
 
 Uma Fortaleza pode erguer o **Grande Salão** (1.200 de prata, 60 s), um por clã. Todos veem onde ele está, mesmo com névoa. Pronto e de pé por 5 minutos, ele dá a vitória ao dono e ao aliado dele. Se a cidade cair, a obra se perde.
 
+- O fogo na cidade pausa a contagem, que depois segue de onde parou. O fogo nas torres não pausa, e a obra de 1 minuto segue mesmo em chamas.
 - Os clãs ameaçados aceitam muito melhor a paz, os pactos e as alianças entre si, também quando a proposta é sua. Com o dono, só a aliança.
 - Romper um pacto com o dono não custa honra. Trair a aliança e atacar sem aviso continuam custando.
 - No Ragnarök definitivo, ainda há acordos enquanto existir um Grande Salão. Quando o último cai, todos voltam à guerra.
@@ -146,8 +168,8 @@ Um círculo aparece no chão 3 s antes do efeito, à vista de quem enxerga o lug
 
 O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que duram de 45 a 75. Vale para todos os clãs; o ícone ao lado do relógio mostra o tempo atual.
 
-- **Chuva:** tropas em terra andam 20% mais devagar e a produção de comida sobe 50%. Drakkars não mudam. Os pingos abrem ondas na água, e o chão escurece e forma poças que secam em cerca de 35 segundos (só visual). O [fogo](#fogo) se apaga.
-- **Ventania:** a floresta não esconde mais ninguém (os picos, sim) e os arqueiros erram 1 em cada 4 flechas. Cidades e drakkars atiram normalmente. O fogo se espalha.
+- **Chuva:** tropas em terra andam 20% mais devagar e a produção de comida sobe 50%. Drakkars não mudam. Os pingos abrem ondas na água, e o chão escurece e forma poças que secam em cerca de 35 segundos (só visual). O [fogo](#fogo) se apaga, também nas matas e nos barcos.
+- **Ventania:** a floresta não esconde mais ninguém (os picos, sim) e os arqueiros erram 1 em cada 4 flechas. Cidades e drakkars atiram normalmente. O fogo se espalha pelas cidades e pelas matas.
 
 ## Controles
 
@@ -161,7 +183,8 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Pausar o jogo e dar ordens, ou voltar | `P` |
 | Traçar a formação das tropas selecionadas | `D` e arrastar |
 | Parar | `S` |
-| Ligar ou desligar as flechas incendiárias dos arqueiros selecionados | `I` |
+| Ligar ou desligar as flechas incendiárias dos arqueiros e da Guarda Skadi selecionados | `I` |
+| Queimar a mata, com o Fogo ligado | `A` e clique em uma árvore |
 | Pilhar uma cidade inimiga; durante a pilhagem, fugir | `L` + clique; `L` |
 | Exército inteiro / capital | `F` / `H` |
 | Recolher às cidades as tropas selecionadas, ou todas (3 para Defesa, 2 para Economia, 1 para Militar) | `G` |
@@ -191,7 +214,7 @@ Três tropas ficam fora desse triângulo e precisam ser liberadas no painel `X`,
 |---|---|---|---|
 | Fúria Thor | 150 prata, 40 ferro, 20 madeira | 95 prata | Machado dinamarquês, de duas mãos: vence qualquer tropa corpo a corpo uma contra uma. Sem escudo: flechas a ferem 75% mais |
 | Muralha Heimdall | 120 prata, 40 madeira, 20 comida | 70 prata | Escudo grande: muita vida e pouco dano; flechas a ferem 60% menos. Fica à frente na formação |
-| Guarda Skadi | 150 prata, 50 madeira, 20 ferro | 125 prata | Alcance de 14 tiles, de uma praia à outra. Na própria ilha acerta qualquer inimigo; em outra ilha, só quem está na areia. Não acerta navios |
+| Guarda Skadi | 150 prata, 50 madeira, 20 ferro | 125 prata | Alcance de 14 tiles, de uma praia à outra. Na própria ilha acerta qualquer inimigo; em outra ilha, só quem está na areia. Navios, só com flechas incendiárias |
 
 As três são grandes: cada uma ocupa **dois espaços**, no limite de tropas e no drakkar.
 

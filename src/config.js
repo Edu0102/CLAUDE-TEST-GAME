@@ -36,7 +36,7 @@ export const UNITS = {
   shield: { name: 'Muralha Heimdall', short: 'Muralha', plural: 'Muralhas Heimdall', hp: 150, dmg: 6, range: 1.1, speed: 1.9, cd: 1, cost: 70, size: 2, train: 10, beats: null, needs: 'shields', pierced: 0.4, hint: 'Aguenta muito e bate pouco: flechas a ferem 60% menos' },
   // sand: em outra ilha, só acerta quem está pisando na areia. O alcance cobre o canal entre quase todas as ilhas vizinhas
   // draw: segundos puxando o arco antes de cada tiro
-  skadi: { name: 'Guarda Skadi', short: 'Skadi', plural: 'Guardas Skadi', hp: 90, dmg: 32, range: 14, sight: 15, speed: 1.7, cd: 2.4, draw: 0.9, cost: 125, size: 2, train: 16, beats: null, needs: 'longbows', sand: true, hint: 'Alcance enorme. Em outra ilha, só acerta quem está na areia' },
+  skadi: { name: 'Guarda Skadi', short: 'Skadi', plural: 'Guardas Skadi', hp: 90, dmg: 32, range: 14, sight: 15, speed: 1.7, cd: 2.4, draw: 0.9, cost: 125, size: 2, train: 16, beats: null, needs: 'longbows', sand: true, hint: 'Alcance enorme. Em outra ilha, só acerta quem está na areia. Com o Fogo ligado, queima drakkars' },
   ship: { name: 'Drakkar', plural: 'Drakkars', hp: 240, dmg: 8, range: 5.5, speed: 4, cd: 1.1, cost: 90, train: 14, cap: 10, longer: { timber: 5 } },
 };
 // espaços que a tropa ocupa, no limite do clã e a bordo
