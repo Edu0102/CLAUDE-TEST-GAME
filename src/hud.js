@@ -437,11 +437,11 @@ export function createHud(game, actions) {
   const HELP = () => forUser(HELP_MOUSE, `<dl><dt>Tocar em tropa, cidade ou torre</dt><dd>Selecionar (duas vezes: todas do tipo)</dd><dt>Tocar no mapa ou no inimigo</dt><dd>Mover ou atacar com as tropas selecionadas. Em outra ilha, chama um drakkar; no navio, embarca</dd>
     <dt>Arrastar</dt><dd>Mover a câmera</dd><dt>Segurar e arrastar</dt><dd>Caixa de seleção</dd><dt>Pinça</dt><dd>Zoom</dd><dt>Avançar e tocar</dt><dd>Ir atacando pelo caminho</dd><dt>Formação e arrastar</dt><dd>Traçar onde as tropas ficam</dd>
     <dt>Pilhar e tocar</dt><dd>Roubar prata de uma cidade inimiga. Fugir: embarcar e voltar</dd>
-    <dt>${img('freeze')}</dt><dd>Congelar o jogo e dar ordens. Encadear soma uma ordem à outra</dd>
+    <dt>${img('pause')}</dt><dd>Pausar o jogo e dar ordens. Encadear soma uma ordem à outra</dd>
     <dt>+1 +2 +3</dt><dd>Guardar as tropas em um grupo</dd></dl>`);
   const HELP_MOUSE = `<dl><dt>Arrastar</dt><dd>Selecionar tropas</dd><dt>Botão direito</dt><dd>Mover, atacar, embarcar. Em outra ilha, chama um drakkar</dd>
     <dt>A + clique</dt><dd>Avançar atacando</dd><dt>D + arrastar</dt><dd>Traçar a formação</dd><dt>Shift</dt><dd>Encadear ordens</dd>
-    <dt>O</dt><dd>Congelar o jogo e dar ordens</dd>
+    <dt>P</dt><dd>Pausar o jogo e dar ordens</dd>
     <dt>I</dt><dd>Flechas incendiárias dos arcos</dd><dt>L + clique</dt><dd>Pilhar uma cidade inimiga. L de novo: fugir</dd>
     <dt>Q W E Z N R</dt><dd>Recrutar na cidade</dd><dt>T · C · X · B</dt><dd>Treinar · relações · recursos · rituais</dd><dt>Shift + 1-9</dt><dd>Criar grupo (1-9 chama)</dd>
     <dt>F · H · .</dt><dd>Exército · capital · paradas</dd><dt>G</dt><dd>Recolher às cidades</dd><dt>Espaço</dt><dd>Ir ao último alerta</dd>
@@ -559,8 +559,8 @@ export function createHud(game, actions) {
     fog.onchange = () => localStorage.setItem('nevoa', fog.checked ? '1' : '');
     sync();
   };
-  const pause = (go) => show(`<h1>Pausado</h1>${HELP()}<div class="row resume" id="slots" role="group" aria-label="Salvar"></div><div class="row"><button class="big">Continuar</button>${CONFIG}${MENU}</div>`, go);
-  // os três espaços da pausa; trocar uma partida já salva pede um segundo toque
+  const pause = (go) => show(`<h1>Menu</h1>${HELP()}<div class="row resume" id="slots" role="group" aria-label="Salvar"></div><div class="row"><button class="big">Continuar</button>${CONFIG}${MENU}</div>`, go);
+  // os três espaços do menu; trocar uma partida já salva pede um segundo toque
   const slots = (saves) => {
     $('slots').innerHTML = `<span>Salvar em</span>${SLOTS.map((n) => `<button class="cmd" data-slot="${n}"><b>${n}</b>${saves[n] ? about(saves[n]) : 'vazio'}</button>`).join('')}`;
     for (const b of $('slots').querySelectorAll('button')) b.onclick = () => {

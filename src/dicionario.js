@@ -92,7 +92,7 @@ export const CHAPTERS = [
     name: 'Mecânicas', icon: 'war', entries: [
       { icon: 'honor', name: 'Experiência', text: `Cada nível dá +${pct(RANK_GAIN)} de vida e dano. Chifres, cortes e enfeites na arma mostram o nível, e o ${RANKS[2].name} ganha nome e apelido. Tropa parada perto de uma cidade com foco Militar chega a ${RANKS[1].name} em ${DRILL / 60} minutos.`, stats: RANKS.slice(1).map((r) => [r.name, `${r.kills} abates`]) },
       { icon: 'pop', name: 'Limite de tropas', text: `Contado em espaços: as tropas grandes ocupam dois, também no drakkar. Cresce com suas cidades, a Terra fértil e os Celeiros, até ${POP_MAX}.` },
-      { icon: 'freeze', name: 'Congelar', text: 'O jogo para, e você olha o mapa, seleciona, recruta e dá ordens. Encadeadas, elas são cumpridas uma depois da outra quando o jogo volta a andar. Embarcar, atravessar ou pilhar é sempre o último passo.' },
+      { icon: 'pause', name: 'Pausa', text: 'O jogo para, e você olha o mapa, seleciona, recruta e dá ordens. Encadeadas, elas são cumpridas uma depois da outra quando o jogo volta a andar. Embarcar, atravessar ou pilhar é sempre o último passo.' },
       { icon: 'ship', name: 'Travessia', text: 'Mandar tropas para outra ilha chama sozinho um drakkar livre.' },
       { icon: 'formation', name: 'Emboscada', text: `Floresta e o lado de trás dos picos escondem tropas até um inimigo chegar a ${num(SPOT)} tiles. Quem ataca aparece.` },
       { icon: 'fire', name: 'Fogo', text: 'Arcos podem atirar flechas incendiárias em cidades, torres e altares. Em chamas, a construção não se conserta nem cresce. Tropas do dono por perto apagam. Derruba torres, mas não toma cidades.', stats: [['Flecha', cost(FIRE.cost)], ['Dano', `${FIRE.dmg}/s`]] },

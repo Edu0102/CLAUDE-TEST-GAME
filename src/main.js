@@ -126,6 +126,7 @@ const actions = {
   },
   // com as configurações abertas o som toca mesmo na pausa, para ouvir o volume escolhido
   configuring(open) { game.sound.setPaused(!open && game.paused); },
+  // o menu da partida, no botão de três barras
   pause() {
     if (!game.started || game.over) return;
     game.paused = !game.paused;
@@ -135,7 +136,7 @@ const actions = {
     hud.pause(actions.pause);
     showSlots();
   },
-  // o mundo para, mas a câmera, a seleção e as ordens seguem valendo
+  // a pausa do jogador: o mundo para, mas a câmera, a seleção e as ordens seguem valendo
   freeze(on = !game.frozen) {
     if (on && !live()) return;
     game.frozen = on;
@@ -404,7 +405,7 @@ mini.addEventListener('pointermove', (e) => { if (e.buttons & 1) r.center(...min
 addEventListener('keydown', (e) => {
   if (e.key === 'Shift') game.showOrders = true;
   if (!game.started || game.over || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === 'KeyP' && !e.repeat) return actions.pause();
+  if (e.code === 'KeyO' && !e.repeat) return actions.pause();
   if (e.code === 'KeyM' && !e.repeat) return actions.mute();
   if (game.paused) { if (e.key === 'Escape') actions.pause(); return; }
   if (e.code.startsWith('Arrow')) { keys.add(e.code); e.preventDefault(); return; }
@@ -416,7 +417,7 @@ addEventListener('keydown', (e) => {
   }
   const hire = { KeyQ: 'axe', KeyW: 'spear', KeyE: 'bow', KeyZ: 'dane', KeyN: 'shield', KeyU: 'skadi', KeyR: 'ship' }[e.code];
   if (hire) return hud.hire(hire);
-  if (e.code === 'KeyO') actions.freeze();
+  if (e.code === 'KeyP') actions.freeze();
   else if (e.code === 'KeyA') actions.attack();
   else if (e.code === 'KeyD') actions.draw();
   else if (e.code === 'KeyS') actions.stop();
