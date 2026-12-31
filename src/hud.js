@@ -319,11 +319,12 @@ export function createHud(game, actions) {
       const about = [needs, u.beats ? `Vence ${UNITS[u.beats].name}` : u.hint ?? `Leva tropas entre ilhas: ${u.cap} espaços`, sizeOf(k) > 1 && `Ocupa ${sizeOf(k)} espaços`].filter(Boolean).join('. ');
       return `<button class="cmd" data-hire="${k}" aria-label="${u.name}" data-hint="${about}">${img(k)}${costOf(game.w, t, k)}${img('silver')}<kbd>${KEYS[k]}</kbd></button>`;
     };
+    // no toque fica na fileira do foco, onde o painel já é da altura do mapa
+    const queue = t.queue.length ? `<div class="row queue">${[...Map.groupBy(t.queue.keys(), (i) => t.queue[i].type)].map(([k, at]) => `<button data-cancel="${at.at(-1)}" aria-label="Cancelar ${UNITS[k].name}" data-hint="A prata volta">${img(k)}${at.length}</button>`).join('')}<div class="meter" style="--fill:#7fb6ff"><div data-train></div></div></div>` : '';
     return `<div class="town"><div><div class="name"><h2>${t.name}</h2><small>${L.name}${mine ? '' : ` · ${clanOf(t.owner).name}`}</small>${mine ? `<span class="purse" data-folk aria-label="Prata por segundo" data-hint="">${img('silver')}<b></b></span>` : ''}</div>${islePart(t)}</div>
-      <div class="gauges">${gauge('life', 'Vida')}${mine ? gauge('grow', next ? `Rumo a ${next.name}` : 'Nível máximo') : ''}</div></div>
-      ${mine ? `<div class="row"><div class="row" role="group" aria-label="Foco da cidade">${Object.entries(FOCUS).map(([k, f]) => `<button class="cmd ${t.focus === k ? 'on' : ''}" data-focus="${k}" aria-label="${f.name}" data-hint="${f.hint}" aria-pressed="${t.focus === k}">${img(k)}${f.name}</button>`).join('')}</div>
-      ${tool('data-act="rally"', 'rally', 'Ponto de encontro', { hint: forUser('Clique aqui e depois no mapa, ou use o botão direito: as novas tropas vão para lá', 'Toque aqui e depois no mapa: as novas tropas vão para lá') })}<i class="split"></i>${towerButton(t)}${hallButton(t)}
-      ${t.queue.length ? `<div class="row queue">${t.queue.map((q, i) => `<button data-cancel="${i}" aria-label="Cancelar ${UNITS[q.type].name}" data-hint="A prata volta">${img(q.type)}</button>`).join('')}<div class="meter" style="--fill:#7fb6ff"><div data-train></div></div></div>` : ''}</div>
+      <div class="gauges">${gauge('life', 'Vida')}${mine ? gauge('grow', next ? `Rumo a ${next.name}` : 'Nível máximo') : ''}${forUser(queue, '')}</div></div>
+      ${mine ? `<div class="row civic"><div class="row" role="group" aria-label="Foco da cidade">${Object.entries(FOCUS).map(([k, f]) => `<button class="cmd ${t.focus === k ? 'on' : ''}" data-focus="${k}" aria-label="${f.name}" data-hint="${f.hint}" aria-pressed="${t.focus === k}">${img(k)}${f.name}</button>`).join('')}</div>
+      ${tool('data-act="rally"', 'rally', 'Ponto de encontro', { hint: forUser('Clique aqui e depois no mapa, ou use o botão direito: as novas tropas vão para lá', 'Toque aqui e depois no mapa: as novas tropas vão para lá') })}<i class="split"></i>${towerButton(t)}${hallButton(t)}${forUser('', queue)}</div>
       <div class="row hire">${Object.entries(UNITS).map(hire).join('')}</div>`
       : `<p>${t.real ? 'Fora de vista: dados da última visita. ' : ''}${foe(game.w, 0, t.owner) ? '' : `Sem guerra declarada. ${forUser('A e clique', 'Avançar e toque')}: ataque sem aviso (-${(relation(game.w, 0, t.owner).state === 'pact' || truced(game.w, 0, t.owner)) && (relation(game.w, 0, t.owner).ally || !hallOf(game.w, t.owner)) ? BETRAY : SURPRISE} de honra).`}</p>`}`;
   }
@@ -331,7 +332,7 @@ export function createHud(game, actions) {
   function hallButton(t) {
     if (t.level < 3 || hallOf(game.w, 0)) return '';
     const lack = missing(game.w, 0, HALL.cost);
-    return `<button class="cmd ${lack.length ? 'off' : 'on'}" data-raise="1" title="Todos veem a obra. Pronta e de pé por ${HALL.hold / 60} minutos, dá a vitória a você e ao seu aliado. Se a cidade cair, ela se perde">${img('hall')}Grande Salão ${price(HALL.cost)}<small>${HALL.time} s</small></button>`;
+    return `<button class="cmd ${lack.length ? 'off' : 'on'}" data-raise="1" aria-label="Grande Salão" data-hint="${HALL.time} s de obra, e todos a veem. Pronta e de pé por ${HALL.hold / 60} minutos, dá a vitória a você e ao seu aliado. Se a cidade cair, ela se perde">${img('hall')}${price(HALL.cost)}</button>`;
   }
   // leva ao lugar livre ou, sem nenhum, à torre mais baixa
   function towerButton(t) {

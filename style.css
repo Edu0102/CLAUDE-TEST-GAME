@@ -73,20 +73,30 @@ button.off { opacity: .5; }
 .cmd.on small { color: var(--ink); }
 kbd { font: 700 11px/1 monospace; background: var(--ink); color: var(--gold); padding: 3px 5px; }
 .town { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 9px; }
+/* cidade: da altura do mapa, com cada fileira em uma linha só */
+#bottom:has(.hire) #panel { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; }
+.civic, .hire { flex-wrap: nowrap; }
+.civic .row { flex-wrap: nowrap; }
+.civic button { white-space: nowrap; }
+.slim [data-tower] > span { display: none; }
+.slim .hire .cmd { padding-inline: 3px; gap: 3px; }
+.tiny .hire { overflow-x: auto; scrollbar-width: thin; }
 .town .name { display: flex; align-items: baseline; gap: 10px; }
 .purse { display: flex; align-self: center; align-items: center; gap: 5px; }
 .town .meters { flex: 1; }
 .purse i[data-icon] { width: 18px; height: 18px; }
-.gauges { display: grid; gap: 4px; }
-.gauges canvas { width: 256px; height: 32px; }
-.split { align-self: stretch; width: 2px; background: var(--ink); margin: 0 6px; }
+.town > div:first-child { flex: none; }
+.gauges { flex: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 14px; min-width: 0; }
+.gauges .queue { flex: 0 0 100%; padding: 0; justify-content: flex-end; }
+.gauges canvas { width: min(256px, 50% - 7px); aspect-ratio: 8; }
+.split { align-self: stretch; flex: none; width: 2px; background: var(--ink); margin: 0 6px; }
 .town small, .queue small { color: var(--dim); font-weight: 500; }
-.queue { flex: 1; gap: 2px; min-width: 200px; flex-wrap: nowrap; padding-left: 8px; }
-.queue .meter { flex: 1; max-width: 110px; }
+.queue { flex: 1; gap: 2px; min-width: 0; flex-wrap: nowrap; padding-left: 8px; overflow-x: auto; scrollbar-width: none; }
+.queue .meter { flex: 1; min-width: 24px; max-width: 110px; }
 .hire { margin-top: 6px; }
 .hire .cmd { flex: 1 0 auto; justify-content: center; min-height: 40px; padding-inline: 6px; }
 .hire .cmd i + i { width: 16px; height: 16px; margin-left: -3px; }
-.queue button { padding: 2px; min-height: 30px; display: grid; place-items: center; }
+.queue button { flex: none; padding: 2px 5px; min-height: 30px; display: flex; align-items: center; gap: 4px; }
 .queue button i[data-icon] { width: 18px; height: 18px; }
 #idle { min-height: 40px; display: flex; align-items: center; gap: 6px; box-shadow: inset 0 2px 0 var(--edge); }
 
@@ -265,13 +275,14 @@ body:not(.touch) #nav .only-touch, .touch kbd { display: none; }
   .kit .units { flex: 0 1 auto; min-width: 0; padding-right: 8px; overflow-x: auto; scrollbar-width: none; }
   .kit .cmd { flex: none; }
   .meters { gap: 2px 6px; }
-  .town { margin-bottom: 4px; gap: 10px; }
-  .gauges { gap: 1px; }
-  .gauges canvas { width: 192px; height: 24px; }
-  [data-tower] > span { display: none; }
+  .town { margin-bottom: 2px; gap: 10px; }
+  #bottom:has(.hire) #panel { padding-bottom: 6px; gap: 3px; }
+  .gauges { gap: 6px; }
+  .gauges canvas { width: min(192px, 50% - 3px); }
   .split { margin: 0 2px; }
-  .queue { min-width: 0; padding-left: 0; }
-  .queue .meter { min-width: 24px; }
+  .queue { padding-left: 0; }
+  .touch #panel .civic button, .touch #panel .hire button { min-height: 36px; }
+  #panel .hire { margin-top: 0; }
   .isle { display: none; }
   #idle { position: fixed; right: max(4px, env(safe-area-inset-right)); top: 54px; }
   #side { z-index: 1; top: 52px; bottom: 6px; right: max(4px, env(safe-area-inset-right)); }
