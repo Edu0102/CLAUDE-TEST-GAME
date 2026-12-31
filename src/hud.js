@@ -13,7 +13,7 @@ import { FIRE } from './fire.js';
 import { raiders } from './plunder.js';
 import { STEPS } from './guide.js';
 import { WEATHER } from './weather.js';
-import { iconSprite, logoSprite, townSprite, towerSprite, altarSprite } from './sprites.js';
+import { iconSprite, logoSprite, townSprite, towerSprite, altarSprite, cityBarSprite } from './sprites.js';
 import { CHAPTERS } from './dicionario.js';
 import { MascoteViking } from './mascote-viking.js';
 
@@ -305,20 +305,24 @@ export function createHud(game, actions) {
   function islePart(t) {
     const is = game.w.map.isles[t.region], r = RESOURCES[is.kind], here = game.w.towns.filter((v) => v.region === t.region);
     const have = here.filter((v) => v.owner === 0).length;
-    return `<span class="isle" title="${r.hint(is.rich)} com todas as cidades da ilha">${img(r.icon)}${r.name} ${stars(is.rich)} <small>${have}/${here.length} suas</small></span>`;
+    return `<span class="isle" aria-label="${r.name}" data-hint="${r.hint(is.rich)} com todas as cidades da ilha">${img(r.icon)}${r.name} ${stars(is.rich)} <small>${have}/${here.length} suas</small></span>`;
   }
 
   function townPanel(t) {
     const mine = t.owner === 0, L = LEVELS[t.level];
     const next = LEVELS[t.level + 1];
-    const queue = t.queue.length
-      ? t.queue.map((q, i) => `<button data-cancel="${i}" title="Cancelar ${UNITS[q.type].name} e receber a prata de volta">${img(q.type)}</button>`).join('') + '<div class="meter" style="--fill:#7fb6ff"><div data-train></div></div>'
-      : forUser('<small title="As novas tropas vão para lá">Botão direito: ponto de encontro</small>', '<button class="cmd" data-act="rally" title="Toque aqui e depois no mapa: as novas tropas vão para lá">Ponto de encontro</button>');
-    return `<div class="town"><div><h2>${t.name}</h2><small>${L.name} · ${mine ? `<span data-folk></span> · abriga ${L.pop}` : clanOf(t.owner).name}</small>${islePart(t)}</div>
-      <div class="meters"><span>Vida</span><div class="meter" style="--fill:#7ddc6a"><div data-hp></div></div><span data-hpt></span>
-      ${mine ? `<span>${next ? 'Rumo a ' + next.name : 'Nível máximo'}</span><div class="meter" style="--fill:#f0c463"><div data-grow></div></div><span data-growt></span>` : ''}</div></div>
-      ${mine ? `<div class="row"><div class="row" role="group" aria-label="Foco da cidade">${Object.entries(FOCUS).map(([k, f]) => `<button class="cmd ${t.focus === k ? 'on' : ''}" data-focus="${k}" title="Foco: ${f.hint}" aria-pressed="${t.focus === k}">${img(k)}${f.name}</button>`).join('')}</div><div class="row queue">${queue}</div>${towerButton(t)}${hallButton(t)}</div>
-      <div class="row hire">${Object.entries(UNITS).map(([k, u]) => `<button class="cmd" data-hire="${k}" title="${u.beats ? 'Vence ' + UNITS[u.beats].name : u.hint ? `${u.name}. ${u.hint}` : `Leva tropas entre ilhas: ${u.cap} espaços`}">${img(k)}<span>${u.short ?? u.name}<small>${locked(game.w, 0, k) ? 'pesquisar' : `${costOf(game.w, t, k)} prata`}${sizeOf(k) > 1 ? `<b class="room" title="Ocupa ${sizeOf(k)} espaços, no limite e a bordo">${img('pop')}${sizeOf(k)}</b>` : ''}</small></span><kbd>${KEYS[k]}</kbd></button>`).join('')}</div>`
+    const gauge = (kind, name, hint, num) => `<canvas data-bar="${kind}" width="128" height="16" role="img" aria-label="${name}" data-hint="${hint}"></canvas><small ${num}></small>`;
+    const hire = ([k, u]) => {
+      const needs = locked(game.w, 0, k) && `Falta a pesquisa ${RESEARCH[u.needs].name}, em Recursos`;
+      const about = [needs, u.beats ? `Vence ${UNITS[u.beats].name}` : u.hint ?? `Leva tropas entre ilhas: ${u.cap} espaços`, sizeOf(k) > 1 && `Ocupa ${sizeOf(k)} espaços`].filter(Boolean).join('. ');
+      return `<button class="cmd" data-hire="${k}" aria-label="${u.name}" data-hint="${about}">${img(k)}${costOf(game.w, t, k)}${img('silver')}<kbd>${KEYS[k]}</kbd></button>`;
+    };
+    return `<div class="town"><div><div class="name"><h2>${t.name}</h2><small>${L.name}${mine ? '' : ` · ${clanOf(t.owner).name}`}</small>${mine ? `<span class="purse" data-folk aria-label="Prata por segundo" data-hint="">${img('silver')}<b></b></span>` : ''}</div>${islePart(t)}</div>
+      <div class="gauges">${gauge('life', 'Vida', '', 'data-hpt')}${mine ? gauge('grow', next ? `Rumo a ${next.name}` : 'Nível máximo', next ? 'A cidade cresce com o tempo, mais rápido no foco Economia. Sob ataque, para' : '', 'data-growt') : ''}</div></div>
+      ${mine ? `<div class="row"><div class="row" role="group" aria-label="Foco da cidade">${Object.entries(FOCUS).map(([k, f]) => `<button class="cmd ${t.focus === k ? 'on' : ''}" data-focus="${k}" aria-label="${f.name}" data-hint="${f.hint}" aria-pressed="${t.focus === k}">${img(k)}${f.name}</button>`).join('')}</div>
+      ${tool('data-act="rally"', 'rally', 'Ponto de encontro', { hint: forUser('Clique aqui e depois no mapa, ou use o botão direito: as novas tropas vão para lá', 'Toque aqui e depois no mapa: as novas tropas vão para lá') })}<i class="split"></i>${towerButton(t)}${hallButton(t)}
+      ${t.queue.length ? `<div class="row queue">${t.queue.map((q, i) => `<button data-cancel="${i}" aria-label="Cancelar ${UNITS[q.type].name}" data-hint="A prata volta">${img(q.type)}</button>`).join('')}<div class="meter" style="--fill:#7fb6ff"><div data-train></div></div></div>` : ''}</div>
+      <div class="row hire">${Object.entries(UNITS).map(hire).join('')}</div>`
       : `<p>${t.real ? 'Fora de vista: dados da última visita. ' : ''}${foe(game.w, 0, t.owner) ? '' : `Sem guerra declarada. ${forUser('A e clique', 'Avançar e toque')}: ataque sem aviso (-${(relation(game.w, 0, t.owner).state === 'pact' || truced(game.w, 0, t.owner)) && (relation(game.w, 0, t.owner).ally || !hallOf(game.w, t.owner)) ? BETRAY : SURPRISE} de honra).`}</p>`}`;
   }
 
@@ -330,7 +334,7 @@ export function createHud(game, actions) {
   // leva ao lugar livre ou, sem nenhum, à torre mais baixa
   function towerButton(t) {
     const own = towersOf(game.w, t), to = own.toSorted((a, b) => a.level - b.level || a.work - b.work)[0];
-    return `<button class="cmd" data-tower="${to.id}" title="Ver os lugares de torre e altar desta cidade">${img('tower')}Torres ${own.filter((o) => o.level).length}/${own.length}</button>`;
+    return `<button class="cmd" data-tower="${to.id}" aria-label="Torres" data-hint="Ver os lugares de torre e altar desta cidade">${img('tower')}<span>Torres</span> ${own.filter((o) => o.level).length}/${own.length}</button>`;
   }
   function towerPanel(t) {
     const mine = t.owner === 0, now = statsOf(t), next = nextTower(t), other = towersOf(game.w, t.town).find((o) => o !== (t.real ?? t));
@@ -464,14 +468,19 @@ export function createHud(game, actions) {
       const r = relation(w, 0, cl);
       $('panel').querySelector('[data-soon]').textContent = r.warAt !== null ? `em ${Math.max(0, Math.ceil(r.warAt - w.time))} s` : truced(w, 0, cl) ? clock(r.truce - w.time) : '';
     } else if (t) {
-      set('[data-hp]', t.hp / maxHp(t));
+      const gauge = (kind, frac) => {
+        const g = $('panel').querySelector(`[data-bar=${kind}]`).getContext('2d');
+        g.clearRect(0, 0, 128, 16);
+        g.drawImage(cityBarSprite(kind, t.level, frac).canvas, 0, 0);
+      };
+      gauge('life', t.hp / maxHp(t));
       $('panel').querySelector('[data-hpt]').textContent = `${Math.ceil(t.hp)}/${Math.round(maxHp(t))}${t.fire ? ' · em chamas' : ''}`;
       if (t.owner === 0) {
         const f = $('panel').querySelector('[data-folk]');
-        f.textContent = `+${townIncome(t).toFixed(1)} prata/s · ${t.folk}/${jobs(t)} cidadãos`;
-        f.title = 'Cidadãos trabalhando. Sem eles, a cidade rende só um quarto';
+        f.querySelector('b').textContent = `+${townIncome(t).toFixed(1)}`;
+        f.dataset.hint = `${t.folk} de ${jobs(t)} cidadãos trabalhando. Sem eles, a cidade rende só um quarto`;
         const L = LEVELS[t.level], left = (L.grow - t.grow) / growth(w, t);
-        set('[data-grow]', t.level < 3 ? t.grow / L.grow : 1);
+        gauge('grow', t.level < 3 ? t.grow / L.grow : 1);
         $('panel').querySelector('[data-growt]').textContent = t.level < 3 ? (w.time - t.lastHit < 8 && t.lastHit > 0 ? 'sob ataque' : clock(left)) : '';
         set('[data-train]', t.progress);
         for (const b of $('panel').querySelectorAll('[data-hire]')) b.classList.toggle('off', locked(w, 0, b.dataset.hire) || w.clans[0].silver < costOf(w, t, b.dataset.hire) || (b.dataset.hire === 'ship' ? fleetSize(w, 0) >= SHIP_MAX : used + sizeOf(b.dataset.hire) > cap));

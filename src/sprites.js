@@ -1316,6 +1316,10 @@ const ICONS = {
     b.ell(6.5, 10, 5.6, 4.6, (x, y) => WOOD[x + y < 14 ? 4 : x > 9 ? 2 : 3]); b.poly([[4, 2], [10, 2], [8, 6], [5, 6]], WOOD[3]); b.rect(4, 5, 6, 1, FIRE[1]); b.rect(5, 8, 3, 3, STEEL[4]);
     b.stamp((t) => { t.ell(12, 12, 2.4, 2.4, STEEL[3]); t.ell(12, 12, 1.4, 1.4, STEEL[4]); });
   },
+  rally(b) { // estandarte fincado num monte, com o pano ao vento
+    b.ell(6, 13, 5, 1.8, (x, y) => EARTH[y < 13 ? 4 : 1]); b.rect(5, 2, 1, 11, WOOD[4]); b.rect(6, 2, 1, 11, WOOD[2]); b.rect(5, 1, 2, 1, GOLD[4]);
+    b.poly([[7, 2], [14, 2], [12, 5], [14, 9], [7, 9]], (x, y) => FIRE[y < 3 ? 2 : y > 7 ? 0 : 1]); b.rect(8, 4, 3, 3, CREAM[4]);
+  },
   home(b) { for (let i = 0; i < 6; i++) b.rect(7 - i, 2 + i, 2 + i * 2, 1, CREAM[1]); b.rect(4, 8, 8, 6, CREAM[3]); b.rect(7, 10, 2, 4, CREAM[0]); },
   fire(b) { b.line(1, 14, 9, 6, WOOD[4]); b.line(2, 14, 10, 6, WOOD[2]); b.poly([[7, 8], [6, 4], [9, 5], [10, 0], [13, 4], [15, 3], [14, 9], [10, 11]], FIRE[1]); b.poly([[9, 8], [9, 6], [11, 3], [13, 6], [12, 9]], FIRE[3]); b.rect(10, 6, 2, 3, FIRE[4]); },
   sun(b) { for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; b.line(7.5 + Math.cos(a) * 5, 7.5 + Math.sin(a) * 5, 7.5 + Math.cos(a) * 6.6, 7.5 + Math.sin(a) * 6.6, GOLD[3]); } b.ell(7.5, 7.5, 3.6, 3.6, (x, y) => GOLD[x + y < 15 ? 4 : 3]); },
@@ -1406,6 +1410,64 @@ export function lootSprite(fill) {
     b.outline();
     b.stamp((t) => ICONS.tribute(t));
     return b.sprite(37, 9);
+  });
+}
+
+// barras da cidade: a moldura cresce com ela, de galhos amarrados a pedra lavrada com ouro. kind: life ou grow; fill de 0 a 1
+const HEART = ['..##...##..', '.####.####.', '###########', '###########', '###########', '.#########.', '..#######..', '...#####...', '....###....', '.....#.....'];
+const RAILS = [ // cor da moldura por (x, linha): 0 e 1 em cima, 2 e 3 embaixo
+  (x, r) => WOOD[[4, 2, 3, 1][r] - (rnd(x / 3, r, 6) > 0.7 ? 1 : 0)],
+  (x, r) => (x % 24 === 17 ? WOOD[1] : WOOD[[4, 3, 3, 1][r]]),
+  (x, r) => STONE[(x + (r > 1 ? 4 : 0)) % 9 === 0 ? 1 : [4, 3, 3, 1][r] - (r % 3 && rnd((x + (r > 1 ? 4 : 0)) / 9, r) > 0.6 ? 1 : 0)],
+  (x, r) => [GOLD[x % 7 === 3 ? 4 : 3], STONE[x % 12 ? 1 : 0], STONE[x % 12 ? 2 : 0], GOLD[1]][r],
+];
+const BED = [ // fundo da calha vazia
+  (x, y) => WOOD[y === 8 && x % 4 < 2 ? 2 : 1],
+  (x, y) => WOOD[y === 8 ? 1 : 0],
+  (x, y) => STONE[0],
+  (x, y) => SLATE[0],
+];
+const TIES = [(i, j) => THATCH[(i + j) % 3 ? 4 : 1], (i, j) => STEEL[i === 1 && j === 1 ? 3 : i < 3 ? 1 : 0], null, (i, j) => (j === 1 && i % 3 ? FIRE[i] : GOLD[j ? 2 : 4])];
+const CAPS = [
+  (b) => { // galhos cruzados, presos com corda
+    b.over((t) => { t.line(120, 1, 124, 14, WOOD[4]); t.line(121, 1, 125, 14, WOOD[2]); });
+    b.over((t) => { t.line(124, 1, 120, 14, WOOD[3]); t.line(125, 1, 121, 14, WOOD[1]); });
+    b.over((t) => t.rect(121, 6, 4, 4, (x, y) => THATCH[(x + y) % 3 ? 4 : 1]));
+  },
+  (b) => b.over((t) => { t.ell(122.5, 7.5, 3.9, 5.6, WOOD[3]); t.ell(122.5, 7.5, 2.9, 4.6, (x, y) => ((x < 123) === (y < 8) ? CREAM[3] : FIRE[0])); t.rect(122, 7, 2, 2, STEEL[1]); t.set(122, 7, STEEL[3]); }),
+  (b) => b.over((t) => { // torre de vigia
+    t.rect(120, 4, 6, 11, (x, y) => STONE[y % 3 === 0 ? 1 : x < 122 ? 4 : x > 124 ? 1 : 3]); t.rect(119, 3, 8, 2, (x) => STONE[x < 123 ? 4 : 2]);
+    for (const x of [119, 122, 125]) t.rect(x, 1, 2, 2, STONE[x > 124 ? 2 : 4]);
+    t.rect(122, 7, 2, 4, INK); t.rect(122, 8, 2, 2, FIRE[3]);
+  }),
+  (b) => { b.over((t) => { t.rect(120, 8, 6, 7, (x) => STONE[x < 122 ? 3 : 1]); t.rect(120, 9, 6, 1, GOLD[3]); t.rect(120, 13, 6, 2, GOLD[2]); }); dragon(b, 120, 1, 1, GOLD); },
+];
+export function cityBarSprite(kind, level, fill) {
+  const w = 100, n = fill > 0 ? clamp(Math.round(w * fill), 1, w) : 0;
+  return memo(`barra ${kind}${level},${n}`, () => {
+    const b = new Pix(128, 16), x0 = 18, y0 = 5, grow = kind === 'grow';
+    const ink = grow ? [SEA[3], SEA[4], SEA[5], FOAM] : n < w / 3 ? [WOOD[1], ...FIRE] : [LEAF[1], LEAF[3], LEAF[4], mix(LEAF[4], GOLD[4], 0.6)];
+    for (let r = 0; r < 4; r++) b.rect(10, [2, 3, 12, 13][r], 113, 1, (x) => RAILS[level](x, r));
+    b.rect(10, 4, 113, 8, (x) => RAILS[level](x, x === 17 ? 3 : 2)); // o batente, onde o ícone se apoia
+    b.rect(x0, y0, w, 7, BED[level]); b.rect(x0, y0 - 1, w, 1, INK);
+    const rune = (x, y) => level === 3 && RUNES[((x - x0) / 9 | 0) % 4][y - 6]?.[(x - x0) % 9 - 3] === '#';
+    b.rect(x0, y0, w, 7, (x, y) => (rune(x, y) ? SLATE[2] : null));
+    b.rect(x0, y0, n, 7, (x, y) => {
+      const j = y - y0, u = x - x0;
+      const tex = level < 3 && (grow ? (u + Math.abs(j - 3)) % 8 === 5 : j > 2 && (u + j * 2) % 7 < 2); // divisas que avançam; folhas. Na fortaleza, as runas bastam
+      return ink[rune(x, y) ? 3 : j === 6 ? 0 : j < 2 ? 3 - j : tex ? 2 : 1];
+    });
+    if (n && n < w) b.rect(x0 + n - 1, y0, 1, 6, ink[3]);
+    if (level === 2) for (let x = 22; x < 116; x += 8) b.rect(x, 1, 4, 1, STONE[4]);
+    else for (const x of [28, 51, 74, 97]) for (const y of [1, 12]) b.over((t) => t.rect(x, y, 4, 3, (i, j) => TIES[level](i - x, j - y))); // corda, ferro ou ouro com brasa
+    CAPS[level](b);
+    b.outline();
+    b.stamp((t) => {
+      if (!grow) return t.art(2, 3, HEART, { '#': (x, y) => FIRE[x < 6 && x > 3 && y > 3 && y < 6 ? 4 : x + y < 15 ? 1 : 0] });
+      t.art(1, 3, ['....h....', '...hHd...', '..hHHdd..', '.hHHHddd.', 'hHHHHdddd', '.ccccccc.', '.cckkccc.', '.cckkccc.', '.cckkccc.'], { h: THATCH[4], H: THATCH[3], d: THATCH[1], c: CREAM[3], k: WOOD[0] });
+    });
+    if (grow) b.stamp((t) => { t.poly([[11, 4], [15, 8], [7, 8]], (x) => ink[x < 11 ? 3 : 2]); t.rect(10, 8, 3, 6, (x) => ink[x < 11 ? 3 : 2]); });
+    return b.sprite(64, 8);
   });
 }
 
