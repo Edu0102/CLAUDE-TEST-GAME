@@ -141,6 +141,14 @@ export function createRenderer(canvas, overlay) {
     view.y = y * TILE - sy / z;
     clamp();
   }
+  // tile da árvore viva desenhada em x, y: a copa sobe quase dois tiles acima do pé e afina até a ponta, com folga na base; vale a da frente
+  function treeAt(x, y) {
+    const near = scenery.slice(Math.max(0, Math.floor(y) - 1), Math.floor(y) + 3).flat().sort((a, b) => b.y - a.y);
+    return near.find((s) => {
+      const up = s.y - y * TILE;
+      return s.tree !== undefined && world.ash[s.tile] <= world.time && up > -6 && up < 26 && Math.abs(x * TILE - s.x) < 9 - up * 0.25;
+    })?.tile;
+  }
   const seen = (x, y, m = 2) => x * TILE > view.x - m * TILE && y * TILE > view.y - m * TILE && x * TILE < view.x + view.w + m * TILE && y * TILE < view.y + view.h + m * TILE;
 
   // com névoa, só entra na tela o que o jogador enxerga ou lembra
@@ -521,9 +529,10 @@ export function createRenderer(canvas, overlay) {
         let [x, y] = [u.x, u.y];
         for (const q of [u.order, ...u.queue]) {
           if (!q) continue;
-          const tx = q.target?.x ?? (q.pair ? q.pair.wx + 0.5 : q.x), ty = q.target?.y ?? (q.pair ? q.pair.wy + 0.5 : q.y);
+          const goal = q.target ?? q.tree;
+          const tx = goal?.x ?? (q.pair ? q.pair.wx + 0.5 : q.x), ty = goal?.y ?? (q.pair ? q.pair.wy + 0.5 : q.y);
           const n = Math.hypot(tx - x, ty - y) * 2;
-          g.fillStyle = q.target || q.attack ? '#ff8a6a' : '#fff0b8';
+          g.fillStyle = goal || q.attack ? '#ff8a6a' : '#fff0b8';
           for (let i = 1; i < n; i++) g.fillRect(Math.round((x + ((tx - x) * i) / n) * TILE), Math.round((y + ((ty - y) * i) / n) * TILE), dot, dot);
           if (state.frozen) g.fillRect(Math.round(tx * TILE) - 2, Math.round(ty * TILE) - 2, 5, 5);
           [x, y] = [tx, ty];
@@ -878,5 +887,5 @@ export function createRenderer(canvas, overlay) {
     m.strokeRect(Math.round(view.x / TILE) + 0.5, Math.round(view.y / TILE) + 0.5, Math.round(view.w / TILE) - 1, Math.round(view.h / TILE) - 1);
   }
 
-  return { view, resize, clamp, center, zoomTo, toTile, toScreen, seen, setWorld, setFog, onEvent, mark, draw, drawMini };
+  return { view, resize, clamp, center, zoomTo, toTile, toScreen, treeAt, seen, setWorld, setFog, onEvent, mark, draw, drawMini };
 }

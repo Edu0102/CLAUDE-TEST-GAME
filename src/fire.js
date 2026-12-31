@@ -1,5 +1,6 @@
 import { DT, W, H, FOREST, NEUTRAL } from './config.js';
 import { damage, siege, gap, maxHp, alive, goTo, finish, give, landAt } from './sim.js';
+import { foe } from './diplomacy.js';
 import { missing, pay } from './economy.js';
 import { towersOf } from './towers.js';
 
@@ -45,7 +46,8 @@ function tickWoods(w) {
     for (const i of [t.i - 1, t.i + 1, t.i - W, t.i + W]) kindleTree(w, i, t.arson);
     if (type !== 'wind') continue;
     leap(w, t);
-    for (const o of w.towers) if (o.hp > 0 && !o.fire && lee(t, o)) ignite(w, o, t.arson, FIRE.jump);
+    // torre de quem não está em guerra fica de fora: seria um ataque sem custo de honra
+    for (const o of w.towers) if (o.hp > 0 && !o.fire && (o.owner === t.arson || foe(w, t.arson, o.owner)) && lee(t, o)) ignite(w, o, t.arson, FIRE.jump);
   }
   w.trees = w.trees.filter((t) => t.fire > 0);
 }

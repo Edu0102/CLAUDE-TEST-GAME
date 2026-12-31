@@ -79,6 +79,14 @@ test('a ventania salta clareiras só a favor do vento, e entre torre e mata', ()
   run(v, 2.1);
   assert.ok(tower.fire > 0);
 
+  // torre de quem não está em guerra com quem acendeu não pega fogo
+  const { w: p, t: calm, at: [near] } = world('wind', [[0, 0]]), [safe] = towersOf(p, calm);
+  for (const [a, b] of [[0, 1], [1, 0]]) p.rel[a][b].state = 'neutral';
+  Object.assign(safe, { level: 1, hp: TOWERS[0].hp, cd: 1e9, x: (near % W) + 3.5, y: Math.floor(near / W) + 0.5 });
+  kindleTree(p, near, 0);
+  run(p, 2.1);
+  assert.ok(!safe.fire);
+
   const { w: z, t: town, at: [right] } = world('wind', [[4, 0]]), [other] = towersOf(z, town);
   Object.assign(other, { level: 3, hp: TOWERS[2].hp, cd: 1e9, x: (right % W) - 2.5, y: Math.floor(right / W) + 0.5 });
   ignite(z, other, 0, FIRE.max);

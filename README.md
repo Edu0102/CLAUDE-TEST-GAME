@@ -82,7 +82,7 @@ O fogo derruba torres, mas não toma cidades: para em 10% da vida delas. Quem to
 Com o Fogo ligado, use Avançar (`A`) e escolha uma árvore: um arqueiro a acende, por 2 de madeira.
 
 - **Fogo:** cada árvore arde 12 segundos e passa o fogo às vizinhas a cada 2.
-- **Ventania:** o fogo salta até 3 tiles a favor do vento, para a direita do mapa, e também entre mata e torre.
+- **Ventania:** o fogo salta até 3 tiles a favor do vento, para a direita do mapa, e também entre mata e torre. Torres de quem não está em guerra com quem acendeu a mata não pegam fogo.
 - **Chuva:** apaga tudo, e nenhuma árvore pega fogo.
 - **Emboscada:** as chamas revelam quem se esconde ali. A mata queimada fica 2 minutos sem esconder nem atrasar ninguém.
 

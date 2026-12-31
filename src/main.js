@@ -223,8 +223,9 @@ function command(x, y, queue, attack) {
   }
   const t = pick(x, y, (u) => u.owner !== 0 || u.type === 'ship', true);
   // Avançar em uma árvore com o fogo ligado: os arqueiros a acendem, e as outras tropas ficam longe das chamas
-  if (attack && !t && inside(x, y) && wooded(w, idx(x | 0, y | 0)) && units.some((u) => u.type === 'bow' && u.torch)) {
-    const no = orderBurn(w, units, x, y, queue);
+  const tree = attack && !t && inside(x, y) && units.some((u) => u.type === 'bow' && u.torch) ? r.treeAt(x, y) ?? idx(x | 0, y | 0) : -1;
+  if (tree >= 0 && wooded(w, tree)) {
+    const no = orderBurn(w, units, tree % W, tree / W, queue);
     if (no) return hud.say(no);
     r.mark(x, y, '#ff9a3d');
     sound.play('order');
