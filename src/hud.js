@@ -1,4 +1,4 @@
-import { CLANS, HOUSES, UNITS, LEVELS, FOCUS, SHIP_MAX, RESOURCES, MODES, STOCKS, GOODS, RESEARCH, techTop, clanOf, sizeOf } from './config.js';
+import { CLANS, HOUSES, UNITS, LEVELS, FOCUS, SHIP_MAX, RESOURCES, MODES, STOCKS, GOODS, RESEARCH, techTop, clanOf, sizeOf, HIRES } from './config.js';
 import { maxHp, popCap, popUsed, fleetSize, seats, growable, moored, income, costOf, townIncome, growth, trainRate, townsOf, planTraining, train, recruit, cancelRecruit, setFocus } from './sim.js';
 import { SLOTS } from './partida.js';
 import { wars, relation, declareWar, propose, sendTribute, answer, foe, unsettled, sealed, truced, geld, GELD, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
@@ -110,7 +110,7 @@ export function createHud(game, actions) {
   };
   fold(localStorage.getItem('mapa') === 'fechado');
   $('fold').onclick = () => { const on = !$('map').classList.contains('folded'); localStorage.setItem('mapa', on ? 'fechado' : ''); fold(on); hint(); $('fold').blur(); };
-  for (const id of ['speed', 'mute', 'freeze', 'pause', 'idle', 'recall', 'army', 'capital']) $(id).onclick = () => { actions[id](); $(id).blur(); };
+  for (const id of ['speed', 'mute', 'freeze', 'pause', 'idle', 'recall', 'army', 'capital', 'jarl']) $(id).onclick = () => { actions[id](); $(id).blur(); };
 
   $('groups').onclick = (e) => { const b = e.target.closest('button'); if (b) actions.group(b.dataset.group); };
   const forUser = (mouse, touch) => (game.touch ? touch : mouse); // texto para quem usa mouse ou toque
@@ -187,7 +187,7 @@ export function createHud(game, actions) {
   function trainSheet() {
     const { w } = game, isles = Map.groupBy(townsOf(w, 0), (t) => t.region);
     return `${sheetHead('Treinar o clã')}
-      <div class="row pick" role="group" aria-label="Tropa">${Object.entries(UNITS).map(([k, u]) => `<button class="cmd ${order.type === k ? 'on' : ''}" data-type="${k}" aria-pressed="${order.type === k}">${img(k)}${u.name}</button>`).join('')}</div>
+      <div class="row pick" role="group" aria-label="Tropa">${HIRES.map(([k, u]) => `<button class="cmd ${order.type === k ? 'on' : ''}" data-type="${k}" aria-pressed="${order.type === k}">${img(k)}${u.name}</button>`).join('')}</div>
       <div class="row pick"><button data-step="-1" aria-label="Menos uma">−</button><b data-count></b><button data-step="1" aria-label="Mais uma">+</button>${[5, 10, 20, 40].map((n) => `<button data-n="${n}">${n}</button>`).join('')}<button class="on go" data-go="1" title="Divide 3:2:1 entre cidades com foco Militar, Defesa e Economia"></button></div>
       <p data-why></p>
       ${[...isles].map(([region, towns]) => {
@@ -325,7 +325,7 @@ export function createHud(game, actions) {
       <div class="gauges">${gauge('life', 'Vida')}${mine ? gauge('grow', next ? `Rumo a ${next.name}` : 'Nível máximo') : ''}${forUser(queue, '')}</div></div>
       ${mine ? `<div class="row civic"><div class="row" role="group" aria-label="Foco da cidade">${Object.entries(FOCUS).map(([k, f]) => `<button class="cmd ${t.focus === k ? 'on' : ''}" data-focus="${k}" aria-label="${f.name}" data-hint="${f.hint}" aria-pressed="${t.focus === k}">${img(k)}<span>${f.name}</span></button>`).join('')}</div>
       ${tool('data-act="rally"', 'rally', 'Ponto de encontro', { hint: forUser('Clique aqui e depois no mapa, ou use o botão direito: as novas tropas vão para lá', 'Toque aqui e depois no mapa: as novas tropas vão para lá') })}<i class="split"></i>${towerButton(t)}${hallButton(t)}${forUser('', queue)}</div>
-      <div class="row hire">${Object.entries(UNITS).map(hire).join('')}</div>`
+      <div class="row hire">${HIRES.map(hire).join('')}</div>`
       : `<p>${t.real ? 'Fora de vista: dados da última visita. ' : ''}${foe(game.w, 0, t.owner) ? '' : `Sem guerra declarada. ${forUser('A e clique', 'Avançar e toque')}: ataque sem aviso (-${(relation(game.w, 0, t.owner).state === 'pact' || truced(game.w, 0, t.owner)) && (relation(game.w, 0, t.owner).ally || !hallOf(game.w, t.owner)) ? BETRAY : SURPRISE} de honra).`}</p>`}`;
   }
 
@@ -357,6 +357,7 @@ export function createHud(game, actions) {
     const [u] = sel;
     if (sel.length > 1) return ranksOf(sel) && ` · ${ranksOf(sel)}`;
     if (u.type === 'ship') return '';
+    if (u.type === 'jarl') return ` · ${UNITS.jarl.name}, ${u.kills} ${u.kills === 1 ? 'abate' : 'abates'}`;
     const next = RANKS[u.rank + 1];
     return ` · ${RANKS[u.rank].name}, ${next ? `${u.kills} de ${next.kills} abates para ${next.name}` : `${u.kills} abates`}${drills(game.w, u) ? ` · treinando ${Math.floor((u.drill / DRILL) * 100)}%` : ''}`;
   }
@@ -506,7 +507,7 @@ export function createHud(game, actions) {
     <dt>P</dt><dd>Pausar o jogo e dar ordens</dd>
     <dt>I</dt><dd>Flechas incendiárias dos arqueiros e da Guarda Skadi</dd><dt>L + clique</dt><dd>Pilhar uma cidade inimiga. L de novo: fugir</dd>
     <dt>Q W E Z N R</dt><dd>Recrutar na cidade</dd><dt>T · C · X · B</dt><dd>Treinar · relações · recursos · rituais</dd><dt>Shift + 1-9</dt><dd>Criar grupo (1-9 chama)</dd>
-    <dt>F · H · .</dt><dd>Exército · capital · paradas</dd><dt>G</dt><dd>Recolher às cidades</dd><dt>Espaço</dt><dd>Ir ao último alerta</dd>
+    <dt>F · H · J · .</dt><dd>Exército · capital · jarl · paradas</dd><dt>G</dt><dd>Recolher às cidades</dd><dt>Espaço</dt><dd>Ir ao último alerta</dd>
     <dt>Setas ou borda</dt><dd>Mover a câmera</dd><dt>Roda</dt><dd>Zoom</dd></dl>`;
 
   let mascote;

@@ -68,7 +68,7 @@ test('inimigo por perto: cidadãos se escondem na cidade e a renda cai; depois v
 
 test('tropa inimiga mata cidadão ao alcance; em paz não encosta', () => {
   for (const fight of [false, true]) {
-    const w = calm();
+    const w = calm(2);
     if (fight) war(w);
     const t = townsOf(w, 0)[0], f = folkOf(w, t)[0];
     t.cd = 1e9;

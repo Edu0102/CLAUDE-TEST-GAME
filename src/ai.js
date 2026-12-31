@@ -19,6 +19,7 @@ const STYLES = {
   defensivo: { focus: 'eco', ecoUntil: 1, ready: 8, warAt: 420, wars: 1, home: 2, rival: 22, neutral: 6 },
 };
 const WEARY = 0.35; // fração de vida em que uma tropa experiente recua
+const GUARDED = 0.6; // e a do jarl, que vale pelo bando inteiro
 const HALL_ARMY = 25; // espaços de tropas para começar a juntar prata para o Grande Salão
 const TIDE = 60; // segundos entre um ataque conjunto ao Grande Salão e o próximo
 const HALL_PULL = 200; // o Grande Salão inimigo vem antes de qualquer outro alvo
@@ -34,7 +35,7 @@ export function think(w, me) {
   const st = STYLES[w.clans[me].style];
   const towns = townsOf(w, me);
   const mine = w.units.filter((u) => u.owner === me);
-  const troops = mine.filter((u) => u.type !== 'ship');
+  const troops = mine.filter((u) => u.type !== 'ship'), grunts = troops.filter((u) => u.type !== 'jarl');
   const fog = w.fog?.[me];
   const foes = w.units.filter((u) => foe(w, me, u.owner) && visible(me, u) && (!fog || fog.shows(u)));
   if (!sealed(w) && w.rng() < 0.2) politics(w, me, st);
@@ -52,7 +53,7 @@ export function think(w, me) {
   }
   // o fogo para a contagem do Grande Salão: quem não está lutando o apaga mesmo sob ataque
   const hearth = towns.find((t) => t.hall && t.fire > 0);
-  const crew = hearth ? douse(w, hearth, troops.filter((u) => !u.target && !(u.blaze > 0) && (!u.order || u.order.defend || u.order.guard || u.order.douse))) : [];
+  const crew = hearth ? douse(w, hearth, grunts.filter((u) => !u.target && !(u.blaze > 0) && (!u.order || u.order.defend || u.order.guard || u.order.douse))) : [];
   for (const [t, f] of raids) {
     const guard = troops.filter((u) => u.region === t.region && (!u.order || dist(u, t) < 16) && u.order?.type !== 'board' && u.order?.type !== 'raid' && u.order?.type !== 'burn' && !u.order?.defend && !u.order?.rest && !crew.includes(u));
     if (!guard.length) continue;
@@ -60,9 +61,9 @@ export function think(w, me) {
     for (const u of guard) if (u.order) u.order.defend = true;
   }
 
-  // calejado ou veterano muito ferido volta para se curar, se há cidade do clã na ilha
+  // jarl ferido ou tropa experiente muito ferida volta para se curar, se há cidade do clã na ilha
   for (const u of troops) {
-    if (!u.rank || u.hp > u.maxHp * WEARY || u.order?.rest || u.order?.type === 'board' || u.order?.type === 'raid') continue;
+    if ((!u.rank && u.type !== 'jarl') || u.hp > u.maxHp * (u.type === 'jarl' ? GUARDED : WEARY) || u.order?.rest || u.order?.type === 'board' || u.order?.type === 'raid') continue;
     const home = towns.filter((t) => t.region === u.region && !raids.some(([r]) => r === t)).sort((a, b) => dist(a, u) - dist(b, u))[0];
     if (!home || dist(home, u) < 9) continue;
     orderMove(w, [u], home.x, home.y + 3);
@@ -73,7 +74,7 @@ export function think(w, me) {
   for (const u of troops) if (u.type === 'bow' || u.type === 'skadi') u.torch = lit;
   // sem inimigos por perto, até quatro tropas paradas vão apagar o fogo
   for (const t of [...towns, ...w.towers.filter((o) => o.owner === me)]) {
-    if (t.fire && t !== hearth && !raids.some(([r]) => r === (t.town ?? t))) douse(w, t, troops.filter((u) => !u.order));
+    if (t.fire && t !== hearth && !raids.some(([r]) => r === (t.town ?? t))) douse(w, t, grunts.filter((u) => !u.order));
   }
   smokeOut(w, me, troops, foes, fog);
   burnShips(w, me, troops, foes);
@@ -82,7 +83,7 @@ export function think(w, me) {
   keepHall(w, me, troops);
   const plan = chooseTarget(w, me, st, towns, troops, foes, raids);
   const ships = mine.filter((u) => u.type === 'ship' && !u.scout && !u.loot);
-  const eyeing = fog && explore(w, me, fog, towns, troops, ships);
+  const eyeing = fog && explore(w, me, fog, towns, grunts, ships);
   lengthen(w, ships.filter((s) => !s.order));
   // os maiores levam primeiro; o que não couber neles pede navios novos, de casco curto
   let load = plan?.sea ? Math.min(spaceOf(plan.group), 40) : 0, wantShips = 0;
@@ -211,7 +212,7 @@ function seafare(w, me, st, towns, mine, foes, fog) {
   const prey = known(w, me).filter((t) => t.owner !== NEUTRAL && foe(w, me, t.owner) && w.clans[t.owner].silver >= RAID.silver).map((t) => t.real ?? t).filter((t) => foe(w, me, t.owner) && standing(t).length > 1);
   if (!prey.length) return;
   const homes = new Set(towns.filter((t) => !foes.some((f) => f.owner !== NEUTRAL && dist(f, t) < 11)).map((t) => t.region));
-  const [band] = [...Map.groupBy(mine.filter((u) => u.type !== 'ship' && !u.order && !u.scout && homes.has(u.region)), (u) => u.region).values()]
+  const [band] = [...Map.groupBy(mine.filter((u) => u.type !== 'ship' && u.type !== 'jarl' && !u.order && !u.scout && homes.has(u.region)), (u) => u.region).values()]
     .map((all) => all.toSorted((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(st.home)).filter((g) => g.length >= RAID.crew).sort((a, b) => b.length - a.length);
   if (!band) return;
   const guards = (t) => foes.filter((f) => f.owner === t.owner && f.region === t.region && dist(f, t) < 12).length;
@@ -439,7 +440,7 @@ function chooseTarget(w, me, st, towns, troops, foes, raids) {
     const homeland = towns.some((t) => t.region === region);
     // os mais feridos ficam de guarda e se curam
     const group = homeland ? all.toSorted((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(st.home) : all;
-    if (!group.length) continue;
+    if (!spaceOf(group)) continue; // o jarl não ataca sozinho
     const size = spaceOf(group);
     for (const t of map) {
       if (t.owner === me) continue;

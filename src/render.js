@@ -11,6 +11,7 @@ import { FIRE } from './fire.js';
 import { housesOf, fallen, PLUNDER } from './plunder.js';
 import { makeFlames, burn, still, strength } from './flames.js';
 import { RITES, WARN } from './rituals.js';
+import { JARL } from './jarl.js';
 import { wear, stick, stuck } from './scars.js';
 import { lookOf } from './veterans.js';
 import * as art from './sprites.js';
@@ -567,6 +568,7 @@ export function createRenderer(canvas, overlay) {
         if (i % 12 < 3 + 7 * fill) g.fillRect(Math.round(x * TILE + Math.cos(a) * r * TILE), Math.round(y * TILE + Math.sin(a) * r * TILE), 2, 1);
       }
     };
+    for (const u of sel) if (u.type === 'jarl') circle(u.px + (u.x - u.px) * k, u.py + (u.y - u.py) * k, JARL.range, clanOf(u.owner).color, 0.3); // até onde ele lidera
     for (const m of world.rites) {
       if (!seen(m.x, m.y, 14) || (m.o !== 0 && fog && !fog.sees(m.x, m.y))) continue;
       const { radius, color } = RITES[m.id], left = Math.max(0, (m.at - world.time) / WARN);

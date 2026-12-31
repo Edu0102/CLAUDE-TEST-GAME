@@ -1,7 +1,8 @@
 // Verbetes do dicionário do menu. Nomes e números saem das tabelas do jogo: tropa, nível, pesquisa ou ritual novo entra sozinho
-import { UNITS, BONUS, sizeOf, LEVELS, FOCUS, RESOURCES, RESEARCH, GOODS, BASIC, techTop, HOUSES, POP_MAX, SHIP_MAX, RAGNAROK } from './config.js';
+import { UNITS, HIRES, BONUS, sizeOf, LEVELS, FOCUS, RESOURCES, RESEARCH, GOODS, BASIC, techTop, HOUSES, POP_MAX, SHIP_MAX, RAGNAROK } from './config.js';
 import { TOWERS, ALTAR } from './towers.js';
 import { HALL } from './hall.js';
+import { JARL } from './jarl.js';
 import { RITES, FAITH, REST } from './rituals.js';
 import { RANKS, RANK_GAIN, DRILL } from './veterans.js';
 import { researchCost } from './economy.js';
@@ -54,7 +55,14 @@ const study = ([id, r]) => {
 
 export const CHAPTERS = [
   { name: 'Clãs', icon: 'pact', entries: HOUSES.map((c) => ({ icon: c.id, name: c.name, text: c.about })) },
-  { name: 'Tropas', icon: 'axe', entries: Object.entries(UNITS).map(troop) },
+  { name: 'Tropas', icon: 'axe', entries: [
+    ...HIRES.map(troop),
+    {
+      icon: 'jarl', name: UNITS.jarl.name,
+      text: `Líder do clã, um só, fora do limite de tropas. As tropas a até ${JARL.range} tiles dele causam +${pct(JARL.dmg)} de dano e, em pânico no fogo, correm para a água. Com o bando, luta atrás da linha; uma ordem só para ele é obedecida. Se cair, o melhor veterano herda em ${JARL.heir / 60} minutos; sem veterano, chega outro na cidade mais forte.`,
+      stats: [['Vida', num(UNITS.jarl.hp)], ['Dano', `${num(UNITS.jarl.dmg)} a cada ${num(UNITS.jarl.cd)} s`], ['Alcance', num(UNITS.jarl.range)], ['Velocidade', num(UNITS.jarl.speed)]],
+    },
+  ] },
   {
     name: 'Construções', icon: 'town', entries: [
       ...LEVELS.map(town),
