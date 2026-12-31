@@ -1,5 +1,5 @@
 import { CLANS, HOUSES, UNITS, LEVELS, FOCUS, SHIP_MAX, RESOURCES, MODES, STOCKS, GOODS, RESEARCH, techTop, clanOf, sizeOf } from './config.js';
-import { maxHp, popCap, popUsed, fleetSize, seats, growable, moored, income, costOf, townIncome, growth, townsOf, planTraining, train, recruit, cancelRecruit, setFocus } from './sim.js';
+import { maxHp, popCap, popUsed, fleetSize, seats, growable, moored, income, costOf, townIncome, growth, trainRate, townsOf, planTraining, train, recruit, cancelRecruit, setFocus } from './sim.js';
 import { SLOTS } from './partida.js';
 import { wars, relation, declareWar, propose, sendTribute, answer, foe, unsettled, sealed, truced, geld, GELD, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
 import { have, yieldOf, research, researchCost, missing, refuses, priceToBuy, priceToSell, buy, sell, answerTrade, locked } from './economy.js';
@@ -320,7 +320,7 @@ export function createHud(game, actions) {
       return `<button class="cmd" data-hire="${k}" aria-label="${u.name}" data-hint="${about}">${img(k)}${costOf(game.w, t, k)}${img('silver')}<kbd>${KEYS[k]}</kbd></button>`;
     };
     // no toque fica na fileira do foco, onde o painel já é da altura do mapa
-    const queue = t.queue.length ? `<div class="row queue">${[...Map.groupBy(t.queue.keys(), (i) => t.queue[i].type)].map(([k, at]) => `<button data-cancel="${at.at(-1)}" aria-label="Cancelar ${UNITS[k].name}" data-hint="A prata volta">${img(k)}${at.length}</button>`).join('')}<div class="meter" style="--fill:#7fb6ff"><div data-train></div></div></div>` : '';
+    const queue = t.queue.length ? `<div class="row queue">${[...Map.groupBy(t.queue.keys(), (i) => t.queue[i].type)].map(([k, at]) => `<button data-cancel="${at.at(-1)}" aria-label="Cancelar ${UNITS[k].name}" data-hint="A prata volta">${img(k)}${at.length}</button>`).join('')}${gauge('train', `Treinando ${UNITS[t.queue[0].type].name}`)}</div>` : '';
     return `<div class="town"><div><div class="name"><h2>${t.name}</h2><small>${L.name}${mine ? '' : ` · ${clanOf(t.owner).name}`}</small>${mine ? `<span class="purse" data-folk aria-label="Prata por segundo" data-hint="">${img('silver')}<b></b></span>` : ''}</div>${islePart(t)}</div>
       <div class="gauges">${gauge('life', 'Vida')}${mine ? gauge('grow', next ? `Rumo a ${next.name}` : 'Nível máximo') : ''}${forUser(queue, '')}</div></div>
       ${mine ? `<div class="row civic"><div class="row" role="group" aria-label="Foco da cidade">${Object.entries(FOCUS).map(([k, f]) => `<button class="cmd ${t.focus === k ? 'on' : ''}" data-focus="${k}" aria-label="${f.name}" data-hint="${f.hint}" aria-pressed="${t.focus === k}">${img(k)}<span>${f.name}</span></button>`).join('')}</div>
@@ -484,7 +484,7 @@ export function createHud(game, actions) {
         f.dataset.hint = `${t.folk} de ${jobs(t)} cidadãos trabalhando. Sem eles, a cidade rende só um quarto`;
         const L = LEVELS[t.level], left = (L.grow - t.grow) / growth(w, t);
         gauge('grow', t.level < 3 ? t.grow / L.grow : 1, t.level < 3 ? (w.time - t.lastHit < 8 && t.lastHit > 0 ? 'Parada: sob ataque' : `Faltam ${clock(left)}`) : '');
-        set('[data-train]', t.progress);
+        if (t.queue.length) gauge('train', t.progress, `Falta ${clock(Math.ceil((1 - t.progress) / trainRate(w, t)))}`);
         for (const b of $('panel').querySelectorAll('[data-hire]')) b.classList.toggle('off', locked(w, 0, b.dataset.hire) || w.clans[0].silver < costOf(w, t, b.dataset.hire) || (b.dataset.hire === 'ship' ? fleetSize(w, 0) >= SHIP_MAX : used + sizeOf(b.dataset.hire) > cap));
       }
     } else if (sel.length) {

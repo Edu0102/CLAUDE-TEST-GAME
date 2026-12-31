@@ -721,6 +721,8 @@ function tickTower(w, t) {
   if (e) shoot(w, t, e, dmg);
 }
 
+// quanto do treino da vez a cidade completa por segundo
+export const trainRate = (w, t) => (FOCUS[t.focus].train * (1 + tech(w, t.owner, 'forge'))) / UNITS[t.queue[0].type].train;
 export const growth = (w, t) => FOCUS[t.focus].grow * w.clans[t.owner].boost
   * (1 + w.clans[t.owner].bonus.fertile * RESOURCES.fertile.grow + tech(w, t.owner, 'feasts'));
 
@@ -746,7 +748,7 @@ function tickTown(w, t) {
   }
   const q = t.queue[0];
   if (!q) return;
-  t.progress += (DT * F.train * (1 + tech(w, t.owner, 'forge'))) / UNITS[q.type].train;
+  t.progress += DT * trainRate(w, t);
   if (t.progress < 1) return;
   t.queue.shift();
   t.progress = 0;
