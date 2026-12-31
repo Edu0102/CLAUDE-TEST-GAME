@@ -92,7 +92,7 @@ kbd { font: 700 11px/1 monospace; background: var(--ink); color: var(--gold); pa
 .split { align-self: stretch; flex: none; width: 2px; background: var(--ink); margin: 0 6px; }
 .town small, .queue small { color: var(--dim); font-weight: 500; }
 .queue { flex: 1; gap: 2px; min-width: 0; flex-wrap: nowrap; padding-left: 8px; overflow-x: auto; scrollbar-width: none; }
-.queue .meter { flex: 1; min-width: 24px; max-width: 110px; }
+.queue canvas { flex: 0 1 auto; min-width: 128px; aspect-ratio: 8; }
 .hire { margin-top: 6px; }
 .hire .cmd { flex: 1 0 auto; justify-content: center; min-height: 40px; padding-inline: 6px; }
 .hire .cmd i + i { width: 16px; height: 16px; margin-left: -3px; }

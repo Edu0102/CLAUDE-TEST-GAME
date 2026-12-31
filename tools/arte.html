@@ -51,7 +51,7 @@
     casas: () => [...range(4).flatMap((l) => range(4).map((v) => big(3, S.houseSprite(v, l)))), ...range(4).map((v) => big(4, S.plotSprite(v)))],
     natureza: () => [...range(4).map((v) => big(5, S.treeSprite(v))), ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map((d) => big(3, S.dockSprite(...d)))],
     icones: () => ['silver', 'pop', 'town', 'eco', 'mil', 'def', 'axe', 'spear', 'bow', 'dane', 'shield', 'skadi', 'ship', 'attack', 'stop', 'unload', 'time', 'sound', 'mute', 'pause', 'menu', 'iron', 'timber', 'fertile', 'mine', 'war', 'neutral', 'pact', 'honor', 'tribute', 'hall', 'rally', 'chain', 'map'].flatMap((n) => [big(6, S.iconSprite(n)), big(1, S.iconSprite(n))]),
-    barras: () => range(4).flatMap((l) => ['life', 'grow'].flatMap((k) => [0.2, 0.7, 1].map((f) => big(3, S.cityBarSprite(k, l, f))))),
+    barras: () => range(4).flatMap((l) => ['life', 'grow', 'train'].flatMap((k) => [0.2, 0.7, 1].map((f) => big(3, S.cityBarSprite(k, l, f))))),
     logo: () => [big(3, S.logoSprite())],
     mapa: scene,
     montanhas: ridges,

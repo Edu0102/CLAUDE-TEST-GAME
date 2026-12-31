@@ -1413,8 +1413,9 @@ export function lootSprite(fill) {
   });
 }
 
-// barras da cidade: a moldura cresce com ela, de galhos amarrados a pedra lavrada com ouro. kind: life ou grow; fill de 0 a 1
+// barras da cidade: a moldura cresce com ela, de galhos amarrados a pedra lavrada com ouro. kind: life, grow ou train; fill de 0 a 1
 const HEART = ['..##...##..', '.####.####.', '###########', '###########', '###########', '.#########.', '..#######..', '...#####...', '....###....', '.....#.....'];
+const HELM = ['....l....', '...lms...', '..lmmms..', '.lmmmmms.', '.lmmmmms.', 'ggggggggg', '.mkkmkks.', '.mkkmkks.', '.mm.m.ss.', '....s....'];
 const RAILS = [ // cor da moldura por (x, linha): 0 e 1 em cima, 2 e 3 embaixo
   (x, r) => WOOD[[4, 2, 3, 1][r] - (rnd(x / 3, r, 6) > 0.7 ? 1 : 0)],
   (x, r) => (x % 24 === 17 ? WOOD[1] : WOOD[[4, 3, 3, 1][r]]),
@@ -1434,7 +1435,7 @@ const CAPS = [
     b.over((t) => { t.line(124, 1, 120, 14, WOOD[3]); t.line(125, 1, 121, 14, WOOD[1]); });
     b.over((t) => t.rect(121, 6, 4, 4, (x, y) => THATCH[(x + y) % 3 ? 4 : 1]));
   },
-  (b) => b.over((t) => { t.ell(122.5, 7.5, 3.9, 5.6, WOOD[3]); t.ell(122.5, 7.5, 2.9, 4.6, (x, y) => ((x < 123) === (y < 8) ? CREAM[3] : FIRE[0])); t.rect(122, 7, 2, 2, STEEL[1]); t.set(122, 7, STEEL[3]); }),
+  (b) => b.over((t) => { t.ell(120.5, 7.5, 6, 6, WOOD[3]); t.ell(120.5, 7.5, 5, 5, (x, y) => ((x < 121) === (y < 8) ? CREAM[3] : FIRE[0])); t.ell(120.5, 7.5, 1.9, 1.9, STEEL[1]); t.rect(120, 7, 1, 1, STEEL[4]); }),
   (b) => b.over((t) => { // torre de vigia
     t.rect(120, 4, 6, 11, (x, y) => STONE[y % 3 === 0 ? 1 : x < 122 ? 4 : x > 124 ? 1 : 3]); t.rect(119, 3, 8, 2, (x) => STONE[x < 123 ? 4 : 2]);
     for (const x of [119, 122, 125]) t.rect(x, 1, 2, 2, STONE[x > 124 ? 2 : 4]);
@@ -1445,8 +1446,8 @@ const CAPS = [
 export function cityBarSprite(kind, level, fill) {
   const w = 100, n = fill > 0 ? clamp(Math.round(w * fill), 1, w) : 0;
   return memo(`barra ${kind}${level},${n}`, () => {
-    const b = new Pix(128, 16), x0 = 18, y0 = 5, grow = kind === 'grow';
-    const ink = grow ? [SEA[3], SEA[4], SEA[5], FOAM] : n < w / 3 ? [WOOD[1], ...FIRE] : [LEAF[1], LEAF[3], LEAF[4], mix(LEAF[4], GOLD[4], 0.6)];
+    const b = new Pix(128, 16), x0 = 18, y0 = 5, grow = kind === 'grow', train = kind === 'train';
+    const ink = train ? GOLD.slice(1) : grow ? [SEA[3], SEA[4], SEA[5], FOAM] : n < w / 3 ? [WOOD[1], ...FIRE] : [LEAF[1], LEAF[3], LEAF[4], mix(LEAF[4], GOLD[4], 0.6)];
     for (let r = 0; r < 4; r++) b.rect(10, [2, 3, 12, 13][r], 113, 1, (x) => RAILS[level](x, r));
     b.rect(10, 4, 113, 8, (x) => RAILS[level](x, x === 17 ? 3 : 2)); // o batente, onde o ícone se apoia
     b.rect(x0, y0, w, 7, BED[level]); b.rect(x0, y0 - 1, w, 1, INK);
@@ -1454,7 +1455,7 @@ export function cityBarSprite(kind, level, fill) {
     b.rect(x0, y0, w, 7, (x, y) => (rune(x, y) ? SLATE[2] : null));
     b.rect(x0, y0, n, 7, (x, y) => {
       const j = y - y0, u = x - x0;
-      const tex = level < 3 && (grow ? (u + Math.abs(j - 3)) % 8 === 5 : j > 2 && (u + j * 2) % 7 < 2); // divisas que avançam; folhas. Na fortaleza, as runas bastam
+      const tex = level < 3 && (train ? j > 1 && ((u + j) % 10 === 4 || (u - j + 10) % 10 === 8) : grow ? (u + Math.abs(j - 3)) % 8 === 5 : j > 2 && (u + j * 2) % 7 < 2); // divisas que avançam; folhas; lâminas cruzadas. Na fortaleza, as runas bastam
       return ink[rune(x, y) ? 3 : j === 6 ? 0 : j < 2 ? 3 - j : tex ? 2 : 1];
     });
     if (n && n < w) b.rect(x0 + n - 1, y0, 1, 6, ink[3]);
@@ -1463,6 +1464,7 @@ export function cityBarSprite(kind, level, fill) {
     CAPS[level](b);
     b.outline();
     b.stamp((t) => {
+      if (train) return t.art(2, 3, HELM, { l: STEEL[4], m: STEEL[2], s: STEEL[1], g: GOLD[3], k: INK });
       if (!grow) return t.art(2, 3, HEART, { '#': (x, y) => FIRE[x < 6 && x > 3 && y > 3 && y < 6 ? 4 : x + y < 15 ? 1 : 0] });
       t.art(1, 3, ['....h....', '...hHd...', '..hHHdd..', '.hHHHddd.', 'hHHHHdddd', '.ccccccc.', '.cckkccc.', '.cckkccc.', '.cckkccc.'], { h: THATCH[4], H: THATCH[3], d: THATCH[1], c: CREAM[3], k: WOOD[0] });
     });
