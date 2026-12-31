@@ -9,7 +9,6 @@ import { clearSprites } from './sprites.js';
 import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
 import { wear } from './themes/wear.js';
-import { testarTemas } from './testar-temas.js';
 import { createSound } from './sound.js';
 import { onTouch } from './touch.js';
 import { HALL, victors } from './hall.js';
@@ -736,7 +735,6 @@ function frame(now) {
 }
 
 const asked = Number(new URLSearchParams(location.search).get('seed'));
-testarTemas(game);
 r.resize();
 newWorld(asked || anySeed());
 shape = shapeOf(game.w);
