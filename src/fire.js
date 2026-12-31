@@ -75,22 +75,53 @@ export function burnTree(w, u, o, range) {
 // Paga a madeira e devolve true se a flecha sai em chamas. Construção já bem acesa não gasta mais,
 // contando as flechas que ainda estão no ar
 export function kindle(w, u, t) {
-  if (!u.torch || w.weather.type === 'rain' || missing(w, u.owner, FIRE.cost).length) return false;
+  if (u.type !== 'bow' || !u.torch || w.weather.type === 'rain' || missing(w, u.owner, FIRE.cost).length) return false;
   const coming = w.arrows.filter((a) => a.lit && a.target === t).length;
   if (t.fire + (coming + 1) * FIRE.arrow > FIRE.max) return false;
   pay(w, u.owner, FIRE.cost);
   return true;
 }
 
-export function ignite(w, t, by, n = FIRE.arrow) {
+// quem pode ligar as flechas incendiárias
+export const torches = (u) => u.type === 'bow' || u.type === 'skadi';
+// por que a Guarda Skadi não pode atirar em um drakkar agora; null: pode
+export const noFlame = (w, u) => (!u.torch ? 'Ligue o Fogo: a Guarda Skadi só acerta barcos com flecha incendiária'
+  : w.weather.type === 'rain' ? 'A chuva não deixa a flecha incendiária acesa'
+    : missing(w, u.owner, FIRE.ship.cost).length ? `Falta madeira: cada flecha incendiária em um barco custa ${FIRE.ship.cost.timber}` : null);
+// drakkar em chamas ou com a flecha que vai acendê-lo no ar: outra seria madeira jogada fora
+export const alight = (w, s) => s.fire > 0 || w.arrows.some((a) => a.lit && a.target === s);
+
+export function ignite(w, t, by, n = t.type === 'ship' ? FIRE.ship.max : FIRE.arrow) {
   if (w.weather.type === 'rain') return;
-  if (!t.fire) w.events.push({ type: 'blaze', x: t.x, y: t.y, target: t });
+  if (!t.fire) {
+    w.events.push({ type: 'blaze', x: t.x, y: t.y, target: t });
+    t.litAt = w.time;
+  }
   t.arson = by;
   t.fire = Math.min(FIRE.max, t.fire + n);
 }
 
+// no mar o vento não muda nada, e quem apaga é quem está a bordo, que se queima
+function tickShips(w) {
+  for (const s of w.units.filter((u) => u.type === 'ship' && u.fire > 0 && alive(u))) {
+    // cada segundo conta de quando acendeu: com muita gente a bordo o fogo dura só dois
+    if (Math.round((w.time - s.litAt) / DT) % (1 / DT) === 0) {
+      const from = { owner: s.arson, fire: true };
+      for (const u of s.cargo) {
+        Object.assign(u, { x: s.x, y: s.y }); // a bordo a posição é a do embarque
+        damage(w, u, FIRE.ship.burns, from);
+      }
+      s.cargo = s.cargo.filter((u) => u.hp > 0);
+      damage(w, s, FIRE.dmg, from);
+    }
+    s.fire = Math.max(0, s.fire - DT * (1 + s.cargo.length * FIRE.crew + (w.weather.type === 'rain' ? FIRE.rain : 0)));
+    if (s.fire < DT / 2) s.fire = 0; // sobra de arredondamento daria um segundo a mais de dano
+  }
+}
+
 export function tickFire(w) {
   tickWoods(w);
+  tickShips(w);
   const wind = w.weather.type === 'wind', rain = w.weather.type === 'rain', turn = Math.round(w.time / DT);
   for (const t of [...w.towns, ...w.towers].filter((b) => b.fire > 0)) {
     // quem está lutando ou em pânico não apaga

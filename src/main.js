@@ -10,7 +10,7 @@ import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
 import { onTouch } from './touch.js';
-import { wooded, orderBurn } from './fire.js';
+import { wooded, orderBurn, torches } from './fire.js';
 import { idx, inside } from './map.js';
 import { HALL, victors } from './hall.js';
 import { visible } from './stealth.js';
@@ -81,10 +81,10 @@ const actions = {
     canvas.classList.add('attack');
     hud.toast(`Formação: arraste no mapa para traçar${game.touch ? '' : '. Botão direito cancela'}`, { life: 4000 });
   },
-  // liga ou desliga as flechas incendiárias dos arqueiros selecionados
+  // liga ou desliga as flechas incendiárias dos arqueiros e da Guarda Skadi selecionados
   torch() {
-    const bows = troopsSel().filter((u) => u.type === 'bow');
-    if (!bows.length) return hud.say('Selecione arqueiros para usar flechas incendiárias');
+    const bows = troopsSel().filter(torches);
+    if (!bows.length) return hud.say('Selecione arqueiros ou a Guarda Skadi para usar flechas incendiárias');
     const on = bows.some((u) => !u.torch);
     for (const u of bows) u.torch = on;
     game.sound.play('select');
@@ -512,7 +512,7 @@ function onEvent(e) {
     const t = e.target, slot = 'fogo' + t.id, quietFor = w.time - (lastHurt[slot] ?? -99);
     if (t.owner !== 0 || quietFor < 15) return;
     lastHurt[slot] = w.time;
-    alertAtPlace(`${t.kind === 'town' ? t.name : `${t.altar ? 'Altar' : 'Torre'} de ${t.town.name}`} em chamas: leve tropas para apagar`, e.x, e.y, '#ff9a3d');
+    alertAtPlace(t.type === 'ship' ? `Drakkar em chamas: ${t.cargo.length ? 'as tropas a bordo apagam o fogo, mas se queimam' : 'sem tropas a bordo, o fogo dura mais'}` : `${t.kind === 'town' ? t.name : `${t.altar ? 'Altar' : 'Torre'} de ${t.town.name}`} em chamas: leve tropas para apagar`, e.x, e.y, '#ff9a3d');
   } else if (e.type === 'panic') {
     local('blaze', 0.4);
     if (e.unit.owner !== 0 || w.time - (lastHurt.panic ?? -99) < 15) return;
