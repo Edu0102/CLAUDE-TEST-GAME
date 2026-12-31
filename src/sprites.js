@@ -1435,7 +1435,7 @@ const CAPS = [
     b.over((t) => { t.line(124, 1, 120, 14, WOOD[3]); t.line(125, 1, 121, 14, WOOD[1]); });
     b.over((t) => t.rect(121, 6, 4, 4, (x, y) => THATCH[(x + y) % 3 ? 4 : 1]));
   },
-  (b) => b.over((t) => { t.ell(122.5, 7.5, 3.9, 5.6, WOOD[3]); t.ell(122.5, 7.5, 2.9, 4.6, (x, y) => ((x < 123) === (y < 8) ? CREAM[3] : FIRE[0])); t.rect(122, 7, 2, 2, STEEL[1]); t.set(122, 7, STEEL[3]); }),
+  (b) => b.over((t) => { t.ell(120.5, 7.5, 6, 6, WOOD[3]); t.ell(120.5, 7.5, 5, 5, (x, y) => ((x < 121) === (y < 8) ? CREAM[3] : FIRE[0])); t.ell(120.5, 7.5, 1.9, 1.9, STEEL[1]); t.rect(120, 7, 1, 1, STEEL[4]); }),
   (b) => b.over((t) => { // torre de vigia
     t.rect(120, 4, 6, 11, (x, y) => STONE[y % 3 === 0 ? 1 : x < 122 ? 4 : x > 124 ? 1 : 3]); t.rect(119, 3, 8, 2, (x) => STONE[x < 123 ? 4 : 2]);
     for (const x of [119, 122, 125]) t.rect(x, 1, 2, 2, STONE[x > 124 ? 2 : 4]);
