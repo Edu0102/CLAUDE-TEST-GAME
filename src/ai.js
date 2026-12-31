@@ -1,6 +1,6 @@
 import { CLANS, W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES, spaceOf, fitting } from './config.js';
 import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf, gap, seats, lengthen } from './sim.js';
-import { foe, others, wars, pacts, allyOf, leader, relation, declareWar, propose, willing, sealed, DISHONOR } from './diplomacy.js';
+import { foe, others, wars, pacts, allyOf, leader, relation, declareWar, propose, willing, sealed, truced, geld, DISHONOR } from './diplomacy.js';
 import { visible } from './stealth.js';
 import { manage, missing, refuses, priceToBuy, buy, have, locked } from './economy.js';
 import { topHall, hallOf, menace, raiseHall } from './hall.js';
@@ -24,6 +24,7 @@ const TIDE = 60; // segundos entre um ataque conjunto ao Grande Salão e o próx
 const HALL_PULL = 200; // o Grande Salão inimigo vem antes de qualquer outro alvo
 const GRACE = 360; // segundos sem desembarcar na ilha natal dos outros
 const COUNTER = { spear: 'axe', bow: 'spear', axe: 'bow', dane: 'bow', shield: 'axe', skadi: 'spear' };
+const GELD_REST = 90; // segundos entre propostas de Danegeld do mesmo clã
 const EMBERS = 60; // madeira a partir da qual os arqueiros usam flechas incendiárias
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -255,11 +256,29 @@ function politics(w, me, st) {
   const top = leader(w), threat = top !== undefined && top !== me && allyOf(w, me) !== top;
   const rival = menace(w, me); // dono do Grande Salão a derrubar
   clan.ambush = null;
+  const waiting = (c) => w.offers.some((f) => f.from === me && f.to === c);
+  // Danegeld, no máximo um a cada GELD_REST: devolve true se a proposta saiu
+  const deal = (c, kind) => {
+    if (w.doom || w.time < (clan.geldAt ?? 0) || waiting(c) || propose(w, me, c, human(c), kind)) return false;
+    clan.geldAt = w.time + GELD_REST;
+    return true;
+  };
 
   for (const c of at) {
     const r = relation(w, me, c);
-    if (r.state === 'war' && (rival === undefined || (c !== rival && allyOf(w, c) !== rival)) && (rival !== undefined || w.time - r.since > 90) && (rival !== undefined || mine < power(c) * 0.8 || at.length > 1 || (threat && c !== top)) && (!w.doom || willing(w, me, c, 'peace') > 0)) { propose(w, me, c, human(c)); break; }
+    if (r.state === 'war' && (rival === undefined || (c !== rival && allyOf(w, c) !== rival)) && (rival !== undefined || w.time - r.since > 90) && (rival !== undefined || mine < power(c) * 0.8 || at.length > 1 || (threat && c !== top)) && (!w.doom || willing(w, me, c, 'peace') > 0)) {
+      // perdendo e sem paz de graça, compra uma trégua
+      const losing = rival === undefined && mine < power(c) * 0.8 && (human(c) || willing(w, c, me, 'peace') <= 0);
+      if (!waiting(c) && !(losing && deal(c, 'geld'))) propose(w, me, c, human(c));
+      break;
+    }
   }
+  // cobra de quem está perdendo; quem está quase caído ele prefere conquistar
+  const debtor = rival === undefined ? at.find((c) => {
+    const r = relation(w, me, c);
+    return r.state === 'war' && w.time - r.since > 90 && mine > power(c) * 1.5 && mine < power(c) * 3 && w.clans[c].silver >= geld(w, c);
+  }) : undefined;
+  if (debtor !== undefined) deal(debtor, 'levy');
 
   if (allyOf(w, me) === undefined && (threat || at.length)) {
     const wish = (c) => willing(w, me, c, 'ally');
@@ -268,9 +287,9 @@ function politics(w, me, st) {
   }
   if (rival !== undefined) {
     const r = relation(w, me, rival);
-    // sem aliança com o dono, resta derrubá-lo; quem tem pacto espera a obra terminar
+    // sem aliança com o dono, resta derrubá-lo; quem tem pacto ou trégua espera a obra terminar
     if (r.state !== 'war' && r.warAt === null && !r.ally && !w.offers.some((f) => f.from === me && f.to === rival)
-      && (r.state !== 'pact' || !topHall(w).hall.work)) declareWar(w, me, rival);
+      && ((r.state !== 'pact' && !truced(w, me, rival)) || !topHall(w).hall.work)) declareWar(w, me, rival);
   }
   const calm = others(w, me).filter((c) => relation(w, me, c).state === 'neutral' && !at.includes(c) && c !== rival);
   const outlaw = calm.find((c) => w.clans[c].honor < DISHONOR);
@@ -279,7 +298,7 @@ function politics(w, me, st) {
   if (rival === undefined && w.time > st.warAt * rush && armed && at.length < limit) {
     // não chuta quem já está em guerra, a não ser um desonrado
     const score = (c) => power(c) / mine + w.opinion[me][c] / 50 + (c === outlaw ? -1.5 : wars(w, c).length * 0.6) - (threat && c === top ? 2.5 : 0);
-    const prey = calm.filter((c) => !fog || met(c)).toSorted((a, b) => score(a) - score(b))[0];
+    const prey = calm.filter((c) => (!fog || met(c)) && !truced(w, me, c)).toSorted((a, b) => score(a) - score(b))[0];
     // depois de 10 minutos ninguém mais fica só olhando
     if (prey !== undefined && (score(prey) < 1.2 || (!at.length && w.time > 600 * rush))) {
       if (clan.style === 'agressivo' && w.rng() < 0.25) clan.ambush = prey; else declareWar(w, me, prey);
