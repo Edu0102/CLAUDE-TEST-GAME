@@ -2,7 +2,7 @@ import { DT } from './config.js';
 import { missing, pay } from './economy.js';
 import { allyOf } from './diplomacy.js';
 
-// Grande Salão: obra de uma Fortaleza, à vista de todos. Pronto e de pé por `hold` segundos, dá a vitória ao dono e ao aliado dele.
+// Grande Salão: obra de uma Fortaleza, à vista de todos. Pronto e de pé por `hold` segundos sem fogo, dá a vitória ao dono e ao aliado dele.
 // town.hall: null ou { work, hold }, os segundos que faltam na obra e, depois dela, na contagem
 export const HALL = { cost: { silver: 1200 }, time: 60, hold: 300, sight: 5 };
 
@@ -41,6 +41,7 @@ export function tickHalls(w) {
     if (t.hall.work > 0) {
       t.hall.work = Math.max(0, t.hall.work - DT);
       if (!t.hall.work) w.events.push({ type: 'hall', now: 'done', x: t.x, y: t.y, town: t, owner: t.owner });
-    } else if ((t.hall.hold = Math.max(0, t.hall.hold - DT)) === 0) w.winner = t.owner;
+    // em chamas a contagem para, e volta de onde estava
+    } else if (!t.fire && (t.hall.hold = Math.max(0, t.hall.hold - DT)) === 0) w.winner = t.owner;
   }
 }

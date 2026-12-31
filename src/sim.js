@@ -1,5 +1,5 @@
 import {
-  DT, W, H, SAND, FOREST, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, GUARD_SHARE, FOCUS, RESOURCES, MODES, RAGNAROK, sizeOf, spaceOf, fitting, RESEARCH, PORT,
+  DT, W, H, SAND, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, GUARD_SHARE, FOCUS, RESOURCES, MODES, RAGNAROK, sizeOf, spaceOf, fitting, RESEARCH, PORT,
 } from './config.js';
 import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
@@ -12,7 +12,7 @@ import { initStealth, tickStealth, visible } from './stealth.js';
 import { WEATHER, setWeather, tickWeather } from './weather.js';
 import { createFog } from './fog.js';
 import { initRites, tickRites, addFaith, fury, drag, hide, FAITH } from './rituals.js';
-import { kindle, ignite, tickFire } from './fire.js';
+import { kindle, ignite, tickFire, initWoods, wooded, kindleTree, burnTree, FIRE, noFlame, alight } from './fire.js';
 import { PANIC, burning, panic } from './panic.js';
 import { credit, prowess, tickDrill } from './veterans.js';
 import { initPlunder, tickPlunder, orderRaid, startRaid, raid, haven, stow, spill, wreck, burden } from './plunder.js';
@@ -45,6 +45,7 @@ export function createWorld(seed) {
     army.forEach((type, i) => spawn(w, type, t.owner, at[i][0] + 0.5, at[i][1] + 0.5));
   }
   initTowers(w);
+  initWoods(w);
   initPlunder(w);
   initRites(w);
   updateBonus(w);
@@ -83,7 +84,7 @@ export function spawn(w, type, owner, x, y) {
     id: w.nextId++, kind: 'unit', type, owner, x, y, hp: UNITS[type].hp, maxHp: UNITS[type].hp,
     region: type === 'ship' ? 0 : w.map.region[idx(x | 0, y | 0)],
     order: null, queue: [], target: null, home: { x, y }, cd: 0, scan: w.rng() * 0.4,
-    flip: false, moving: false, struck: -9, hurt: -9, rank: 0, kills: 0, drill: 0, loot: 0, cargo: type === 'ship' ? [] : null, hull: 0,
+    flip: false, moving: false, struck: -9, hurt: -9, rank: 0, kills: 0, drill: 0, loot: 0, fire: 0, cargo: type === 'ship' ? [] : null, hull: 0,
   };
   w.units.push(u);
   return u;
@@ -133,8 +134,8 @@ export function gap(a, b) {
   return Math.max(0, Math.hypot(a.x - b.x, a.y - b.y) - (b.type === 'ship' ? 0.9 : 0) - (a.type === 'ship' ? 0.9 : 0));
 }
 
-// a Guarda Skadi acerta qualquer um na própria ilha; fora dela, só quem está na areia (nunca navio ou cidade)
-const canHit = (w, u, t) => !UNITS[u.type]?.sand || t.region === u.region || w.map.tiles[idx(t.x | 0, t.y | 0)] === SAND;
+// a Guarda Skadi acerta qualquer um na própria ilha; fora dela, só quem está na areia, e drakkar que ela possa acender
+const canHit = (w, u, t) => !UNITS[u.type]?.sand || (t.type === 'ship' ? !noFlame(w, u) && !alight(w, t) : t.region === u.region || w.map.tiles[idx(t.x | 0, t.y | 0)] === SAND);
 // da praia da própria ilha já alcança o alvo na outra, sem precisar de drakkar
 function overSea(w, u, t) {
   const c = UNITS[u.type].sand && canHit(w, u, t) && nearestCoast(w.map, u.region, t.x, t.y);
@@ -255,8 +256,12 @@ export function orderFormation(w, units, path, queue = false) {
 
 export function orderAttack(w, units, target, queue = false) {
   if (!units.length) return null;
-  if (target.region === 0) units = units.filter((u) => canHit(w, u, target));
-  if (!units.length) return 'A Guarda Skadi não acerta navios';
+  if (target.region === 0) {
+    // drakkar já em chamas também vale: ela espera o fogo acabar
+    const able = units.filter((u) => !UNITS[u.type].sand || !noFlame(w, u));
+    if (!able.length) return noFlame(w, units.find((u) => u.torch) ?? units[0]);
+    units = able;
+  }
   const me = units[0].owner;
   const apart = (u) => target.region > 0 && u.region > 0 && u.region !== target.region && !overSea(w, u, target);
   // atacar quem não é inimigo abre a guerra sem aviso, mas só se alguém consegue ir
@@ -503,6 +508,10 @@ function strike(w, u, t) {
   if (s.draw) u.drawn = 0;
   u.hidden = false; // atacou, apareceu
   u.flip = t.x < u.x;
+  if (s.sand && t.type === 'ship') {
+    pay(w, u.owner, FIRE.ship.cost);
+    return shoot(w, u, t, 0, true);
+  }
   let dmg = s.dmg * (s.beats === t.type ? BONUS : 1) * (1 + (w.clans[u.owner]?.bonus.iron ?? 0) * RESOURCES.iron.dmg) * (1 + tech(w, u.owner, 'blades')) * fury(w, u) * prowess(u);
   if (built(t) && s.range > 2) dmg *= 0.6;
   // no vento a flecha do arqueiro pode cair ao lado: mira um ponto do chão, que não sofre dano
@@ -534,7 +543,7 @@ export function nearestEnemy(w, u, radius, reach) {
 export function walk(w, u, tx, ty) {
   const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy);
   if (d < 0.01) return;
-  const slow = (w.map.tiles[idx(u.x | 0, u.y | 0)] === FOREST ? 0.7 : 1) * (u.type === 'ship' ? 1 : WEATHER[w.weather.type].speed ?? 1);
+  const slow = (wooded(w, idx(u.x | 0, u.y | 0)) ? 0.7 : 1) * (u.type === 'ship' ? 1 : WEATHER[w.weather.type].speed ?? 1);
   const s = Math.min(d, UNITS[u.type].speed * slow * DT * drag(w, u) * (u.blaze > 0 ? PANIC.speed : 1) * (u.type === 'ship' ? 1 + w.clans[u.owner].bonus.timber * RESOURCES.timber.speed + tech(w, u.owner, 'sails') : 1) * (u.type === 'ship' ? burden(u) : 1));
   u.moving = true;
   if (Math.abs(dx) > 0.05) u.flip = dx < 0;
@@ -632,7 +641,10 @@ function act(w, u) {
     if (t && fight(w, u, (u.chase ??= {}), t)) { o.field = null; o.best = undefined; return; }
     if (goTo(w, u, o, o.x, o.y, o.fx, o.fy)) finish(u);
   } else if (o.type === 'attack') {
-    if (!hostile(w, u, o.target)) return finish(u);
+    // a Guarda Skadi segue o drakkar em chamas e espera para acendê-lo de novo
+    const wait = s.sand && u.torch && o.target.type === 'ship' && alive(o.target) && foe(w, u.owner, o.target.owner) && alight(w, o.target);
+    if (wait && gap(u, o.target) <= s.range) return;
+    if (!wait && !hostile(w, u, o.target)) return finish(u);
     // cercando uma cidade, primeiro os guardas que estão em cima
     if (built(o.target) && u.region > 0) {
       if (!hostile(w, u, u.target) || gap(u, u.target) > GUARD_RANGE + 1) u.target = null;
@@ -643,6 +655,11 @@ function act(w, u) {
       if (u.target && fight(w, u, (u.chase ??= {}), u.target)) { o.field = null; return; }
     }
     if (!fight(w, u, o, o.target)) finish(u);
+  } else if (o.type === 'burn') {
+    if (burnTree(w, u, o, s.range)) {
+      Object.assign(u, { cd: s.cd, struck: w.time, hidden: false, flip: o.tree.x < u.x });
+      shoot(w, u, o.tree, 0, true);
+    }
   } else if (o.type === 'board') {
     const ship = o.ship;
     if (ship.hp <= 0 || spaceOf(ship.cargo) + sizeOf(u.type) > seats(ship) || (ship.order?.pair !== o.pair && gap(u, ship) > 3)) return finish(u);
@@ -798,10 +815,11 @@ export function tick(w) {
     const k = Math.min(1, a.t / a.dur);
     a.x = a.x0 + (a.target.x - a.x0) * k;
     a.y = a.y0 + (a.target.y - a.y0) * k;
+    if (k === 1 && a.target.kind === 'tree') { kindleTree(w, a.target.i, a.from.owner); continue; }
     if (k < 1 || !alive(a.target) || !foe(w, a.from.owner, a.target.owner)) continue;
     // acende antes de ferir: a flecha que toma a cidade não a deixa queimando para o novo dono
     if (a.lit) ignite(w, a.target, a.from.owner);
-    damage(w, a.target, a.dmg, a.from);
+    if (a.dmg) damage(w, a.target, a.dmg, a.from);
   }
   w.arrows = w.arrows.filter((a) => a.t < a.dur);
   tickFire(w);

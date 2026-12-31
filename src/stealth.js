@@ -16,12 +16,15 @@ export function initStealth(w) {
   tickStealth(w);
 }
 
+// árvore em chamas ou queimada não esconde
+const coverAt = (w, i) => (w.cover[i] === 1 && w.ash[i] > w.time ? 0 : w.cover[i]);
+
 // u.hidden: está escondida; u.spotted: um bit por clã (o + 1) com tropa perto o bastante para ver
 export function tickStealth(w) {
   const open = w.weather.type === 'wind' ? 1 : 0;
   for (const u of w.units) {
     u.spotted = 0;
-    u.hidden = u.region > 0 && !(u.blaze > 0) && w.time - u.struck > REVEAL && w.cover[(u.y | 0) * W + (u.x | 0)] > open;
+    u.hidden = u.region > 0 && !(u.blaze > 0) && w.time - u.struck > REVEAL && coverAt(w, (u.y | 0) * W + (u.x | 0)) > open;
     if (!u.hidden) continue;
     for (const e of w.eyes) if (Math.hypot(e.x - u.x, e.y - u.y) <= e.radius) u.spotted |= 1 << (e.o + 1);
     for (const e of w.units) if (e.owner !== u.owner && Math.hypot(e.x - u.x, e.y - u.y) <= SPOT) u.spotted |= 1 << (e.owner + 1);

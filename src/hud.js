@@ -9,7 +9,7 @@ import { RANKS, DRILL, drills, ranksOf, nameOf } from './veterans.js';
 import { HALL, raiseHall, hallOf } from './hall.js';
 import { ALTAR, statsOf, build, towersOf, nextTower } from './towers.js';
 import { RITES, devotion, ritesOf, FAITH, altarOf, faithRate, barred, offerFood } from './rituals.js';
-import { FIRE } from './fire.js';
+import { FIRE, torches } from './fire.js';
 import { raiders } from './plunder.js';
 import { STEPS } from './guide.js';
 import { WEATHER } from './weather.js';
@@ -361,7 +361,7 @@ export function createHud(game, actions) {
     return ` · ${RANKS[u.rank].name}, ${next ? `${u.kills} de ${next.kills} abates para ${next.name}` : `${u.kills} abates`}${drills(game.w, u) ? ` · treinando ${Math.floor((u.drill / DRILL) * 100)}%` : ''}`;
   }
 
-  const lit = (sel) => sel.every((u) => u.type !== 'bow' || u.torch);
+  const lit = (sel) => sel.every((u) => !torches(u) || u.torch);
   // botão só com ícone: nome e explicação aparecem no balão, ao passar o mouse ou segurar o dedo
   const tool = (data, pic, name, { n = '', key, on, off, hint = '' } = {}) => `<button class="cmd ${on ? 'on' : ''} ${off ? 'off' : ''}" ${data} aria-label="${name}" data-hint="${hint}"${on === undefined ? '' : ` aria-pressed="${!!on}"`}>${img(pic)}${n}${key ? `<kbd>${key}</kbd>` : ''}</button>`;
   function armyPanel(sel) {
@@ -378,7 +378,7 @@ export function createHud(game, actions) {
       (off || sel.some((u) => u.type !== 'ship' || u.cargo.length)) && tool('data-act="raid"', off ? 'ship' : 'tribute', off ? 'Fugir' : 'Pilhar', { key: 'L', on: off || game.attack === 'raid', hint: off ? 'Embarcar todos e voltar para a sua cidade mais próxima' : 'Derrubar casas de uma cidade inimiga e levar a prata de drakkar' }),
       tool('data-act="stop"', 'stop', 'Parar', { key: 'S' }),
       short.length && tool('data-act="lengthen"', 'timber', docked ? `Alongar: ${wood * docked} de madeira` : 'Alongar: só no porto', { off: !docked || missing(game.w, 0, UNITS.ship.longer).length, hint: `+${RESEARCH.hull.gain} espaços em cada drakkar parado em um porto seu ou de clã com pacto, por ${wood} de madeira cada` }),
-      by.has('bow') && tool('data-act="torch"', 'fire', 'Flechas incendiárias', { key: 'I', on: lit(sel), hint: `Contra cidades e torres: ${FIRE.cost.timber} de madeira cada. A chuva apaga, a ventania espalha` }),
+      sel.some(torches) && tool('data-act="torch"', 'fire', 'Flechas incendiárias', { key: 'I', on: lit(sel), hint: `${[by.has('bow') && `Arqueiros: ${FIRE.cost.timber} de madeira por flecha em construções e árvores (Avançar em uma árvore)`, by.has('skadi') && `Guarda Skadi: ${FIRE.ship.cost.timber} de madeira por flecha em barcos`].filter(Boolean).join('. ')}. A chuva apaga${by.has('bow') ? ', a ventania espalha' : ''}` }),
       forUser(tool('data-act="recall"', 'home', 'Recolher', { key: 'G', hint: 'Voltar para as cidades: 3 para Defesa, 2 para Economia, 1 para Militar' }), tool('data-act="chain"', 'chain', 'Encadear', { on: game.chain, hint: 'A próxima ordem entra na fila, sem trocar a atual' })),
     ];
     return `<div class="row head"><h2>${sel.length === 1 ? nameOf(game.w, sel[0]) ?? only.name : only ? `${sel.length} ${only.plural}` : `${sel.length} tropas`}</h2><small data-army></small>${forUser('', `<span class="row">${[1, 2, 3].map((n) => `<button data-save="${n}" aria-label="Guardar no grupo ${n}" data-hint="">+${n}</button>`).join('')}<button data-act="clear" aria-label="Limpar seleção" data-hint="">✕</button></span>`)}</div>
@@ -437,10 +437,10 @@ export function createHud(game, actions) {
       $('offers').innerHTML = offers.map((f) => `<div class="plate offer" style="--c:${clanOf(f.from).color}"><p>${f.kind === 'trade' ? good(f.k) : img(f.kind === 'peace' ? 'neutral' : f.m ? 'tribute' : f.kind)}<b>${clanOf(f.from).name}</b> ${f.kind === 'trade' ? `quer comprar ${f.n} de ${GOODS[f.k].toLowerCase()} por ${f.m} de prata` : f.kind === 'peace' ? 'pede paz' : f.m ? `${f.kind === 'geld' ? 'oferece' : 'cobra'} ${f.m} de prata por uma trégua de ${GELD.truce / 60} minutos` : f.kind === 'ally' ? `propõe uma aliança: cada um entra nas guerras do outro${allyWars(f.from)}${hallOf(w, 0) || hallOf(w, f.from) ? '. Com o Grande Salão, vocês vencem juntos' : ''}` : 'propõe um pacto: comércio e não agressão'}</p><div class="row"><button class="on" data-yes="1" data-kind="${f.kind}" data-from="${f.from}">Aceitar</button><button data-yes="0" data-kind="${f.kind}" data-from="${f.from}">Recusar</button><small data-left></small></div></div>`).join('');
     }
     $('offers').querySelectorAll('[data-left]').forEach((el, i) => { el.textContent = `${Math.ceil(offers[i].until - w.time)} s`; });
-    const seats = w.towns.filter((o) => o.hall), sk = seats.map((o) => o.id + ':' + o.owner + !!o.hall.work).join();
+    const seats = w.towns.filter((o) => o.hall), sk = seats.map((o) => o.id + ':' + o.owner + !!o.hall.work + (o.fire > 0)).join();
     if (sk !== hallKey) {
       hallKey = sk;
-      $('halls').innerHTML = seats.map((o) => `<button class="plate" data-seat="${o.id}" style="--c:${clanOf(o.owner).color}" title="Ir até o Grande Salão">${img('hall')}<span><b>Grande Salão</b><small>${o.owner ? clanOf(o.owner).name : 'Seu'}${o.hall.work ? ' · em obra' : ''}</small></span><b data-left></b></button>`).join('');
+      $('halls').innerHTML = seats.map((o) => `<button class="plate" data-seat="${o.id}" style="--c:${clanOf(o.owner).color}" title="Ir até o Grande Salão">${img('hall')}<span><b>Grande Salão</b><small>${o.owner ? clanOf(o.owner).name : 'Seu'}${o.hall.work ? ' · em obra' : ''}</small></span>${o.fire > 0 ? img('fire') : ''}<b data-left></b></button>`).join('');
     }
     $('halls').querySelectorAll('[data-left]').forEach((el, i) => { const s = clock(Math.ceil(seats[i].hall.work || seats[i].hall.hold)); if (el.textContent !== s) el.textContent = s; });
     const idle = actions.idleTroops().length;
@@ -490,8 +490,8 @@ export function createHud(game, actions) {
     } else if (sel.length) {
       const hp = sel.reduce((s, u) => s + u.hp, 0) / sel.reduce((s, u) => s + u.maxHp, 0);
       const hid = sel.filter((u) => u.hidden).length;
-      const ablaze = sel.filter((u) => u.blaze > 0).length;
-      $('panel').querySelector('[data-army]').textContent = `${Math.round(hp * 100)}% de vida${hid ? ` · ${hid} escondida${hid > 1 ? 's' : ''}` : ''}${ablaze ? ` · ${ablaze} em pânico` : ''}${career(sel)}`;
+      const ablaze = sel.filter((u) => u.blaze > 0).length, afire = sel.filter((u) => u.type === 'ship' && u.fire > 0).length;
+      $('panel').querySelector('[data-army]').textContent = `${Math.round(hp * 100)}% de vida${hid ? ` · ${hid} escondida${hid > 1 ? 's' : ''}` : ''}${ablaze ? ` · ${ablaze} em pânico` : ''}${afire ? ` · ${afire} em chamas` : ''}${career(sel)}`;
     }
     if (hinting) hint(hinting); // os números do balão andam com o jogo
     updateGuide();
@@ -504,7 +504,7 @@ export function createHud(game, actions) {
   const HELP_MOUSE = `<dl><dt>Arrastar</dt><dd>Selecionar tropas</dd><dt>Botão direito</dt><dd>Mover, atacar, embarcar. Em outra ilha, chama um drakkar</dd>
     <dt>A + clique</dt><dd>Avançar atacando</dd><dt>D + arrastar</dt><dd>Traçar a formação</dd><dt>Shift</dt><dd>Encadear ordens</dd>
     <dt>P</dt><dd>Pausar o jogo e dar ordens</dd>
-    <dt>I</dt><dd>Flechas incendiárias dos arqueiros</dd><dt>L + clique</dt><dd>Pilhar uma cidade inimiga. L de novo: fugir</dd>
+    <dt>I</dt><dd>Flechas incendiárias dos arqueiros e da Guarda Skadi</dd><dt>L + clique</dt><dd>Pilhar uma cidade inimiga. L de novo: fugir</dd>
     <dt>Q W E Z N R</dt><dd>Recrutar na cidade</dd><dt>T · C · X · B</dt><dd>Treinar · relações · recursos · rituais</dd><dt>Shift + 1-9</dt><dd>Criar grupo (1-9 chama)</dd>
     <dt>F · H · .</dt><dd>Exército · capital · paradas</dd><dt>G</dt><dd>Recolher às cidades</dd><dt>Espaço</dt><dd>Ir ao último alerta</dd>
     <dt>Setas ou borda</dt><dd>Mover a câmera</dd><dt>Roda</dt><dd>Zoom</dd></dl>`;
