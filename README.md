@@ -229,12 +229,13 @@ Cada cidade de clã tem de 3 a 6 cidadãos, conforme o nível, que andam sozinho
 
 ## Guerra e honra
 
-Os clãs começam neutros. O painel `C` mostra todas as guerras e pactos. Clique em um clã, ali ou no topo da tela, para declarar guerra, propor paz, pacto ou aliança e enviar tributo.
+Os clãs começam neutros. O painel `C` mostra todas as guerras e pactos. Clique em um clã, ali ou no topo da tela, para declarar guerra, propor paz, pacto ou aliança, enviar tributo e, em guerra, pagar ou cobrar Danegeld.
 
 - Declarar guerra dá 20 segundos de aviso e não custa honra.
 - Atacar sem aviso (`A` e clique no alvo) custa 25 de honra; romper um pacto custa 40.
 - **Aliança** é um pacto em que cada um entra nas guerras do outro: quando um está em guerra, o aliado entra 20 segundos depois, com aviso a todos. Cada clã tem um aliado por vez. Quem tem pacto com o inimigo do outro não pode se aliar, e quem firmou pacto com os dois lados fica de fora. Romper custa o mesmo que um pacto, e o Ragnarök desfaz todas.
 - Quando um clã dispara na frente (35% acima da média dos outros), os rivais tendem a fazer as pazes entre si, buscar aliados e declarar guerra a ele. Vale também para você.
+- **Danegeld** é prata por uma trégua de 3 minutos. O primeiro pagamento de um clã custa 200, e cada um encarece o próximo dele em 50%. Os rivais aceitam o seu, menos quando precisam derrubar o seu Grande Salão ou o do seu aliado. Só aceita ser cobrado quem está perdendo ou luta em duas frentes. Eles também oferecem e cobram. Romper a trégua custa 40 de honra, menos contra o dono de um Grande Salão. No Ragnarök o preço dobra e ninguém aceita ser cobrado.
 - Pactos rendem prata. Com honra baixa, ninguém aceita pacto e os clãs se voltam contra você.
 
 ## Travessia e fim de jogo

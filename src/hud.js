@@ -1,7 +1,7 @@
 import { CLANS, HOUSES, UNITS, LEVELS, FOCUS, SHIP_MAX, RESOURCES, MODES, STOCKS, GOODS, RESEARCH, techTop, clanOf, sizeOf } from './config.js';
 import { maxHp, popCap, popUsed, fleetSize, seats, growable, moored, income, costOf, townIncome, growth, townsOf, planTraining, train, recruit, cancelRecruit, setFocus } from './sim.js';
 import { SLOTS } from './partida.js';
-import { wars, relation, declareWar, propose, sendTribute, answer, foe, unsettled, sealed, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
+import { wars, relation, declareWar, propose, sendTribute, answer, foe, unsettled, sealed, truced, geld, GELD, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
 import { have, yieldOf, research, researchCost, missing, refuses, priceToBuy, priceToSell, buy, sell, answerTrade, locked } from './economy.js';
 import { jobs } from './folk.js';
 import { settings, SIZES } from './settings.js';
@@ -59,7 +59,7 @@ export function createHud(game, actions) {
     const b = e.target.closest('button');
     if (!b) return;
     const t = game.sel[0], d = b.dataset;
-    if (d.deal) say({ war: declareWar, talk: propose, ally: (w, a, b) => propose(w, a, b, false, 'ally'), gift: sendTribute }[d.deal](game.w, 0, game.clan));
+    if (d.deal) say({ war: declareWar, talk: propose, ally: (w, a, b) => propose(w, a, b, false, 'ally'), geld: (w, a, b) => propose(w, a, b, false, 'geld'), levy: (w, a, b) => propose(w, a, b, false, 'levy'), gift: sendTribute }[d.deal](game.w, 0, game.clan));
     if (d.hire) hire(d.hire);
     if (d.focus) { setFocus(t, d.focus); game.sound.play('build'); }
     if (d.cancel) cancelRecruit(game.w, t, +d.cancel);
@@ -124,7 +124,7 @@ export function createHud(game, actions) {
 
   const honorName = (h) => (h >= 75 ? 'Honrado' : h >= 40 ? 'Respeitado' : h >= 25 ? 'Suspeito' : 'Desonrado');
   const moodName = (o) => (o >= 40 ? 'gosta de você' : o >= 10 ? 'simpatiza com você' : o > -10 ? 'é indiferente a você' : o > -40 ? 'desconfia de você' : 'odeia você');
-  const stateOf = (r) => (r.state === 'war' ? 'Em guerra' : r.warAt !== null ? 'Guerra a caminho' : r.ally ? 'Aliança' : r.state === 'pact' ? 'Pacto' : 'Neutro');
+  const stateOf = (r) => (r.state === 'war' ? 'Em guerra' : r.warAt !== null ? 'Guerra a caminho' : r.ally ? 'Aliança' : r.state === 'pact' ? 'Pacto' : game.w.time < r.truce ? 'Trégua' : 'Neutro');
   const stateIcon = (r) => (r.state === 'war' || r.warAt !== null ? 'war' : r.ally ? 'ally' : r.state);
 
   // contra quem o jogador entraria em guerra ao aceitar
@@ -137,11 +137,13 @@ export function createHud(game, actions) {
     return `<div class="row head"><h2><span class="clan" style="--c:${clanOf(i).color}">${clanOf(i).name}</span></h2><span class="row">${img(stateIcon(r))}<b>${stateOf(r)}</b><small data-soon></small></span></div>
       <p>${img('honor')} ${honorName(c.honor)} (${Math.round(c.honor)}) · ${moodName(w.opinion[i][0])}${deals ? ' · ' + deals : ''}</p>
       ${sealed(w) ? '<p>Ragnarök: acabou o tempo dos acordos.</p>' : `<div class="row hire">
-        <button class="cmd" data-deal="war" ${war || soon ? 'disabled' : ''} title="A guerra começa em 20 segundos">${img('war')}<span>Declarar guerra<small>${r.state === 'pact' ? r.ally || !hallOf(w, i) ? `rompe ${r.ally ? 'a aliança' : 'o pacto'}: -${BETRAY} de honra` : 'rompe o pacto, sem perder honra' : 'aviso de 20 s'}</small></span></button>
+        <button class="cmd" data-deal="war" ${war || soon ? 'disabled' : ''} title="A guerra começa em 20 segundos">${img('war')}<span>Declarar guerra<small>${r.state === 'pact' ? r.ally || !hallOf(w, i) ? `rompe ${r.ally ? 'a aliança' : 'o pacto'}: -${BETRAY} de honra` : 'rompe o pacto, sem perder honra' : truced(w, 0, i) && !hallOf(w, i) ? `rompe a trégua: -${BETRAY} de honra` : 'aviso de 20 s'}</small></span></button>
         <button class="cmd" data-deal="talk" ${r.state === 'pact' || soon ? 'disabled' : ''} title="${war ? 'Encerra a guerra' : 'Comércio e não agressão'}">${img('pact')}<span>${war ? 'Propor paz' : 'Propor pacto'}<small>${war ? 'volta a neutro' : 'abre o comércio'}</small></span></button>
-        ${war ? '' : `<button class="cmd" data-deal="ally" ${r.ally || soon ? 'disabled' : ''} title="Cada um entra nas guerras do outro, 20 segundos depois. Só um aliado por clã">${img('ally')}<span>Propor aliança<small>${hallOf(w, i) || hallOf(w, 0) ? 'vencem juntos pelo Salão' : 'um na guerra do outro'}</small></span></button>`}
+        ${war ? geldButton('geld', 'Pagar Danegeld', 0) + geldButton('levy', 'Cobrar Danegeld', i) : `<button class="cmd" data-deal="ally" ${r.ally || soon ? 'disabled' : ''} title="Cada um entra nas guerras do outro, 20 segundos depois. Só um aliado por clã">${img('ally')}<span>Propor aliança<small>${hallOf(w, i) || hallOf(w, 0) ? 'vencem juntos pelo Salão' : 'um na guerra do outro'}</small></span></button>`}
         <button class="cmd" data-deal="gift" title="Melhora a opinião do clã sobre você">${img('tribute')}<span>Enviar tributo<small>${TRIBUTE} prata</small></span></button></div>`}`;
   }
+
+  const geldButton = (deal, name, payer) => `<button class="cmd ${game.w.clans[payer].silver < geld(game.w, payer) || (payer && game.w.doom) ? 'off' : ''}" data-deal="${deal}" title="Trégua de ${GELD.truce / 60} minutos. Cada pagamento encarece o próximo">${img('tribute')}<span>${name}<small>${geld(game.w, payer)} prata</small></span></button>`;
 
   const sheetHead = (t) => `<div class="row head"><h2>${t}</h2><button data-close="1" aria-label="Fechar" title="Fechar (Esc)">✕</button></div>`;
 
@@ -164,7 +166,7 @@ export function createHud(game, actions) {
     const cell = (i, j) => {
       if (i === j || !up(i) || !up(j)) return '<td>–</td>';
       const r = relation(w, i, j);
-      return `<td style="color:${TONE[stateIcon(r)]}" title="${short(i)} e ${short(j)}: ${stateOf(r).toLowerCase()}">${img(stateIcon(r))}<span>${{ war: 'Guerra', pact: 'Pacto', ally: 'Aliança', neutral: 'Neutro' }[stateIcon(r)]}</span><small data-pair="${i}${j}"></small></td>`;
+      return `<td style="color:${TONE[stateIcon(r)]}" title="${short(i)} e ${short(j)}: ${stateOf(r).toLowerCase()}">${img(stateIcon(r))}<span>${{ war: 'Guerra', pact: 'Pacto', ally: 'Aliança', neutral: stateOf(r) }[stateIcon(r)]}</span><small data-pair="${i}${j}"></small></td>`;
     };
     return `${sheetHead('Relações entre os clãs')}
       <table><thead><tr><th>Clã</th>${CLANS.map((c, j) => `<th><span class="clan ${up(j) ? '' : 'dead'}" style="--c:${c.color}">${short(j)}</span></th>`).join('')}<th>Honra</th><th>O que acha de você</th></tr></thead><tbody>${CLANS.map((c, i) => `<tr class="${up(i) ? '' : 'dead'}"><th>${i ? `<button class="clan" data-clan="${i}" style="--c:${c.color}" ${up(i) ? 'title="Abrir o painel do clã"' : 'disabled'}>${short(i)}</button>` : `<span class="clan" style="--c:${c.color}">Você</span>`}</th>${CLANS.map((_, j) => cell(i, j)).join('')}<td title="${honorName(w.clans[i].honor)}">${Math.round(w.clans[i].honor)}</td><td>${!i ? '–' : up(i) ? moodName(w.opinion[i][0]).replace(' você', '').replace(/ (de|com|a)$/, '') : 'caiu'}</td></tr>`).join('')}</tbody></table>
@@ -282,7 +284,7 @@ export function createHud(game, actions) {
       ${mine ? `<span>${next ? 'Rumo a ' + next.name : 'Nível máximo'}</span><div class="meter" style="--fill:#f0c463"><div data-grow></div></div><span data-growt></span>` : ''}</div></div>
       ${mine ? `<div class="row"><div class="row" role="group" aria-label="Foco da cidade">${Object.entries(FOCUS).map(([k, f]) => `<button class="cmd ${t.focus === k ? 'on' : ''}" data-focus="${k}" title="Foco: ${f.hint}" aria-pressed="${t.focus === k}">${img(k)}${f.name}</button>`).join('')}</div><div class="row queue">${queue}</div>${towerButton(t)}${hallButton(t)}</div>
       <div class="row hire">${Object.entries(UNITS).map(([k, u]) => `<button class="cmd" data-hire="${k}" title="${u.beats ? 'Vence ' + UNITS[u.beats].name : u.hint ? `${u.name}. ${u.hint}` : `Leva tropas entre ilhas: ${u.cap} espaços`}">${img(k)}<span>${u.short ?? u.name}<small>${locked(game.w, 0, k) ? 'pesquisar' : `${costOf(game.w, t, k)} prata`}${sizeOf(k) > 1 ? `<b class="room" title="Ocupa ${sizeOf(k)} espaços, no limite e a bordo">${img('pop')}${sizeOf(k)}</b>` : ''}</small></span><kbd>${KEYS[k]}</kbd></button>`).join('')}</div>`
-      : `<p>${t.real ? 'Fora de vista: dados da última visita. ' : ''}${foe(game.w, 0, t.owner) ? '' : `Sem guerra declarada. ${forUser('A e clique', 'Avançar e toque')}: ataque sem aviso (-${relation(game.w, 0, t.owner).state === 'pact' && (relation(game.w, 0, t.owner).ally || !hallOf(game.w, t.owner)) ? BETRAY : SURPRISE} de honra).`}</p>`}`;
+      : `<p>${t.real ? 'Fora de vista: dados da última visita. ' : ''}${foe(game.w, 0, t.owner) ? '' : `Sem guerra declarada. ${forUser('A e clique', 'Avançar e toque')}: ataque sem aviso (-${(relation(game.w, 0, t.owner).state === 'pact' || truced(game.w, 0, t.owner)) && (relation(game.w, 0, t.owner).ally || !hallOf(game.w, t.owner)) ? BETRAY : SURPRISE} de honra).`}</p>`}`;
   }
 
   function hallButton(t) {
@@ -377,7 +379,7 @@ export function createHud(game, actions) {
     const ok = offers.map((f) => f.from + f.kind).join();
     if (ok !== offerKey) {
       offerKey = ok;
-      $('offers').innerHTML = offers.map((f) => `<div class="plate offer" style="--c:${clanOf(f.from).color}"><p>${f.kind === 'trade' ? good(f.k) : img(f.kind === 'peace' ? 'neutral' : f.kind)}<b>${clanOf(f.from).name}</b> ${f.kind === 'trade' ? `quer comprar ${f.n} de ${GOODS[f.k].toLowerCase()} por ${f.m} de prata` : f.kind === 'peace' ? 'pede paz' : f.kind === 'ally' ? `propõe uma aliança: cada um entra nas guerras do outro${allyWars(f.from)}${hallOf(w, 0) || hallOf(w, f.from) ? '. Com o Grande Salão, vocês vencem juntos' : ''}` : 'propõe um pacto: comércio e não agressão'}</p><div class="row"><button class="on" data-yes="1" data-kind="${f.kind}" data-from="${f.from}">Aceitar</button><button data-yes="0" data-kind="${f.kind}" data-from="${f.from}">Recusar</button><small data-left></small></div></div>`).join('');
+      $('offers').innerHTML = offers.map((f) => `<div class="plate offer" style="--c:${clanOf(f.from).color}"><p>${f.kind === 'trade' ? good(f.k) : img(f.kind === 'peace' ? 'neutral' : f.m ? 'tribute' : f.kind)}<b>${clanOf(f.from).name}</b> ${f.kind === 'trade' ? `quer comprar ${f.n} de ${GOODS[f.k].toLowerCase()} por ${f.m} de prata` : f.kind === 'peace' ? 'pede paz' : f.m ? `${f.kind === 'geld' ? 'oferece' : 'cobra'} ${f.m} de prata por uma trégua de ${GELD.truce / 60} minutos` : f.kind === 'ally' ? `propõe uma aliança: cada um entra nas guerras do outro${allyWars(f.from)}${hallOf(w, 0) || hallOf(w, f.from) ? '. Com o Grande Salão, vocês vencem juntos' : ''}` : 'propõe um pacto: comércio e não agressão'}</p><div class="row"><button class="on" data-yes="1" data-kind="${f.kind}" data-from="${f.from}">Aceitar</button><button data-yes="0" data-kind="${f.kind}" data-from="${f.from}">Recusar</button><small data-left></small></div></div>`).join('');
     }
     $('offers').querySelectorAll('[data-left]').forEach((el, i) => { el.textContent = `${Math.ceil(offers[i].until - w.time)} s`; });
     const seats = w.towns.filter((o) => o.hall), sk = seats.map((o) => o.id + ':' + o.owner + !!o.hall.work).join();
@@ -399,7 +401,7 @@ export function createHud(game, actions) {
     const t = sel[0]?.kind === 'town' ? look(sel[0]) : null;
     // só recria o painel quando algo estrutural muda, para não engolir cliques
     const cl = !t && !sel.length && game.clan;
-    const k = game.touch + '' + game.chain + game.drawing + (tw ? ['w', tw.id, !!tw.real, tw.owner, tw.level, tw.altar, !!altarOf(w, 0), tw.altar && faithRate(w, 0), w.clans[0].silver >= ALTAR.cost.silver, !!tw.work, !!tw.hp, towersOf(w, tw.town).map((o) => o.level), tw.owner === 0 && nextTower(tw) && missing(w, 0, nextTower(tw).cost).map(([r, n]) => r + Math.ceil(n))].join() : cl ? ['c', cl, Math.round(w.clans[cl].honor), moodName(w.opinion[cl][0]), sealed(w), !!hallOf(w, cl), !!hallOf(w, 0), ...w.rel[cl].map((r) => r && stateOf(r))].join() : t ? ['t', t.id, !!t.real, locked(w, 0, 'dane'), locked(w, 0, 'shield'), locked(w, 0, 'skadi'), t.owner, t.level, t.focus, !hallOf(w, 0) && !missing(w, 0, HALL.cost).length, !!hallOf(w, t.owner), townsOf(w, 0).length, t.owner > 0 && relation(w, 0, t.owner).state, t.queue.map((q) => q.type), towersOf(w, t).map((o) => o.level + ':' + !!o.work)].join() : 'u' + sel.map((u) => u.id + ':' + (u.cargo?.length ?? 0) + u.rank + !!u.torch + u.hull).join() + growable(w, sel).map((s) => moored(w, s)).join() + !missing(w, 0, UNITS.ship.longer).length + raiders(sel).length + (game.attack === 'raid'));
+    const k = game.touch + '' + game.chain + game.drawing + (tw ? ['w', tw.id, !!tw.real, tw.owner, tw.level, tw.altar, !!altarOf(w, 0), tw.altar && faithRate(w, 0), w.clans[0].silver >= ALTAR.cost.silver, !!tw.work, !!tw.hp, towersOf(w, tw.town).map((o) => o.level), tw.owner === 0 && nextTower(tw) && missing(w, 0, nextTower(tw).cost).map(([r, n]) => r + Math.ceil(n))].join() : cl ? ['c', cl, Math.round(w.clans[cl].honor), moodName(w.opinion[cl][0]), sealed(w), !!hallOf(w, cl), !!hallOf(w, 0), ...[0, cl].flatMap((o) => [geld(w, o), w.clans[o].silver >= geld(w, o)]), w.doom, ...w.rel[cl].map((r) => r && stateOf(r))].join() : t ? ['t', t.id, !!t.real, locked(w, 0, 'dane'), locked(w, 0, 'shield'), locked(w, 0, 'skadi'), t.owner, t.level, t.focus, !hallOf(w, 0) && !missing(w, 0, HALL.cost).length, !!hallOf(w, t.owner), townsOf(w, 0).length, t.owner > 0 && stateOf(relation(w, 0, t.owner)), t.queue.map((q) => q.type), towersOf(w, t).map((o) => o.level + ':' + !!o.work)].join() : 'u' + sel.map((u) => u.id + ':' + (u.cargo?.length ?? 0) + u.rank + !!u.torch + u.hull).join() + growable(w, sel).map((s) => moored(w, s)).join() + !missing(w, 0, UNITS.ship.longer).length + raiders(sel).length + (game.attack === 'raid'));
     $('panel').hidden = !cl && !sel.length && localStorage.getItem('semDica') === '1';
     if (k !== key) {
       key = k;
@@ -411,7 +413,7 @@ export function createHud(game, actions) {
       if (tw.work) { set('[data-work]', 1 - tw.work / nextTower(tw).time); $('panel').querySelector('[data-workt]').textContent = `${Math.ceil(tw.work)} s`; }
     } else if (cl) {
       const r = relation(w, 0, cl);
-      $('panel').querySelector('[data-soon]').textContent = r.warAt !== null ? `em ${Math.max(0, Math.ceil(r.warAt - w.time))} s` : '';
+      $('panel').querySelector('[data-soon]').textContent = r.warAt !== null ? `em ${Math.max(0, Math.ceil(r.warAt - w.time))} s` : truced(w, 0, cl) ? clock(r.truce - w.time) : '';
     } else if (t) {
       set('[data-hp]', t.hp / maxHp(t));
       $('panel').querySelector('[data-hpt]').textContent = `${Math.ceil(t.hp)}/${Math.round(maxHp(t))}${t.fire ? ' · em chamas' : ''}`;

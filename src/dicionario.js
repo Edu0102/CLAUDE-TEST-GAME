@@ -5,7 +5,7 @@ import { HALL } from './hall.js';
 import { RITES, FAITH, REST } from './rituals.js';
 import { RANKS, RANK_GAIN, DRILL } from './veterans.js';
 import { researchCost } from './economy.js';
-import { WARN, SURPRISE, BETRAY, TRIBUTE } from './diplomacy.js';
+import { WARN, SURPRISE, BETRAY, TRIBUTE, GELD } from './diplomacy.js';
 import { WEATHER } from './weather.js';
 import { FIRE } from './fire.js';
 import { PANIC } from './panic.js';
@@ -103,6 +103,7 @@ export const CHAPTERS = [
       { icon: 'pact', name: 'Pacto', text: 'Não agressão entre dois clãs. Rende prata aos dois.' },
       { icon: 'ally', name: 'Aliança', text: 'Pacto em que cada um entra nas guerras do outro. Só um aliado por clã.' },
       { icon: 'tribute', name: 'Tributo', text: 'Melhora a opinião de um clã sobre você.', stats: [['Custo', cost({ silver: TRIBUTE })]] },
+      { icon: 'tribute', name: 'Danegeld', text: `Prata que compra uma trégua de ${GELD.truce / 60} minutos em uma guerra. Pague ao inimigo ou cobre dele: só aceita pagar quem está perdendo. Cada pagamento encarece o próximo do mesmo clã em ${pct(GELD.grow - 1)}. No Ragnarök custa o dobro e ninguém aceita ser cobrado. Quem quer derrubar um Grande Salão não faz trégua com o dono.`, stats: [['Primeiro', cost({ silver: GELD.cost })], ['Romper a trégua', `-${BETRAY} de honra`]] },
       { icon: 'time', name: 'Ragnarök', text: `Aos ${RAGNAROK / 60} minutos os pactos caem, todos entram em guerra, as muralhas enfraquecem e o limite de tropas encolhe. No Viking, guerras e muralhas fracas valem desde o começo; as pazes com todos os rivais o encerram por ${RAGNAROK / 60} minutos, e o próximo é definitivo. No definitivo, só há acordos enquanto existir um Grande Salão.` },
     ],
   },
