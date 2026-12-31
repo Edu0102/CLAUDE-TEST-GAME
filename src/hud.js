@@ -83,22 +83,31 @@ export function createHud(game, actions) {
     if (el.hidden) return;
     el.innerHTML = `<b>${b.ariaLabel}</b>${b.dataset.hint && `<span>${b.dataset.hint}</span>`}`;
     const r = b.getBoundingClientRect(), { width, height } = el.getBoundingClientRect();
-    el.style.left = `${Math.max(4, Math.min(innerWidth - width - 4, r.left + r.width / 2 - width / 2)) / game.ui}px`;
-    el.style.top = `${(r.top - height - 6) / game.ui}px`;
+    const aside = b.closest('#nav'); // na barra lateral, o balão abre ao lado para não cobrir os vizinhos
+    el.style.left = `${(aside ? r.right + 6 : Math.max(4, Math.min(innerWidth - width - 4, r.left + r.width / 2 - width / 2))) / game.ui}px`;
+    el.style.top = `${(aside ? r.top + r.height / 2 - height / 2 : r.top - height - 6) / game.ui}px`;
   };
-  const hinted = (e) => e.target.closest('[data-hint]');
-  $('panel').addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') hint(hinted(e)); });
-  $('panel').addEventListener('pointerleave', () => hint());
-  $('panel').addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) hint(hinted(e)); });
-  $('panel').addEventListener('focusout', () => hint());
-  $('panel').addEventListener('pointerdown', (e) => {
+  const hinted = (e) => e.target.closest?.('[data-hint]');
+  document.addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') hint(hinted(e)); });
+  document.documentElement.addEventListener('pointerleave', () => hint());
+  document.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) hint(hinted(e)); });
+  document.addEventListener('focusout', () => hint());
+  document.addEventListener('pointerdown', (e) => {
     held = false;
     const b = e.pointerType === 'touch' && hinted(e);
     if (b) holding = setTimeout(() => { held = true; hint(b); }, HOLD);
   });
-  for (const type of ['pointerup', 'pointercancel']) $('panel').addEventListener(type, (e) => { if (e.pointerType === 'touch') hint(); });
-  $('panel').addEventListener('contextmenu', (e) => e.preventDefault());
-  $('panel').addEventListener('click', (e) => { if (held) { held = false; e.stopImmediatePropagation(); } }, true);
+  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, (e) => { if (e.pointerType === 'touch') hint(); });
+  document.addEventListener('contextmenu', (e) => { if (hinted(e)) e.preventDefault(); });
+  document.addEventListener('click', (e) => { if (held) { held = false; e.stopImmediatePropagation(); } }, true);
+  // minimapa minimizado: vale para as próximas partidas neste aparelho
+  const fold = (on) => {
+    $('map').classList.toggle('folded', on);
+    $('fold').ariaLabel = on ? 'Abrir o mapa' : 'Minimizar o mapa';
+    $('fold').ariaExpanded = !on;
+  };
+  fold(localStorage.getItem('mapa') === 'fechado');
+  $('fold').onclick = () => { const on = !$('map').classList.contains('folded'); localStorage.setItem('mapa', on ? 'fechado' : ''); fold(on); hint(); $('fold').blur(); };
   for (const id of ['speed', 'mute', 'freeze', 'pause', 'idle', 'recall', 'army', 'capital']) $(id).onclick = () => { actions[id](); $(id).blur(); };
 
   $('groups').onclick = (e) => { const b = e.target.closest('button'); if (b) actions.group(b.dataset.group); };
@@ -566,7 +575,7 @@ export function createHud(game, actions) {
   const title = (go, saves = {}, onResume) => {
     const { auto } = saves, kept = SLOTS.filter((n) => saves[n]);
     $('logo').hidden = false;
-    $('top').hidden = $('bottom').hidden = $('side').hidden = true;
+    $('top').hidden = $('nav').hidden = $('bottom').hidden = $('side').hidden = true;
     const last = localStorage.getItem('modo');
     const now = MODES[last] ? last : 'guia';
     const clan = (HOUSES.find((c) => c.id === localStorage.getItem('cla')) ?? HOUSES[0]).id;
@@ -619,7 +628,7 @@ export function createHud(game, actions) {
     }).join('')}</tbody></table><div class="row"><button class="big">Jogar de novo</button>${MENU}</div>`, go);
     if (won) mascote = MascoteViking.montarMascote($('mascote'), { tamanho: 112, pose: 'Vitória' });
   };
-  const hide = () => { semMascote(); $('screen').hidden = true; $('logo').hidden = true; $('top').hidden = $('bottom').hidden = $('side').hidden = false; };
+  const hide = () => { semMascote(); $('screen').hidden = true; $('logo').hidden = true; $('top').hidden = $('nav').hidden = $('bottom').hidden = $('side').hidden = false; };
 
   return { paint, toast, say, hire, update, title, pause, slots, end, hide, reset: () => { document.body.classList.remove('ragnarok'); key = offerKey = clansKey = sheetKey = hallKey = ''; $('offers').innerHTML = $('halls').innerHTML = ''; $('toasts').innerHTML = ''; } };
 }

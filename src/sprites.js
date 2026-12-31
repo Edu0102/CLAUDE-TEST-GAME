@@ -1341,6 +1341,10 @@ const ICONS = {
     b.rect(2, 1, 12, 14, WOOD[1]); b.rect(3, 12, 11, 2, CREAM[3]); b.rect(3, 13, 11, 1, CREAM[1]); b.rect(2, 1, 12, 11, FIRE[0]); b.rect(2, 1, 2, 13, WOOD[2]); b.rect(4, 1, 10, 1, FIRE[1]);
     b.line(7, 3, 7, 10, GOLD[3]); b.line(8, 6, 11, 3, GOLD[3]); b.line(8, 9, 11, 6, GOLD[3]);
   },
+  map(b) { // pergaminho com uma ilha e um X
+    b.rect(1, 3, 14, 10, CREAM[3]); b.rect(1, 12, 14, 1, CREAM[1]); b.rect(1, 2, 2, 12, CREAM[4]); b.rect(13, 2, 2, 12, CREAM[1]);
+    b.ell(6, 7.5, 3.4, 2.8, LEAF[2]); b.line(9, 5, 12, 8, FIRE[1]); b.line(12, 5, 9, 8, FIRE[1]);
+  },
   chain(b) { // dois elos de corrente
     for (const [o, c] of [[1, STEEL[4]], [7, STEEL[2]]]) { b.rect(o, o, 8, 2, c); b.rect(o, o + 6, 8, 2, c); b.rect(o, o, 2, 8, c); b.rect(o + 6, o, 2, 8, c); }
   },

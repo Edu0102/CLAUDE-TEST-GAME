@@ -51,7 +51,7 @@ button.off { opacity: .5; }
 
 .map { padding: 6px 6px 9px; line-height: 0; }
 #mini { width: 216px; height: 168px; cursor: pointer; }
-#panel { padding: 10px 14px 13px; min-height: 118px; width: min(880px, calc(100vw / var(--ui) - 260px)); }
+#panel { padding: 10px 14px 13px; min-height: 118px; width: min(880px, calc(100vw / var(--ui) - 284px)); }
 #panel h2 { margin: 0; font-size: 18px; }
 #panel p { margin: 4px 0 0; color: var(--dim); font-weight: 500; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -124,12 +124,20 @@ button:disabled { opacity: .45; cursor: default; }
 .study i[data-icon], .pick i[data-icon] { width: 18px; height: 18px; }
 .pips { color: var(--gold); letter-spacing: 1px; }
 .ready::after { content: ""; width: 8px; height: 8px; background: var(--gold); }
-.views { width: 216px; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; line-height: 1.35; }
-.views button { flex: 1; display: flex; justify-content: center; align-items: center; gap: 6px; }
+.map { display: flex; gap: 4px; }
+#fold { padding: 0; min-height: 0; width: 22px; font-size: 18px; }
+#fold i, .folded #mini, .folded #fold span { display: none; }
+.folded #fold { width: 44px; height: 40px; display: grid; place-items: center; }
+.folded #fold i { display: block; }
+.folded + #panel { width: min(880px, calc(100vw / var(--ui) - 90px)); }
+/* barra lateral: os avisos e o tutorial começam depois dela */
+#nav { position: fixed; top: 66px; left: 8px; display: grid; gap: 6px; padding: 6px 6px 9px; }
+#nav button { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 40px; min-width: 44px; padding: 4px 8px; position: relative; }
+#nav .ready::after { position: absolute; top: 4px; right: 4px; }
 .offer { padding: 8px 12px 12px; border-left: 5px solid var(--c); animation: in .18s ease-out; }
 .offer p { margin: 0 0 8px; }
 .offer p i { vertical-align: -7px; margin-right: 4px; }
-#toasts { position: fixed; top: 66px; left: 8px; display: grid; gap: 5px; justify-items: start; width: 330px; pointer-events: none; }
+#toasts { position: fixed; top: 66px; left: 96px; display: grid; gap: 5px; justify-items: start; width: 330px; pointer-events: none; }
 .toast { pointer-events: auto; background: var(--toast); border: 0; border-left: 5px solid var(--c, var(--gold)); box-shadow: none; text-align: left; padding: 6px 12px; min-height: 0; animation: in .18s ease-out; }
 .toast.go:hover { background: var(--slate-2); }
 @keyframes in { from { transform: translateX(-14px); opacity: 0; } }
@@ -138,7 +146,7 @@ button:disabled { opacity: .45; cursor: default; }
 #logo img { image-rendering: pixelated; width: max(280px, min(945px, 90vw, (100vh - 610px * var(--ui)) * 3.5)); display: block; }
 #card { background: var(--slate); border: 2px solid var(--ink); box-shadow: inset 0 2px 0 var(--edge), inset 0 -4px 0 var(--timber); padding: 20px 26px 26px; width: min(680px, 94vw / var(--ui)); }
 /* tamanho da interface, das configurações */
-.hud, #side, #toasts, #hint, #card, .box { zoom: var(--ui); }
+.hud, #side, #toasts, #nav, #hint, #card, .box { zoom: var(--ui); }
 .box { color: inherit; background: var(--slate); border: 2px solid var(--ink); box-shadow: inset 0 2px 0 var(--edge), inset 0 -4px 0 var(--timber); padding: 16px 24px 22px; width: min(520px, 94vw / var(--ui)); max-height: calc(96vh / var(--ui)); overflow: auto; }
 .box::backdrop { background: rgba(13, 20, 36, .62); }
 .box h1 { margin: 0 0 12px; font-size: 24px; }
@@ -201,7 +209,7 @@ button:disabled { opacity: .45; cursor: default; }
 .tiny #top { gap: 4px; } .tiny .stats, .tiny .tools { padding-inline: 6px; } .tiny .stats { gap: 8px; } .tiny .stats span { font-size: 14px; gap: 4px; } .tiny #bonus, .tiny #clans button:first-child span { display: none !important; } .tiny #clans, .tiny #clans button { gap: 3px; } .tiny #clans button { padding: 2px; } .tiny .tools button { min-width: 34px; padding: 4px; }
 @media (max-width: 900px) { #card dl { grid-template-columns: auto 1fr; } }
 /* tutorial: objetivos no topo e brilho no botão a apertar */
-#guide { position: fixed; top: 66px; left: 8px; display: flex; align-items: center; gap: 4px; padding: 5px 12px 8px 7px; text-align: left; }
+#guide { position: fixed; top: 66px; left: 96px; display: flex; align-items: center; gap: 4px; padding: 5px 12px 8px 7px; text-align: left; }
 #guide span { padding: 2px; border-bottom: 3px solid transparent; opacity: .35; line-height: 0; }
 #guide .done { opacity: 1; border-color: var(--gold); }
 #guide .now { opacity: 1; background: var(--slate-2); outline: 2px solid var(--gold); }
@@ -215,11 +223,11 @@ body:has(#guide:not([hidden])) #toasts { top: 122px; }
 /* só rolar: a pinça é do mapa, nunca amplia a página */
 body { touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 #mini { touch-action: none; }
-body:not(.touch) .only-touch, .touch kbd, .views i[data-icon] { display: none; }
+body:not(.touch) #nav .only-touch, .touch kbd { display: none; }
 #groups { gap: 6px; }
 .touch #groups:not(:empty) { display: flex; }
 #groups small { margin-left: 3px; color: var(--dim); font-size: 11px; }
-.touch .views button, .touch #panel button, .touch #sheet button, .touch .offer button { min-height: 40px; }
+.touch #nav button, .touch #panel button, .touch #sheet button, .touch .offer button { min-height: 40px; }
 
 /* celular deitado */
 @media (max-height: 520px) {
@@ -230,13 +238,12 @@ body:not(.touch) .only-touch, .touch kbd, .views i[data-icon] { display: none; }
   #clans button { min-height: 36px; }
   .map { padding: 4px 4px 6px; }
   #mini { width: 126px; height: 98px; }
-  .views { position: fixed; top: 54px; left: max(4px, env(safe-area-inset-left)); width: 84px; gap: 2px 4px; margin: 0; pointer-events: auto; }
-  .views button { flex: 0 0 40px; min-height: 38px; padding: 2px; position: relative; }
-  .views .ready::after { position: absolute; top: 3px; right: 3px; }
-  .views button > span, .views kbd { display: none; }
-  .views i[data-icon] { display: block; }
+  #nav { top: 54px; left: max(4px, env(safe-area-inset-left)); display: flex; flex-wrap: wrap; width: 84px; gap: 2px 4px; padding: 0; background: none; border: 0; box-shadow: none; }
+  #nav button { flex: 0 0 40px; min-width: 0; min-height: 38px; padding: 2px; }
+  #nav kbd { display: none; }
   #groups { flex-wrap: wrap; gap: 4px; }
   #panel { padding: 5px 9px 8px; min-height: 0; min-width: 0; flex: 0 1 620px; width: auto; }
+  .folded + #panel { width: auto; }
   #panel h2 { font-size: 15px; }
   #panel p { font-size: 12px; margin-top: 3px; }
   #panel .cmd { padding: 2px 7px; gap: 4px; }

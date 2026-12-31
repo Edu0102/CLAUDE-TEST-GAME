@@ -36,8 +36,19 @@
 </div>
 <div id="toasts" role="log" aria-live="polite"></div>
 
+<nav id="nav" class="plate" aria-label="Clã" hidden>
+  <button data-view="train" aria-label="Treinar" data-hint="Treinar o clã inteiro"><i data-icon="mil"></i><kbd>T</kbd></button>
+  <button data-view="clans" aria-label="Clãs" data-hint="Relações entre os clãs"><i data-icon="pact"></i><kbd>C</kbd></button>
+  <button data-view="goods" aria-label="Recursos" data-hint="Estoque, pesquisas e trocas"><i data-icon="timber"></i><kbd>X</kbd></button>
+  <button data-view="rites" aria-label="Rituais" data-hint="Altar, Fé e rituais"><i data-icon="altar"></i><kbd>B</kbd></button>
+  <button id="recall" aria-label="Recolher" data-hint="Tropas selecionadas, ou todas, voltam para as cidades: 3 para Defesa, 2 para Economia, 1 para Militar"><i data-icon="home"></i><kbd>G</kbd></button>
+  <button id="army" class="only-touch" aria-label="Exército" data-hint="Selecionar o exército inteiro"><i data-icon="axe"></i></button>
+  <button id="capital" class="only-touch" aria-label="Capital" data-hint="Ir à capital"><i data-icon="town"></i></button>
+  <span id="groups" class="only-touch"></span>
+</nav>
+
 <footer id="bottom" class="hud" hidden>
-  <div class="plate map"><div class="views"><button data-view="train" title="Treinar o clã inteiro (T)"><i data-icon="mil"></i><span>Treinar</span><kbd>T</kbd></button><button data-view="clans" title="Relações entre os clãs (C)"><i data-icon="pact"></i><span>Clãs</span><kbd>C</kbd></button><button data-view="goods" title="Recursos, pesquisas e trocas (X)"><i data-icon="timber"></i><span>Recursos</span><kbd>X</kbd></button><button data-view="rites" title="Altar, Fé e rituais (B)"><i data-icon="altar"></i><span>Rituais</span><kbd>B</kbd></button><button id="recall" title="Tropas selecionadas, ou todas, voltam para as cidades: 3 para Defesa, 2 para Economia, 1 para Militar"><i data-icon="home"></i><span>Recolher</span><kbd>G</kbd></button><button id="army" class="only-touch" title="Selecionar o exército inteiro"><i data-icon="axe"></i><span>Exército</span></button><button id="capital" class="only-touch" title="Ir à capital"><i data-icon="town"></i><span>Capital</span></button><span id="groups" class="only-touch"></span></div><canvas id="mini" width="144" height="112" aria-label="Minimapa"></canvas></div>
+  <div id="map" class="plate map"><canvas id="mini" width="144" height="112" aria-label="Minimapa"></canvas><button id="fold" data-hint=""><i data-icon="map"></i><span aria-hidden="true">‹</span></button></div>
   <section id="panel" class="plate"></section>
   <button id="idle" class="plate" title="Próxima tropa parada longe de casa (ponto)" hidden></button>
 </footer>
