@@ -13,7 +13,7 @@ import { onTouch } from './touch.js';
 import { HALL, victors } from './hall.js';
 import { testar } from './testar.js';
 import { visible } from './stealth.js';
-import { foe, relation, sealed } from './diplomacy.js';
+import { foe, relation, sealed, GELD } from './diplomacy.js';
 import { RITES, barred, cast, altarOf } from './rituals.js';
 import { STEPS, advance } from './guide.js';
 import { write, readAll, unpack, forget, shapeOf } from './partida.js';
@@ -459,13 +459,14 @@ const NEWS = {
   declare: (e) => (e.b === 0 ? `${who(e.a)} declarou guerra a você: 20 segundos para se preparar` : `${who(e.a)} declarou guerra ao ${who(e.b)}`),
   surprise: (e) => (e.b === 0 ? `${who(e.a)} atacou você sem aviso` : `${who(e.a)} atacou o ${who(e.b)} sem aviso e perdeu honra`),
   war: (e) => (e.a === 0 || e.b === 0 ? `A guerra com o ${clanOf(e.a || e.b).name} começou` : null),
-  betray: (e) => (e.b === 0 ? `${who(e.a)} rompeu o pacto com você` : `${who(e.a)} rompeu o pacto com o ${who(e.b)} e perdeu honra`),
+  betray: (e) => (e.b === 0 ? `${who(e.a)} rompeu ${e.truce ? 'a trégua' : 'o pacto'} com você` : `${who(e.a)} rompeu ${e.truce ? 'a trégua' : 'o pacto'} com o ${who(e.b)} e perdeu honra`),
   peace: (e) => `${pair(e)} fizeram as pazes`,
   pact: (e) => `${pair(e)} firmaram um pacto`,
   ally: (e) => `${pair(e)} agora são aliados: a guerra de um é a do outro`,
   join: (e) => (e.a === 0 ? `Você entra na guerra contra o ${who(e.b)} em 20 segundos, ao lado do ${who(e.ally)}` : `${who(e.a)} entra na guerra contra ${e.b === 0 ? 'você' : `o ${who(e.b)}`} em 20 segundos, ao lado ${e.ally === 0 ? 'de você' : `do ${who(e.ally)}`}`),
   refuse: (e) => (e.a === 0 ? `${who(e.b)} recusou sua proposta` : null),
   tribute: (e) => (e.b === 0 ? `${who(e.a)} enviou tributo a você` : e.a === 0 ? `${who(e.b)} recebeu seu tributo` : null),
+  geld: (e) => `${who(e.a)} pagou ${e.m} de prata ${e.b === 0 ? 'a você' : `ao ${who(e.b)}`} por uma trégua de ${GELD.truce / 60} minutos`,
   offer: (e) => (e.b === 0 ? '' : null),
   trade: (e) => {
     if (e.a !== 0 && e.b !== 0) return null;
@@ -557,7 +558,7 @@ function onEvent(e) {
   } else if (NEWS[e.type]) {
     const text = NEWS[e.type](e);
     if (text) hud.toast(text, { color: clanOf(e.a || e.b).color, life: 9000 });
-    if (e.a === 0 || e.b === 0) sound.play({ declare: 'horn', war: 'horn', surprise: 'horn', betray: 'lost', refuse: 'error', peace: 'capture', pact: 'capture', ally: 'capture', join: 'horn', offer: 'select', tribute: 'build', trade: 'build' }[e.type] ?? 'order');
+    if (e.a === 0 || e.b === 0) sound.play({ declare: 'horn', war: 'horn', surprise: 'horn', betray: 'lost', refuse: 'error', peace: 'capture', pact: 'capture', ally: 'capture', geld: 'capture', join: 'horn', offer: 'select', tribute: 'build', trade: 'build' }[e.type] ?? 'order');
   } else if (e.type === 'ragnarok') {
     hud.toast(e.final ? 'Ragnarök: todos os pactos caíram, todos estão em guerra, as muralhas enfraquecem e o limite de tropas encolhe aos poucos' : 'Ragnarök: todos em guerra desde já. Faça as pazes com os três clãs para encerrá-lo', { life: 12000 });
     sound.play('horn');
