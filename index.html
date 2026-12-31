@@ -8,49 +8,49 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<canvas id="game" aria-label="Campo de batalha"></canvas>
+<canvas id="game" aria-label="Campo de batalha" data-en-aria-label="Battlefield"></canvas>
 <canvas id="labels" aria-hidden="true"></canvas>
 
 <header id="top" class="hud" hidden>
   <div class="plate stats">
-    <span title="Prata e renda por segundo"><i data-icon="silver"></i><b id="silver"></b><small id="income"></small></span>
-    <span title="Tropas / limite. Cresce com suas cidades"><i data-icon="pop"></i><b id="pop"></b></span>
+    <span title="Prata e renda por segundo" data-en-title="Silver and income per second"><i data-icon="silver"></i><b id="silver"></b><small id="income"></small></span>
+    <span title="Tropas / limite. Cresce com suas cidades" data-en-title="Troops / limit. Grows with your towns"><i data-icon="pop"></i><b id="pop"></b></span>
     <span id="bonus"></span>
-    <span title="Tempo de partida"><i data-icon="time"></i><b id="clock"></b></span>
+    <span title="Tempo de partida" data-en-title="Match time"><i data-icon="time"></i><b id="clock"></b></span>
     <span id="weather"></span>
   </div>
   <div id="clans" class="plate"></div>
-  <button id="guide" class="plate" title="Ver o objetivo no mapa" hidden></button>
+  <button id="guide" class="plate" title="Ver o objetivo no mapa" data-en-title="Show the objective on the map" hidden></button>
   <div class="plate tools">
-    <button id="speed" title="Velocidade (V)">1x</button>
-    <button id="mute" title="Som (M)" aria-label="Som"></button>
-    <button id="freeze" title="Pausar e dar ordens (P)" aria-label="Pausar"><i data-icon="pause"></i></button>
+    <button id="speed" title="Velocidade (V)" data-en-title="Speed (V)">1x</button>
+    <button id="mute" title="Som (M)" data-en-title="Sound (M)" aria-label="Som" data-en-aria-label="Sound"></button>
+    <button id="freeze" title="Pausar e dar ordens (P)" data-en-title="Pause and give orders (P)" aria-label="Pausar" data-en-aria-label="Pause"><i data-icon="pause"></i></button>
     <button id="pause" title="Menu (O)" aria-label="Menu"><i data-icon="menu"></i></button>
   </div>
 </header>
 
 <div id="side">
-  <div id="halls" role="region" aria-label="Grande Salão"></div>
-  <div id="offers" role="region" aria-label="Propostas"></div>
+  <div id="halls" role="region" aria-label="Grande Salão" data-en-aria-label="Great Hall"></div>
+  <div id="offers" role="region" aria-label="Propostas" data-en-aria-label="Offers"></div>
   <section id="sheet" class="plate" hidden></section>
 </div>
 <div id="toasts" role="log" aria-live="polite"></div>
 
-<nav id="nav" class="plate" aria-label="Clã" hidden>
-  <button data-view="train" aria-label="Treinar" data-hint="Treinar o clã inteiro"><i data-icon="mil"></i><kbd>T</kbd></button>
-  <button data-view="clans" aria-label="Clãs" data-hint="Relações entre os clãs"><i data-icon="pact"></i><kbd>C</kbd></button>
-  <button data-view="goods" aria-label="Recursos" data-hint="Estoque, pesquisas e trocas"><i data-icon="timber"></i><kbd>X</kbd></button>
-  <button data-view="rites" aria-label="Rituais" data-hint="Altar, Fé e rituais"><i data-icon="altar"></i><kbd>B</kbd></button>
-  <button id="recall" aria-label="Recolher" data-hint="Tropas selecionadas, ou todas, voltam para as cidades: 3 para Defesa, 2 para Economia, 1 para Militar"><i data-icon="home"></i><kbd>G</kbd></button>
-  <button id="army" class="only-touch" aria-label="Exército" data-hint="Selecionar o exército inteiro"><i data-icon="axe"></i></button>
-  <button id="capital" class="only-touch" aria-label="Capital" data-hint="Ir à capital"><i data-icon="town"></i></button>
+<nav id="nav" class="plate" aria-label="Clã" data-en-aria-label="Clan" hidden>
+  <button data-view="train" aria-label="Treinar" data-en-aria-label="Train" data-hint="Treinar o clã inteiro" data-en-data-hint="Train across the whole clan"><i data-icon="mil"></i><kbd>T</kbd></button>
+  <button data-view="clans" aria-label="Clãs" data-en-aria-label="Clans" data-hint="Relações entre os clãs" data-en-data-hint="Relations between the clans"><i data-icon="pact"></i><kbd>C</kbd></button>
+  <button data-view="goods" aria-label="Recursos" data-en-aria-label="Resources" data-hint="Estoque, pesquisas e trocas" data-en-data-hint="Stock, research and trade"><i data-icon="timber"></i><kbd>X</kbd></button>
+  <button data-view="rites" aria-label="Rituais" data-en-aria-label="Rituals" data-hint="Altar, Fé e rituais" data-en-data-hint="Altar, Faith and rituals"><i data-icon="altar"></i><kbd>B</kbd></button>
+  <button id="recall" aria-label="Recolher" data-en-aria-label="Recall" data-hint="Tropas selecionadas, ou todas, voltam para as cidades: 3 para Defesa, 2 para Economia, 1 para Militar" data-en-data-hint="Selected troops, or all of them, return to your towns: 3 to Defense, 2 to Economy, 1 to Military"><i data-icon="home"></i><kbd>G</kbd></button>
+  <button id="army" class="only-touch" aria-label="Exército" data-en-aria-label="Army" data-hint="Selecionar o exército inteiro" data-en-data-hint="Select the whole army"><i data-icon="axe"></i></button>
+  <button id="capital" class="only-touch" aria-label="Capital" data-hint="Ir à capital" data-en-data-hint="Go to the capital"><i data-icon="town"></i></button>
   <span id="groups" class="only-touch"></span>
 </nav>
 
 <footer id="bottom" class="hud" hidden>
-  <div id="map" class="plate map"><canvas id="mini" width="144" height="112" aria-label="Minimapa"></canvas><button id="fold" data-hint=""><i data-icon="map"></i><span aria-hidden="true">‹</span></button></div>
+  <div id="map" class="plate map"><canvas id="mini" width="144" height="112" aria-label="Minimapa" data-en-aria-label="Minimap"></canvas><button id="fold" data-hint=""><i data-icon="map"></i><span aria-hidden="true">‹</span></button></div>
   <section id="panel" class="plate"></section>
-  <button id="idle" class="plate" title="Próxima tropa parada longe de casa (ponto)" hidden></button>
+  <button id="idle" class="plate" title="Próxima tropa parada longe de casa (ponto)" data-en-title="Next idle troops away from home (period)" hidden></button>
 </footer>
 
 <div id="hint" role="tooltip" hidden></div>
@@ -59,8 +59,8 @@
   <div id="logo"></div>
   <div id="card"></div>
 </main>
-<dialog id="config" class="box" aria-label="Configurações"></dialog>
-<dialog id="dict" class="box" aria-label="Dicionário"></dialog>
+<dialog id="config" class="box" aria-label="Configurações" data-en-aria-label="Settings"></dialog>
+<dialog id="dict" class="box" aria-label="Dicionário" data-en-aria-label="Dictionary"></dialog>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

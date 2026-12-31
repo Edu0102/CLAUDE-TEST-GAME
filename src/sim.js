@@ -5,6 +5,7 @@ import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
 import { flowField, nextStep, lineClear, spots } from './path.js';
 import { lineup, lengthOf } from './formation.js';
 import { think } from './ai.js';
+import { tr } from './lang.js';
 import { initDiplomacy, tickDiplomacy, foe, relation, surprise, trade, like, others, startDoom } from './diplomacy.js';
 import { initEconomy, tickEconomy, tech, locked, missing, pay } from './economy.js';
 import { initFolk, tickFolk, staff, worked } from './folk.js';
@@ -230,9 +231,9 @@ export function drawable(units) {
 // Formação desenhada: path é a lista de pontos [x, y] do traço. Devolve null ou um aviso para o jogador
 export function orderFormation(w, units, path, queue = false) {
   const [region, men] = drawable(units);
-  if (!men.length) return 'Selecione tropas que estejam em terra';
-  if (lengthOf(path) < 1) return 'Arraste no mapa para traçar a formação';
-  if (path.filter(([x, y]) => landAt(w, x | 0, y | 0) === region).length * 2 < path.length) return 'Trace na ilha onde as tropas estão';
+  if (!men.length) return tr('Selecione tropas que estejam em terra', 'Select troops that are on land');
+  if (lengthOf(path) < 1) return tr('Arraste no mapa para traçar a formação', 'Drag on the map to draw the formation');
+  if (path.filter(([x, y]) => landAt(w, x | 0, y | 0) === region).length * 2 < path.length) return tr('Trace na ilha onde as tropas estão', 'Draw it on the island where the troops are');
   // escudos na frente, arqueiros atrás
   const row = (u) => (u.type === 'shield' ? 0 : UNITS[u.type].range > 2 ? 2 : 1);
   const line = men.toSorted((a, b) => row(a) - row(b));
@@ -251,7 +252,7 @@ export function orderFormation(w, units, path, queue = false) {
     }
   }
   const out = units.filter((u) => u.type !== 'ship').length - men.length;
-  return out ? `${out} em outra ilha ${out === 1 ? 'ficou' : 'ficaram'} de fora` : null;
+  return out ? tr(`${out} em outra ilha ${out === 1 ? 'ficou' : 'ficaram'} de fora`, `${out} on another island left out`) : null;
 }
 
 export function orderAttack(w, units, target, queue = false) {
@@ -295,7 +296,7 @@ function depart(w, o) {
   const crew = band.filter((u) => u.order?.band === o.band);
   crew.forEach(finish);
   const why = o.raid ? orderRaid(w, crew, o.raid) : !o.ship ? ferry(w, crew, o.region, o.x, o.y, o.target)
-    : o.ship.hp > 0 ? orderBoard(w, crew, o.ship) : 'O drakkar que ia levar as tropas afundou';
+    : o.ship.hp > 0 ? orderBoard(w, crew, o.ship) : tr('O drakkar que ia levar as tropas afundou', 'The longship meant to carry the troops sank');
   if (why) w.events.push({ type: 'halt', x: crew[0].x, y: crew[0].y, owner: crew[0].owner, why });
 }
 // quem já vai embarcar não recebe mais um passo: a fila se perde a bordo
@@ -316,7 +317,7 @@ export function orderBoard(w, units, ship, then = null, queue = false) {
     left = left.filter((u) => !crew.includes(u));
     sendCrew(w, crew, s, then);
   }
-  return left.length ? `${left.length} ficaram em terra: o drakkar tem ${seats(ship)} espaços` : null;
+  return left.length ? tr(`${left.length} ficaram em terra: o drakkar tem ${seats(ship)} espaços`, `${left.length} stayed ashore: the longship has ${seats(ship)} spaces`) : null;
 }
 
 export function sendCrew(w, crew, ship, then) {
@@ -326,7 +327,7 @@ export function sendCrew(w, crew, ship, then) {
   for (const u of crew) give(u, { type: 'board', ship, pair });
 }
 
-const NO_SHIP = 'Sem drakkar livre: construa um em uma cidade sua';
+const NO_SHIP = tr('Sem drakkar livre: construa um em uma cidade sua', 'No free longship: build one in one of your towns');
 export const freeShips = (w, o) => w.units.filter((s) => s.type === 'ship' && s.owner === o && !s.order && !s.cargo.length && !s.loot);
 
 // Travessia automática: navios livres buscam as tropas e desembarcam no destino
@@ -344,15 +345,15 @@ export function ferry(w, troops, region, x, y, target, queue = false) {
     sendCrew(w, crew, ship, unloadOrder(w, region, x, y, target));
   }
   if (!left.length) return null;
-  return left.length === troops.length ? NO_SHIP : `${left.length} sem lugar: faltam drakkars`;
+  return left.length === troops.length ? NO_SHIP : tr(`${left.length} sem lugar: faltam drakkars`, `${left.length} without a seat: not enough longships`);
 }
 
 export function recruit(w, town, type) {
   const clan = w.clans[town.owner], cost = costOf(w, town, type);
-  if (locked(w, town.owner, type)) return `${UNITS[type].name}: libere em Recursos e pesquisas`;
-  if (town.queue.length >= QUEUE_MAX) return 'Fila de recrutamento cheia';
-  if (type === 'ship') { if (fleetSize(w, town.owner) >= SHIP_MAX) return `Limite de ${SHIP_MAX} drakkars`; } else if (popUsed(w, town.owner) + sizeOf(type) > popCap(w, town.owner)) return 'Sem espaço: suas cidades precisam crescer';
-  if (clan.silver < cost) return 'Prata insuficiente';
+  if (locked(w, town.owner, type)) return tr(`${UNITS[type].name}: libere em Recursos e pesquisas`, `${UNITS[type].name}: unlock it in Resources and research`);
+  if (town.queue.length >= QUEUE_MAX) return tr('Fila de recrutamento cheia', 'Recruitment queue is full');
+  if (type === 'ship') { if (fleetSize(w, town.owner) >= SHIP_MAX) return tr(`Limite de ${SHIP_MAX} drakkars`, `Limit of ${SHIP_MAX} longships`); } else if (popUsed(w, town.owner) + sizeOf(type) > popCap(w, town.owner)) return tr('Sem espaço: suas cidades precisam crescer', 'No room: your towns need to grow');
+  if (clan.silver < cost) return tr('Prata insuficiente', 'Not enough silver');
   clan.silver -= cost;
   town.queue.push({ type, cost });
   return null;
@@ -412,12 +413,12 @@ export function planTraining(w, o, type, n) {
   const shut = locked(w, o, type);
   const space = shut ? 0 : Math.max(0, type === 'ship' ? SHIP_MAX - fleetSize(w, o) : Math.floor((popCap(w, o) - popUsed(w, o)) / sizeOf(type)));
   let fit = Math.min(n, room, space);
-  let why = shut ? 'falta a pesquisa, em Recursos' : fit === n ? null : space <= room ? (type === 'ship' ? `limite de ${SHIP_MAX} drakkars` : 'limite de tropas') : 'filas cheias';
+  let why = shut ? tr('falta a pesquisa, em Recursos', 'research missing, see Resources') : fit === n ? null : space <= room ? (type === 'ship' ? tr(`limite de ${SHIP_MAX} drakkars`, `limit of ${SHIP_MAX} longships`) : tr('limite de tropas', 'troop limit')) : tr('filas cheias', 'queues full');
   for (;; fit--) {
     const plan = splitOrder(w, o, fit);
     const cost = plan.reduce((s, p) => s + p.n * costOf(w, p.town, type), 0);
     if (cost <= w.clans[o].silver) return { plan, n: fit, cost, why };
-    why = 'falta de prata';
+    why = tr('falta de prata', 'not enough silver');
   }
 }
 

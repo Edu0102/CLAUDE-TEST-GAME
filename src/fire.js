@@ -3,6 +3,7 @@ import { damage, siege, gap, maxHp, alive, goTo, finish, give, landAt } from './
 import { foe } from './diplomacy.js';
 import { missing, pay } from './economy.js';
 import { towersOf } from './towers.js';
+import { tr } from './lang.js';
 
 // Fogo de uma construção, em segundos que faltam para ele se apagar sozinho, até max.
 // arrow: quanto cada flecha acende; crew: quanto cada tropa do dono apaga a mais por segundo, a até near tiles;
@@ -56,9 +57,9 @@ function tickWoods(w) {
 export function orderBurn(w, units, x, y, queue = false) {
   x = Math.floor(x); y = Math.floor(y);
   const region = landAt(w, x, y), bows = units.filter((u) => u.type === 'bow' && u.torch && u.region === region);
-  if (!bows.length) return 'Leve os arqueiros até a ilha da mata';
-  if (w.weather.type === 'rain') return 'A chuva não deixa a mata pegar fogo';
-  if (missing(w, bows[0].owner, FIRE.cost).length) return 'Falta madeira para a flecha incendiária';
+  if (!bows.length) return tr('Leve os arqueiros até a ilha da mata', 'Take your archers to the island where the forest is');
+  if (w.weather.type === 'rain') return tr('A chuva não deixa a mata pegar fogo', 'The forest will not catch fire in the rain');
+  if (missing(w, bows[0].owner, FIRE.cost).length) return tr('Falta madeira para a flecha incendiária', 'Not enough timber for the fire arrow');
   for (const u of bows) give(u, { type: 'burn', tree: { kind: 'tree', type: 'tree', owner: NEUTRAL, i: y * W + x, x: x + 0.5, y: y + 0.5 } }, queue);
   return null;
 }
@@ -87,9 +88,9 @@ export function kindle(w, u, t) {
 // quem pode ligar as flechas incendiárias
 export const torches = (u) => u.type === 'bow' || u.type === 'skadi';
 // por que a Guarda Skadi não pode atirar em um drakkar agora; null: pode
-export const noFlame = (w, u) => (!u.torch ? 'Ligue o Fogo: a Guarda Skadi só acerta barcos com flecha incendiária'
-  : w.weather.type === 'rain' ? 'A chuva não deixa a flecha incendiária acesa'
-    : missing(w, u.owner, FIRE.ship.cost).length ? `Falta madeira: cada flecha incendiária em um barco custa ${FIRE.ship.cost.timber}` : null);
+export const noFlame = (w, u) => (!u.torch ? tr('Ligue o Fogo: a Guarda Skadi só acerta barcos com flecha incendiária', 'Turn Fire on: the Skadi Guard only hits ships with fire arrows')
+  : w.weather.type === 'rain' ? tr('A chuva não deixa a flecha incendiária acesa', 'The rain puts out fire arrows')
+    : missing(w, u.owner, FIRE.ship.cost).length ? tr(`Falta madeira: cada flecha incendiária em um barco custa ${FIRE.ship.cost.timber}`, `Not enough timber: each fire arrow at a ship costs ${FIRE.ship.cost.timber}`) : null);
 // drakkar em chamas ou com a flecha que vai acendê-lo no ar: outra seria madeira jogada fora
 export const alight = (w, s) => s.fire > 0 || w.arrows.some((a) => a.lit && a.target === s);
 

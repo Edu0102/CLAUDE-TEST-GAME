@@ -1,5 +1,6 @@
 import { DT } from './config.js';
 import { missing, pay } from './economy.js';
+import { tr } from './lang.js';
 
 // Torre arqueira: cada cidade tem dois lugares fixos no mapa. range e sight em tiles, time em segundos de obra
 export const TOWERS = [
@@ -30,14 +31,14 @@ export const nextTower = (t) => tiers(t)[t.level] ?? null;
 // Constrói na base, torre ou altar, ou melhora a torre. Devolve null ou um aviso para o jogador
 export function build(w, t, altar = t.altar) {
   if (altar && !t.altar) {
-    if (t.hp > 0) return 'Este lugar já está ocupado';
-    if (w.towers.some((o) => o.altar && o.owner === t.owner && o.hp > 0)) return 'Seu clã já tem um altar';
+    if (t.hp > 0) return tr('Este lugar já está ocupado', 'This spot is already taken');
+    if (w.towers.some((o) => o.altar && o.owner === t.owner && o.hp > 0)) return tr('Seu clã já tem um altar', 'Your clan already has an altar');
   }
   const next = altar && !t.altar ? ALTAR : nextTower(t);
-  if (!next) return 'Torre já no nível máximo';
-  if (t.work) return 'Esta torre já está em obra';
-  if (towersOf(w, t.town).some((o) => o.work)) return `${t.town.name} já tem uma obra dessas em andamento`;
-  if (missing(w, t.owner, next.cost).length) return 'Recursos insuficientes';
+  if (!next) return tr('Torre já no nível máximo', 'Tower already at maximum level');
+  if (t.work) return tr('Esta torre já está em obra', 'This tower is already being built');
+  if (towersOf(w, t.town).some((o) => o.work)) return tr(`${t.town.name} já tem uma obra dessas em andamento`, `${t.town.name} is already building one of these`);
+  if (missing(w, t.owner, next.cost).length) return tr('Recursos insuficientes', 'Not enough resources');
   pay(w, t.owner, next.cost);
   t.altar = altar;
   t.work = next.time;

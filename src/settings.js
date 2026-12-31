@@ -1,7 +1,9 @@
+import { tr } from './lang.js';
+
 // Preferências do aparelho: valem para todas as partidas
-export const SIZES = [[0.85, 'Pequena'], [1, 'Normal'], [1.15, 'Grande'], [1.3, 'Enorme']];
+export const SIZES = [[0.85, tr('Pequena', 'Small')], [1, 'Normal'], [1.15, tr('Grande', 'Large')], [1.3, tr('Enorme', 'Huge')]];
 // visual dos menus e painéis; legacy é o azul, sem tema
-export const THEMES = { salao: 'Salão', runas: 'Runas', tapecaria: 'Tapeçaria', legacy: 'Legacy' };
+export const THEMES = { salao: tr('Salão', 'Hall'), runas: tr('Runas', 'Runes'), tapecaria: tr('Tapeçaria', 'Tapestry'), legacy: 'Legacy' };
 const KEY = 'skergard.config';
 const DEFAULTS = { ui: 1, fx: 1, music: 1, blood: true, theme: 'salao' };
 const level = (v) => typeof v === 'number' && v >= 0 && v <= 1;

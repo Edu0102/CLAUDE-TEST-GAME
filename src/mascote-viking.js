@@ -1,3 +1,5 @@
+import { tr } from './lang.js';
+
 const PALETA = {O:'#D97757',S:'#B85C3E',o:'#6E3222',W:'#FFFFFF',K:'#2B1E17',P:'#F4B09A',L:'#DCE3EA',G:'#A7B1BC',g:'#4E5763',H:'#F2EFE6',h:'#C9B994',B:'#3A6EA5',Y:'#FFD479',t:'#8A5A33',d:'#5A3820'};
 const LARGURA = 28, ALTURA = 24;
 
@@ -100,7 +102,7 @@ function montarMascote(container, opcoes){
   svg.setAttribute('height', cfg.tamanho * ALTURA / LARGURA);
   svg.setAttribute('shape-rendering', 'crispEdges');
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Mascote viking do Claude');
+  svg.setAttribute('aria-label', tr('Mascote viking do Claude', 'Claude Viking mascot'));
   container.appendChild(svg);
 
   function desenhar(grade){

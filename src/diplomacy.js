@@ -1,5 +1,6 @@
 import { NEUTRAL, RAGNAROK, spaceOf } from './config.js';
 import { topHall, hallOf, menace } from './hall.js';
+import { tr } from './lang.js';
 
 // Relação entre dois clãs: 'neutral' | 'war' | 'pact'. warAt marca guerra declarada que ainda vai começar.
 // ally: o pacto é uma aliança, e cada um entra nas guerras do outro
@@ -70,10 +71,10 @@ function join(w, me, ally, c) {
 
 // o que impede a aliança entre os dois, ou null
 function clash(w, a, b) {
-  if (allyOf(w, a) !== undefined) return 'Você já tem um aliado';
-  if (allyOf(w, b) !== undefined) return 'Eles já têm um aliado';
-  if (pacts(w, a).some((c) => wars(w, b).includes(c))) return 'Você tem pacto com um inimigo deles';
-  return pacts(w, b).some((c) => wars(w, a).includes(c)) ? 'Eles têm pacto com um inimigo seu' : null;
+  if (allyOf(w, a) !== undefined) return tr('Você já tem um aliado', 'You already have an ally');
+  if (allyOf(w, b) !== undefined) return tr('Eles já têm um aliado', 'They already have an ally');
+  if (pacts(w, a).some((c) => wars(w, b).includes(c))) return tr('Você tem pacto com um inimigo deles', 'You have a pact with one of their enemies');
+  return pacts(w, b).some((c) => wars(w, a).includes(c)) ? tr('Eles têm pacto com um inimigo seu', 'They have a pact with one of your enemies') : null;
 }
 
 function set(w, a, b, state) {
@@ -108,7 +109,7 @@ function breakPact(w, a, b) {
 // Guerra avisada: sem custo, mas o alvo tem WARN segundos para se preparar
 export function declareWar(w, a, b) {
   const r = relation(w, a, b);
-  if (r.state === 'war' || r.warAt !== null) return 'Vocês já estão em guerra';
+  if (r.state === 'war' || r.warAt !== null) return tr('Vocês já estão em guerra', 'You are already at war');
   breakPact(w, a, b);
   r.warAt = w.time + WARN;
   r.by = a;
@@ -131,7 +132,7 @@ export function surprise(w, a, b) {
 }
 
 export function sendTribute(w, a, b) {
-  if (w.clans[a].silver < TRIBUTE) return 'Prata insuficiente';
+  if (w.clans[a].silver < TRIBUTE) return tr('Prata insuficiente', 'Not enough silver');
   w.clans[a].silver -= TRIBUTE;
   w.clans[b].silver += TRIBUTE;
   like(w, b, a, 18);
@@ -180,12 +181,12 @@ export function willing(w, me, from, kind) {
 // want: 'ally' pede aliança; 'geld' paga Danegeld e 'levy' cobra; sem ele, paz para quem está em guerra e pacto para os outros
 export function propose(w, from, to, human = false, want) {
   const r = relation(w, from, to);
-  if (sealed(w)) return 'No Ragnarök não há acordos';
+  if (sealed(w)) return tr('No Ragnarök não há acordos', 'No deals during Ragnarök');
   if (want === 'geld' || want === 'levy') {
     const payer = want === 'geld' ? from : to, m = geld(w, payer);
-    if (r.state !== 'war') return 'Danegeld só se paga em guerra';
-    if (w.doom) return 'No Ragnarök não há Danegeld';
-    if (w.clans[payer].silver < m) return payer === from ? 'Prata insuficiente' : 'Eles não têm essa prata';
+    if (r.state !== 'war') return tr('Danegeld só se paga em guerra', 'Danegeld is only paid during war');
+    if (w.doom) return tr('No Ragnarök não há Danegeld', 'No Danegeld during Ragnarök');
+    if (w.clans[payer].silver < m) return payer === from ? tr('Prata insuficiente', 'Not enough silver') : tr('Eles não têm essa prata', 'They do not have that much silver');
     // sem espera entre propostas: a resposta de um rival não é sorteada
     if (human) {
       w.offers.push({ from, to, kind: want, m, until: w.time + OFFER_TIME });
@@ -194,14 +195,14 @@ export function propose(w, from, to, human = false, want) {
     else say(w, 'refuse', { a: from, b: to, kind: want });
     return null;
   }
-  if (r.state === 'pact' && want !== 'ally') return 'Vocês já têm um pacto';
+  if (r.state === 'pact' && want !== 'ally') return tr('Vocês já têm um pacto', 'You already have a pact');
   if (want === 'ally') {
-    if (r.state === 'war') return 'Façam as pazes primeiro';
+    if (r.state === 'war') return tr('Façam as pazes primeiro', 'Make peace first');
     const no = clash(w, from, to);
     if (no) return no;
   }
-  if (r.warAt !== null) return 'A guerra já foi declarada';
-  if (w.time < (r.askAt ?? 0)) return 'Eles ainda pensam na última proposta';
+  if (r.warAt !== null) return tr('A guerra já foi declarada', 'War has already been declared');
+  if (w.time < (r.askAt ?? 0)) return tr('Eles ainda pensam na última proposta', 'They are still considering your last offer');
   const kind = want ?? (r.state === 'war' ? 'peace' : 'pact');
   r.askAt = w.time + OFFER_TIME;
   if (human) {
@@ -235,10 +236,10 @@ export function answer(w, offer, yes) {
   if (!w.offers.includes(offer)) return null;
   const { from, to, kind, m } = offer, payer = kind === 'geld' ? from : kind === 'levy' ? to : null;
   // a cobrança continua na tela: ainda dá tempo de juntar a prata
-  if (yes && payer === to && w.clans[to].silver < m) return 'Prata insuficiente';
+  if (yes && payer === to && w.clans[to].silver < m) return tr('Prata insuficiente', 'Not enough silver');
   w.offers = w.offers.filter((f) => f !== offer);
   if (yes && payer !== null) {
-    if (w.clans[payer].silver < m) return 'Eles não têm mais essa prata';
+    if (w.clans[payer].silver < m) return tr('Eles não têm mais essa prata', 'They no longer have that silver');
     payGeld(w, payer, payer === from ? to : from, m);
     return null;
   }

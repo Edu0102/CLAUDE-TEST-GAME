@@ -1,3 +1,4 @@
+import { tr, translatePage, speak } from './lang.js';
 import { WEATHER } from './weather.js';
 import { settings, change, fitUi } from './settings.js';
 import { DT, TILE, W, H, CLANS, playAs, clanOf, UNITS, NEUTRAL, LEVELS, GOODS, RESEARCH, techTop } from './config.js';
@@ -21,6 +22,7 @@ import { STEPS, advance } from './guide.js';
 import { write, readAll, unpack, forget, shapeOf } from './partida.js';
 
 const $ = (id) => document.getElementById(id);
+translatePage();
 const canvas = $('game');
 const r = createRenderer(canvas, $('labels'));
 const game = { w: null, sel: [], groups: {}, hover: null, clan: null, view: null, fog: null, drag: null, started: false, paused: false, frozen: false, over: false, speed: 1, attack: false, chain: false, touch: matchMedia('(pointer: coarse)').matches, showOrders: false, sound: createSound() };
@@ -41,12 +43,12 @@ const actions = {
   raid() {
     const ships = raiders(troopsSel());
     if (ships.length) { for (const s of ships) flee(game.w, s); game.sound.play('order'); return hud.update(); }
-    if (!troopsSel().some((u) => u.type !== 'ship' || u.cargo.length)) return hud.say('Selecione tropas para pilhar');
+    if (!troopsSel().some((u) => u.type !== 'ship' || u.cargo.length)) return hud.say(tr('Selecione tropas para pilhar', 'Select troops to plunder'));
     actions.dropRite();
     game.drawing = false;
     game.attack = 'raid';
     canvas.classList.add('attack');
-    hud.toast(`Pilhar: ${game.touch ? 'toque' : 'clique'} na cidade inimiga${game.touch ? '' : '. Botão direito cancela'}`, { life: 4000 });
+    hud.toast(tr(`Pilhar: ${game.touch ? 'toque' : 'clique'} na cidade inimiga${game.touch ? '' : '. Botão direito cancela'}`, `Plunder: ${game.touch ? 'tap' : 'click'} the enemy town${game.touch ? '' : '. Right-click cancels'}`), { life: 4000 });
   },
   // com uma cidade selecionada, o próximo toque marca o ponto de encontro
   rally() { game.attack = true; canvas.classList.add('attack'); },
@@ -64,7 +66,7 @@ const actions = {
     // cada tropa fica em um grupo só: entrar em outro tira do antigo
     for (const g of Object.keys(game.groups)) game.groups[g] = game.groups[g].filter((u) => !list.includes(u));
     game.groups[n] = list;
-    hud.toast(`Grupo ${n} criado`, { life: 1800 });
+    hud.toast(tr(`Grupo ${n} criado`, `Group ${n} created`), { life: 1800 });
   },
   group(n) {
     const group = (game.groups[n] ?? []).filter((u) => u.hp > 0 && !u.aboard);
@@ -75,24 +77,24 @@ const actions = {
   },
   // o próximo arrastar no mapa vira a formação das tropas selecionadas
   draw() {
-    if (!drawable(troopsSel())[1].length) return hud.say('Selecione tropas que estejam em terra');
+    if (!drawable(troopsSel())[1].length) return hud.say(tr('Selecione tropas que estejam em terra', 'Select troops that are on land'));
     actions.dropRite();
     Object.assign(game, { attack: false, drawing: true, view: null });
     canvas.classList.add('attack');
-    hud.toast(`Formação: arraste no mapa para traçar${game.touch ? '' : '. Botão direito cancela'}`, { life: 4000 });
+    hud.toast(tr(`Formação: arraste no mapa para traçar${game.touch ? '' : '. Botão direito cancela'}`, `Formation: drag on the map to draw it${game.touch ? '' : '. Right-click cancels'}`), { life: 4000 });
   },
   // liga ou desliga as flechas incendiárias dos arqueiros e da Guarda Skadi selecionados
   torch() {
     const bows = troopsSel().filter(torches);
-    if (!bows.length) return hud.say('Selecione arqueiros ou a Guarda Skadi para usar flechas incendiárias');
+    if (!bows.length) return hud.say(tr('Selecione arqueiros ou a Guarda Skadi para usar flechas incendiárias', 'Select archers or the Skadi Guard to use fire arrows'));
     const on = bows.some((u) => !u.torch);
     for (const u of bows) u.torch = on;
     game.sound.play('select');
     hud.update();
   },
   lengthen() {
-    if (!troopsSel().some((u) => u.type === 'ship' && moored(game.w, u))) return hud.say('Leve o drakkar a um porto seu ou de clã com pacto');
-    if (!lengthen(game.w, troopsSel())) return hud.say('Falta madeira');
+    if (!troopsSel().some((u) => u.type === 'ship' && moored(game.w, u))) return hud.say(tr('Leve o drakkar a um porto seu ou de clã com pacto', 'Take the longship to a port of yours or of a clan you have a pact with'));
+    if (!lengthen(game.w, troopsSel())) return hud.say(tr('Falta madeira', 'Not enough timber'));
     game.sound.play('select');
     hud.update();
   },
@@ -102,22 +104,22 @@ const actions = {
   rite(id, sky) {
     const no = barred(game.w, 0, id);
     if (no) return hud.say(no);
-    if (id === 'corvo' && !crewAt()) return hud.say('Selecione antes as tropas que vão voar');
+    if (id === 'corvo' && !crewAt()) return hud.say(tr('Selecione antes as tropas que vão voar', 'First select the troops that will fly'));
     game.view = null;
     if (sky) { cast(game.w, 0, id, 0, 0, sky); const { x, y } = altarOf(game.w, 0); return r.center(x, y); }
     game.attack = game.drawing = false;
     game.rite = id;
     canvas.classList.add('attack');
-    hud.toast(`${RITES[id].name}: ${game.touch ? 'toque' : 'clique'} ${id === 'corvo' ? 'na cidade sua de destino' : 'no lugar'}${game.touch ? '' : '. Botão direito cancela'}`, { color: RITES[id].color, life: 4000 });
+    hud.toast(tr(`${RITES[id].name}: ${game.touch ? 'toque' : 'clique'} ${id === 'corvo' ? 'na cidade sua de destino' : 'no lugar'}${game.touch ? '' : '. Botão direito cancela'}`, `${RITES[id].name}: ${game.touch ? 'tap' : 'click'} ${id === 'corvo' ? 'the town of yours they will fly to' : 'the spot'}${game.touch ? '' : '. Right-click cancels'}`), { color: RITES[id].color, life: 4000 });
   },
   rites() { actions.view('rites'); },
   dropRite() { game.rite = null; canvas.classList.toggle('attack', game.attack); },
   recall() {
     // as selecionadas ou, sem seleção de tropas, o exército inteiro
     const { n, stuck } = recall(game.w, troopsSel().length ? troopsSel() : own());
-    if (!n) return hud.say('Nenhuma tropa para recolher');
-    if (stuck < n) hud.toast(`${n - stuck} ${n - stuck === 1 ? 'tropa volta' : 'tropas voltam'} para as cidades`, { life: 3500 });
-    if (stuck) hud.say(`${stuck} sem drakkar para voltar`);
+    if (!n) return hud.say(tr('Nenhuma tropa para recolher', 'No troops to recall'));
+    if (stuck < n) hud.toast(tr(`${n - stuck} ${n - stuck === 1 ? 'tropa volta' : 'tropas voltam'} para as cidades`, `${n - stuck} ${n - stuck === 1 ? 'troop returns' : 'troops return'} to your towns`), { life: 3500 });
+    if (stuck) hud.say(tr(`${stuck} sem drakkar para voltar`, `${stuck} without a longship to return on`));
     game.sound.play('order');
   },
   speed() { game.speed = game.speed === 1 ? 2 : game.speed === 2 ? 3 : 1; },
@@ -126,6 +128,9 @@ const actions = {
     change(key, value);
     if (key === 'ui') scale(); else if (key === 'theme') wear(value).catch(console.error); else if (key !== 'blood') game.sound.mix();
   },
+  // as tabelas do jogo nascem em um idioma só: a página recarrega, e a partida fica em Continuar.
+  // Sem conseguir salvar, nada muda e devolve false
+  async speak(lang) { const ok = await save(); if (ok) speak(lang); return ok; },
   // com as configurações abertas o som toca mesmo na pausa, para ouvir o volume escolhido
   configuring(open) { game.sound.setPaused(!open && game.paused); },
   // o menu da partida, no botão de três barras
@@ -198,7 +203,7 @@ function pick(x, y, prefer, folk = false) {
   return tower ?? game.w.towns.find((t) => (!game.fog || game.fog.look(t)) && Math.abs(t.x - x) < 1.7 && y > t.y - 2.8 && y < t.y + 1.7) ?? best;
 }
 
-const BOUND = 'Tropas que vão embarcar não recebem outro passo';
+const BOUND = tr('Tropas que vão embarcar não recebem outro passo', 'Troops about to board cannot take another step');
 function command(x, y, queue, attack) {
   const { w, sound } = game;
   const town = game.sel[0]?.kind === 'town' ? game.sel[0] : null;
@@ -216,7 +221,7 @@ function command(x, y, queue, attack) {
     // tocar em uma casa ou torre também vale: fica a cidade mais próxima que o jogador conhece
     const far = (t) => Math.hypot(t.x - x, t.y - y);
     const prey = w.towns.filter((t) => far(t) < 8 && (!game.fog || game.fog.look(t))).sort((a, b) => far(a) - far(b))[0];
-    const no = prey ? orderRaid(w, units, prey, queue) : 'Escolha uma cidade inimiga';
+    const no = prey ? orderRaid(w, units, prey, queue) : tr('Escolha uma cidade inimiga', 'Choose an enemy town');
     if (prey) r.mark(prey.x, prey.y, '#ffd36b');
     if (no) hud.say(no); else sound.play('order');
     return;
@@ -234,7 +239,7 @@ function command(x, y, queue, attack) {
   let err, color = '#a9f08a';
   if (t && t.owner > 0 && !foe(w, 0, t.owner) && !attack) {
     // clique distraído não pode começar uma guerra
-    return hud.say(`${relation(w, 0, t.owner).ally ? 'Vocês são aliados' : relation(w, 0, t.owner).state === 'pact' ? 'Vocês têm um pacto' : 'Vocês não estão em guerra'} com o ${clanOf(t.owner).name}. ${game.touch ? 'Use Avançar e toque' : 'Use A e clique'} para atacar sem aviso`);
+    return hud.say(tr(`${relation(w, 0, t.owner).ally ? 'Vocês são aliados' : relation(w, 0, t.owner).state === 'pact' ? 'Vocês têm um pacto' : 'Vocês não estão em guerra'} com o ${clanOf(t.owner).name}. ${game.touch ? 'Use Avançar e toque' : 'Use A e clique'} para atacar sem aviso`, `${relation(w, 0, t.owner).ally ? 'You are allied' : relation(w, 0, t.owner).state === 'pact' ? 'You have a pact' : 'You are not at war'} with the ${clanOf(t.owner).name}. ${game.touch ? 'Use Advance and tap' : 'Press A and click'} to attack without warning`));
   }
   if (t && t.owner !== 0 && t.hp > 0) { err = orderAttack(w, units, t, queue); color = '#ff7a5c'; }
   else if (t?.type === 'ship' && units.some((u) => u.type !== 'ship')) err = orderBoard(w, units, t, null, queue);
@@ -255,9 +260,9 @@ function castAt(x, y) {
     // folga grande: no minimapa do celular 4 tiles são poucos pixels
     const far = (t) => Math.hypot(t.x - x, t.y - y);
     to = townsOf(game.w, 0).filter((t) => far(t) < 10).sort((a, b) => far(a) - far(b))[0];
-    if (!to) return hud.say('Escolha uma cidade sua como destino');
+    if (!to) return hud.say(tr('Escolha uma cidade sua como destino', 'Choose one of your towns as the destination'));
     const from = crewAt();
-    if (!from) { actions.dropRite(); return hud.say('Selecione antes as tropas que vão voar'); }
+    if (!from) { actions.dropRite(); return hud.say(tr('Selecione antes as tropas que vão voar', 'First select the troops that will fly')); }
     ({ x, y } = from);
   }
   const err = cast(game.w, 0, game.rite, x, y, to);
@@ -460,29 +465,29 @@ addEventListener('keydown', () => game.sound.unlock());
 
 // ---------- eventos da simulação ----------
 const TAUNTS = {
-  agressivo: (t) => `"${t} vai queimar hoje!"`,
-  expansionista: (t) => `"${t} ficará melhor sob nossa bandeira."`,
-  defensivo: (t) => `"Cansamos de esperar. ${t} é nossa."`,
+  agressivo: (t) => tr(`"${t} vai queimar hoje!"`, `"${t} burns today!"`),
+  expansionista: (t) => tr(`"${t} ficará melhor sob nossa bandeira."`, `"${t} will do better under our banner."`),
+  defensivo: (t) => tr(`"Cansamos de esperar. ${t} é nossa."`, `"We are tired of waiting. ${t} is ours."`),
 };
-const who = (i) => (i === 0 ? 'Você' : clanOf(i).name);
-const pair = (e) => (e.a === 0 || e.b === 0 ? `Você e o ${clanOf(e.a || e.b).name}` : `${who(e.a)} e ${who(e.b)}`);
+const who = (i) => (i === 0 ? tr('Você', 'You') : clanOf(i).name);
+const pair = (e) => (e.a === 0 || e.b === 0 ? tr(`Você e o ${clanOf(e.a || e.b).name}`, `You and the ${clanOf(e.a || e.b).name}`) : tr(`${who(e.a)} e ${who(e.b)}`, `${who(e.a)} and ${who(e.b)}`));
 const NEWS = {
-  declare: (e) => (e.b === 0 ? `${who(e.a)} declarou guerra a você: 20 segundos para se preparar` : `${who(e.a)} declarou guerra ao ${who(e.b)}`),
-  surprise: (e) => (e.b === 0 ? `${who(e.a)} atacou você sem aviso` : `${who(e.a)} atacou o ${who(e.b)} sem aviso e perdeu honra`),
-  war: (e) => (e.a === 0 || e.b === 0 ? `A guerra com o ${clanOf(e.a || e.b).name} começou` : null),
-  betray: (e) => (e.b === 0 ? `${who(e.a)} rompeu ${e.truce ? 'a trégua' : 'o pacto'} com você` : `${who(e.a)} rompeu ${e.truce ? 'a trégua' : 'o pacto'} com o ${who(e.b)} e perdeu honra`),
-  peace: (e) => `${pair(e)} fizeram as pazes`,
-  pact: (e) => `${pair(e)} firmaram um pacto`,
-  ally: (e) => `${pair(e)} agora são aliados: a guerra de um é a do outro`,
-  join: (e) => (e.a === 0 ? `Você entra na guerra contra o ${who(e.b)} em 20 segundos, ao lado do ${who(e.ally)}` : `${who(e.a)} entra na guerra contra ${e.b === 0 ? 'você' : `o ${who(e.b)}`} em 20 segundos, ao lado ${e.ally === 0 ? 'de você' : `do ${who(e.ally)}`}`),
-  refuse: (e) => (e.a === 0 ? `${who(e.b)} recusou sua proposta` : null),
-  tribute: (e) => (e.b === 0 ? `${who(e.a)} enviou tributo a você` : e.a === 0 ? `${who(e.b)} recebeu seu tributo` : null),
-  geld: (e) => `${who(e.a)} pagou ${e.m} de prata ${e.b === 0 ? 'a você' : `ao ${who(e.b)}`} por uma trégua de ${GELD.truce / 60} minutos`,
+  declare: (e) => (e.b === 0 ? tr(`${who(e.a)} declarou guerra a você: 20 segundos para se preparar`, `${who(e.a)} declared war on you: 20 seconds to get ready`) : tr(`${who(e.a)} declarou guerra ao ${who(e.b)}`, `${who(e.a)} declared war on the ${who(e.b)}`)),
+  surprise: (e) => (e.b === 0 ? tr(`${who(e.a)} atacou você sem aviso`, `${who(e.a)} attacked you without warning`) : tr(`${who(e.a)} atacou o ${who(e.b)} sem aviso e perdeu honra`, `${who(e.a)} attacked the ${who(e.b)} without warning and lost honor`)),
+  war: (e) => (e.a === 0 || e.b === 0 ? tr(`A guerra com o ${clanOf(e.a || e.b).name} começou`, `The war with the ${clanOf(e.a || e.b).name} has begun`) : null),
+  betray: (e) => (e.b === 0 ? tr(`${who(e.a)} rompeu ${e.truce ? 'a trégua' : 'o pacto'} com você`, `${who(e.a)} broke the ${e.truce ? 'truce' : 'pact'} with you`) : tr(`${who(e.a)} rompeu ${e.truce ? 'a trégua' : 'o pacto'} com o ${who(e.b)} e perdeu honra`, `${who(e.a)} broke the ${e.truce ? 'truce' : 'pact'} with the ${who(e.b)} and lost honor`)),
+  peace: (e) => tr(`${pair(e)} fizeram as pazes`, `${pair(e)} made peace`),
+  pact: (e) => tr(`${pair(e)} firmaram um pacto`, `${pair(e)} made a pact`),
+  ally: (e) => tr(`${pair(e)} agora são aliados: a guerra de um é a do outro`, `${pair(e)} are now allies: a war for one is a war for both`),
+  join: (e) => (e.a === 0 ? tr(`Você entra na guerra contra o ${who(e.b)} em 20 segundos, ao lado do ${who(e.ally)}`, `You join the war against the ${who(e.b)} in 20 seconds, alongside the ${who(e.ally)}`) : tr(`${who(e.a)} entra na guerra contra ${e.b === 0 ? 'você' : `o ${who(e.b)}`} em 20 segundos, ao lado ${e.ally === 0 ? 'de você' : `do ${who(e.ally)}`}`, `${who(e.a)} joins the war against ${e.b === 0 ? 'you' : `the ${who(e.b)}`} in 20 seconds, alongside ${e.ally === 0 ? 'you' : `the ${who(e.ally)}`}`)),
+  refuse: (e) => (e.a === 0 ? tr(`${who(e.b)} recusou sua proposta`, `${who(e.b)} turned down your offer`) : null),
+  tribute: (e) => (e.b === 0 ? tr(`${who(e.a)} enviou tributo a você`, `${who(e.a)} sent you tribute`) : e.a === 0 ? tr(`${who(e.b)} recebeu seu tributo`, `${who(e.b)} received your tribute`) : null),
+  geld: (e) => tr(`${who(e.a)} pagou ${e.m} de prata ${e.b === 0 ? 'a você' : `ao ${who(e.b)}`} por uma trégua de ${GELD.truce / 60} minutos`, `${who(e.a)} paid ${e.b === 0 ? 'you' : `the ${who(e.b)}`} ${e.m} silver for a ${GELD.truce / 60}-minute truce`),
   offer: (e) => (e.b === 0 ? '' : null),
   trade: (e) => {
     if (e.a !== 0 && e.b !== 0) return null;
-    const [out, got] = [`${e.n} de ${GOODS[e.give].toLowerCase()}`, `${e.m} de ${GOODS[e.get].toLowerCase()}`];
-    return `Troca com o ${clanOf(e.a || e.b).name}: você entregou ${e.a === 0 ? out : got} e recebeu ${e.a === 0 ? got : out}`;
+    const [out, got] = [tr(`${e.n} de ${GOODS[e.give].toLowerCase()}`, `${e.n} ${GOODS[e.give].toLowerCase()}`), tr(`${e.m} de ${GOODS[e.get].toLowerCase()}`, `${e.m} ${GOODS[e.get].toLowerCase()}`)];
+    return tr(`Troca com o ${clanOf(e.a || e.b).name}: você entregou ${e.a === 0 ? out : got} e recebeu ${e.a === 0 ? got : out}`, `Trade with the ${clanOf(e.a || e.b).name}: you gave ${e.a === 0 ? out : got} and received ${e.a === 0 ? got : out}`);
   },
 };
 function onEvent(e) {
@@ -506,85 +511,85 @@ function onEvent(e) {
     const quietFor = w.time - (lastHurt[slot] ?? -99);
     lastHurt[slot] = w.time;
     if (quietFor < 15 || (near && !town)) return;
-    alertAtPlace(town ? (town.kind === 'tower' ? `${town.altar ? 'Altar' : 'Torre'} de ${town.town.name} sob ataque` : `${town.name} está sob ataque`) : e.target.kind === 'folk' ? `Cidadãos de ${e.target.town.name} sob ataque` : e.target.type === 'ship' ? 'Drakkar sob ataque' : 'Tropas sob ataque', e.x, e.y, '#ff5b45');
+    alertAtPlace(town ? (town.kind === 'tower' ? tr(`${town.altar ? 'Altar' : 'Torre'} de ${town.town.name} sob ataque`, `${town.town.name} ${town.altar ? 'altar' : 'tower'} under attack`) : tr(`${town.name} está sob ataque`, `${town.name} is under attack`)) : e.target.kind === 'folk' ? tr(`Cidadãos de ${e.target.town.name} sob ataque`, `Citizens of ${e.target.town.name} under attack`) : e.target.type === 'ship' ? tr('Drakkar sob ataque', 'Longship under attack') : tr('Tropas sob ataque', 'Troops under attack'), e.x, e.y, '#ff5b45');
     sound.play('horn');
   } else if (e.type === 'blaze') {
     local('blaze', 0.8);
     const t = e.target, slot = 'fogo' + t.id, quietFor = w.time - (lastHurt[slot] ?? -99);
     if (t.owner !== 0 || quietFor < 15) return;
     lastHurt[slot] = w.time;
-    alertAtPlace(t.type === 'ship' ? `Drakkar em chamas: ${t.cargo.length ? 'as tropas a bordo apagam o fogo, mas se queimam' : 'sem tropas a bordo, o fogo dura mais'}` : `${t.kind === 'town' ? t.name : `${t.altar ? 'Altar' : 'Torre'} de ${t.town.name}`} em chamas: leve tropas para apagar`, e.x, e.y, '#ff9a3d');
+    alertAtPlace(t.type === 'ship' ? tr(`Drakkar em chamas: ${t.cargo.length ? 'as tropas a bordo apagam o fogo, mas se queimam' : 'sem tropas a bordo, o fogo dura mais'}`, `Longship on fire: ${t.cargo.length ? 'the troops aboard put it out but get burned' : 'with no troops aboard, it burns longer'}`) : tr(`${t.kind === 'town' ? t.name : `${t.altar ? 'Altar' : 'Torre'} de ${t.town.name}`} em chamas: leve tropas para apagar`, `${t.kind === 'town' ? t.name : `${t.town.name} ${t.altar ? 'altar' : 'tower'}`} on fire: bring troops to put it out`), e.x, e.y, '#ff9a3d');
   } else if (e.type === 'panic') {
     local('blaze', 0.4);
     if (e.unit.owner !== 0 || w.time - (lastHurt.panic ?? -99) < 15) return;
     lastHurt.panic = w.time;
-    alertAtPlace('Tropas em chamas entraram em pânico: afaste as outras do fogo', e.x, e.y, '#ff9a3d');
+    alertAtPlace(tr('Tropas em chamas entraram em pânico: afaste as outras do fogo', 'Burning troops are panicking: move the others away from the fire'), e.x, e.y, '#ff9a3d');
   } else if (e.type === 'levelup' && e.town.owner === 0) {
-    hud.toast(`${e.town.name} cresceu: agora é ${LEVELS[e.town.level].name}`, { x: e.x, y: e.y, color: '#f0c463' });
+    hud.toast(tr(`${e.town.name} cresceu: agora é ${LEVELS[e.town.level].name}`, `${e.town.name} has grown: it is now a ${LEVELS[e.town.level].name}`), { x: e.x, y: e.y, color: '#f0c463' });
     sound.play('levelup');
   } else if (e.type === 'tower' && e.tower.owner === 0) {
-    hud.toast(e.tower.altar ? `Altar de ${e.tower.town.name} pronto: a Fé começa a crescer` : `Torre de ${e.tower.town.name} pronta: nível ${e.tower.level}`, { x: e.x, y: e.y, color: '#f0c463' });
+    hud.toast(e.tower.altar ? tr(`Altar de ${e.tower.town.name} pronto: a Fé começa a crescer`, `${e.tower.town.name} altar finished: Faith starts to grow`) : tr(`Torre de ${e.tower.town.name} pronta: nível ${e.tower.level}`, `${e.tower.town.name} tower finished: level ${e.tower.level}`), { x: e.x, y: e.y, color: '#f0c463' });
     sound.play('levelup');
   } else if (e.type === 'razed') {
-    if (e.tower.owner === 0 && e.by !== 0) alertAtPlace(e.altar ? `Altar de ${e.tower.town.name} destruído: metade da Fé se foi` : `Torre de ${e.tower.town.name} destruída`, e.x, e.y, '#ff5b45');
+    if (e.tower.owner === 0 && e.by !== 0) alertAtPlace(e.altar ? tr(`Altar de ${e.tower.town.name} destruído: metade da Fé se foi`, `${e.tower.town.name} altar destroyed: half of your Faith is gone`) : tr(`Torre de ${e.tower.town.name} destruída`, `${e.tower.town.name} tower destroyed`), e.x, e.y, '#ff5b45');
     local('death', 1);
   } else if (e.type === 'raid') {
     if (e.town.owner !== 0) return;
-    alertAtPlace(`${clanOf(e.by).name} veio pilhar ${e.town.name}`, e.x, e.y, clanOf(e.by).color);
+    alertAtPlace(tr(`${clanOf(e.by).name} veio pilhar ${e.town.name}`, `${clanOf(e.by).name} has come to plunder ${e.town.name}`), e.x, e.y, clanOf(e.by).color);
     sound.play('horn');
   } else if (e.type === 'halt') {
     if (e.owner === 0) alertAtPlace(e.why, e.x, e.y, '#ff8a72');
   } else if (e.type === 'wreck') local('death', 1);
   else if (e.type === 'stow') local('build', 0.5);
   else if (e.type === 'chest') {
-    if (e.from === 0) alertAtPlace(`Seu drakkar afundou com ${e.n} de prata: ela boia por ${PLUNDER.float} segundos`, e.x, e.y, '#ff5b45');
-    else if (!hidden) hud.toast(`${e.n} de prata boiando no mar`, { x: e.x, y: e.y, color: '#ffd36b' });
+    if (e.from === 0) alertAtPlace(tr(`Seu drakkar afundou com ${e.n} de prata: ela boia por ${PLUNDER.float} segundos`, `Your longship sank with ${e.n} silver: it floats for ${PLUNDER.float} seconds`), e.x, e.y, '#ff5b45');
+    else if (!hidden) hud.toast(tr(`${e.n} de prata boiando no mar`, `${e.n} silver floating at sea`), { x: e.x, y: e.y, color: '#ffd36b' });
   } else if (e.type === 'spoils') {
-    if (e.by === 0) { hud.toast(`+${e.n} de prata ${e.robbed === 0 ? 'recuperada' : 'da pilhagem'}`, { x: e.x, y: e.y, color: '#f0c463' }); sound.play('capture'); }
-    else if (e.robbed === 0) hud.toast(`${clanOf(e.by).name} levou ${e.n} da sua prata`, { color: clanOf(e.by).color });
+    if (e.by === 0) { hud.toast(tr(`+${e.n} de prata ${e.robbed === 0 ? 'recuperada' : 'da pilhagem'}`, `+${e.n} silver ${e.robbed === 0 ? 'recovered' : 'plundered'}`), { x: e.x, y: e.y, color: '#f0c463' }); sound.play('capture'); }
+    else if (e.robbed === 0) hud.toast(tr(`${clanOf(e.by).name} levou ${e.n} da sua prata`, `${clanOf(e.by).name} took ${e.n} of your silver`), { color: clanOf(e.by).color });
   } else if (e.type === 'escape') {
-    if (e.robbed === 0) alertAtPlace(`O drakkar do ${clanOf(e.by).name} foge com ${e.n} da sua prata: afunde-o`, e.x, e.y, clanOf(e.by).color);
+    if (e.robbed === 0) alertAtPlace(tr(`O drakkar do ${clanOf(e.by).name} foge com ${e.n} da sua prata: afunde-o`, `A ${clanOf(e.by).name} longship is fleeing with ${e.n} of your silver: sink it`), e.x, e.y, clanOf(e.by).color);
   } else if (e.type === 'rite') {
     const { o, id } = e.rite;
     if (o === 0) sound.play('levelup');
-    else if (!hidden && townsOf(w, 0).some((t) => Math.hypot(t.x - e.x, t.y - e.y) < 14)) alertAtPlace(`${clanOf(o).name} invoca ${RITES[id].name}`, e.x, e.y, clanOf(o).color);
+    else if (!hidden && townsOf(w, 0).some((t) => Math.hypot(t.x - e.x, t.y - e.y) < 14)) alertAtPlace(tr(`${clanOf(o).name} invoca ${RITES[id].name}`, `${clanOf(o).name} invokes ${RITES[id].name}`), e.x, e.y, clanOf(o).color);
     else local('horn', 0.5);
   } else if (e.type === 'trained' && e.unit.owner === 0) {
     sound.play('build', 0.6);
-    if (e.unit.type === 'ship') hud.toast(`${UNITS.ship.name} pronto em ${e.town.name}`, { x: e.x, y: e.y });
+    if (e.unit.type === 'ship') hud.toast(tr(`${UNITS.ship.name} pronto em ${e.town.name}`, `${UNITS.ship.name} ready in ${e.town.name}`), { x: e.x, y: e.y });
   } else if (e.type === 'capture') {
-    if (e.by === 0) { hud.toast(`${e.town.name} é sua`, { x: e.x, y: e.y, color: clanOf(0).color }); sound.play('capture'); }
-    else if (e.from === 0) { alertAtPlace(`${e.town.name} caiu para o ${clanOf(e.by).name}`, e.x, e.y, clanOf(e.by).color); sound.play('lost'); }
-    else if (e.from !== NEUTRAL && !hidden) hud.toast(`${clanOf(e.by).name} tomou ${e.town.name} do ${clanOf(e.from).name}`, { x: e.x, y: e.y, color: clanOf(e.by).color });
+    if (e.by === 0) { hud.toast(tr(`${e.town.name} é sua`, `${e.town.name} is yours`), { x: e.x, y: e.y, color: clanOf(0).color }); sound.play('capture'); }
+    else if (e.from === 0) { alertAtPlace(tr(`${e.town.name} caiu para o ${clanOf(e.by).name}`, `${e.town.name} fell to the ${clanOf(e.by).name}`), e.x, e.y, clanOf(e.by).color); sound.play('lost'); }
+    else if (e.from !== NEUTRAL && !hidden) hud.toast(tr(`${clanOf(e.by).name} tomou ${e.town.name} do ${clanOf(e.from).name}`, `${clanOf(e.by).name} captured ${e.town.name} from the ${clanOf(e.from).name}`), { x: e.x, y: e.y, color: clanOf(e.by).color });
   } else if (e.type === 'warn' && e.town.owner === 0) {
     hud.toast(`${clanOf(e.clan).name}: ${TAUNTS[w.clans[e.clan].style](e.town.name)}`, { x: e.town.x, y: e.town.y, color: clanOf(e.clan).color, life: 9000 });
     sound.play('horn', 0.7);
   } else if (e.type === 'fall' && e.clan !== 0) {
-    hud.toast(`${clanOf(e.clan).name} caiu`, { color: clanOf(e.clan).color, life: 9000 });
+    hud.toast(tr(`${clanOf(e.clan).name} caiu`, `${clanOf(e.clan).name} has fallen`), { color: clanOf(e.clan).color, life: 9000 });
     sound.play('capture');
   } else if (e.type === 'research' && e.clan === 0) {
     const r = RESEARCH[e.id];
-    hud.toast(`${r.name}${techTop(e.id) > 1 ? ` nível ${e.level}` : ''}: ${r.hint(r.gain * e.level)}`, { color: '#f0c463' });
+    hud.toast(`${r.name}${techTop(e.id) > 1 ? tr(` nível ${e.level}`, ` level ${e.level}`) : ''}: ${r.hint(r.gain * e.level)}`, { color: '#f0c463' });
     sound.play('levelup');
   } else if (NEWS[e.type]) {
     const text = NEWS[e.type](e);
     if (text) hud.toast(text, { color: clanOf(e.a || e.b).color, life: 9000 });
     if (e.a === 0 || e.b === 0) sound.play({ declare: 'horn', war: 'horn', surprise: 'horn', betray: 'lost', refuse: 'error', peace: 'capture', pact: 'capture', ally: 'capture', geld: 'capture', join: 'horn', offer: 'select', tribute: 'build', trade: 'build' }[e.type] ?? 'order');
   } else if (e.type === 'ragnarok') {
-    hud.toast(e.final ? 'Ragnarök: todos os pactos caíram, todos estão em guerra, as muralhas enfraquecem e o limite de tropas encolhe aos poucos' : 'Ragnarök: todos em guerra desde já. Faça as pazes com os três clãs para encerrá-lo', { life: 12000 });
+    hud.toast(e.final ? tr('Ragnarök: todos os pactos caíram, todos estão em guerra, as muralhas enfraquecem e o limite de tropas encolhe aos poucos', 'Ragnarök: every pact has collapsed, everyone is at war, walls weaken and the troop limit slowly shrinks') : tr('Ragnarök: todos em guerra desde já. Faça as pazes com os três clãs para encerrá-lo', 'Ragnarök: everyone is at war from the start. Make peace with all three clans to end it'), { life: 12000 });
     sound.play('horn');
   } else if (e.type === 'hall') {
-    const mine = e.owner === 0, whose = mine ? 'Seu Grande Salão' : `O Grande Salão do ${clanOf(e.owner).name}`, at = { x: e.x, y: e.y, color: clanOf(e.owner).color, life: 12000 };
+    const mine = e.owner === 0, whose = mine ? tr('Seu Grande Salão', 'Your Great Hall') : tr(`O Grande Salão do ${clanOf(e.owner).name}`, `The ${clanOf(e.owner).name} Great Hall`), at = { x: e.x, y: e.y, color: clanOf(e.owner).color, life: 12000 };
     hud.toast({
-      work: mine ? 'Você ergue o Grande Salão: todos os clãs já sabem onde ele fica' : `${clanOf(e.owner).name} ergue um Grande Salão em ${e.town.name}. Pactos e pazes contra ele ficam mais fáceis`,
-      done: `${whose} está pronto: de pé por ${HALL.hold / 60} minutos, ${mine ? 'ele dá a vitória a você' : 'ele dá a vitória ao dono'}`,
-      fell: `${whose} caiu${sealed(w) ? '. O Ragnarök volta a pôr todos em guerra' : ''}`,
+      work: mine ? tr('Você ergue o Grande Salão: todos os clãs já sabem onde ele fica', 'You are raising the Great Hall: every clan now knows where it is') : tr(`${clanOf(e.owner).name} ergue um Grande Salão em ${e.town.name}. Pactos e pazes contra ele ficam mais fáceis`, `${clanOf(e.owner).name} is raising a Great Hall in ${e.town.name}. Pacts and peace against it become easier`),
+      done: tr(`${whose} está pronto: de pé por ${HALL.hold / 60} minutos, ${mine ? 'ele dá a vitória a você' : 'ele dá a vitória ao dono'}`, `${whose} is finished: if it stands for ${HALL.hold / 60} minutes, ${mine ? 'you win' : 'its owner wins'}`),
+      fell: tr(`${whose} caiu${sealed(w) ? '. O Ragnarök volta a pôr todos em guerra' : ''}`, `${whose} has fallen${sealed(w) ? '. Ragnarök puts everyone back at war' : ''}`),
     }[e.now], at);
     sound.play(e.now === 'fell' ? (mine ? 'lost' : 'capture') : mine ? 'levelup' : 'horn');
   } else if (e.type === 'weather') {
-    hud.toast(e.now === 'clear' ? 'O tempo abriu' : `${WEATHER[e.now].name}: ${WEATHER[e.now].hint}`, { color: '#9cc7e6' });
+    hud.toast(e.now === 'clear' ? tr('O tempo abriu', 'The skies have cleared') : `${WEATHER[e.now].name}: ${WEATHER[e.now].hint}`, { color: '#9cc7e6' });
   } else if (e.type === 'truce') {
-    hud.toast('O Ragnarök recuou: as muralhas voltam a resistir. Em 15 minutos ele retorna, e aí será definitivo', { color: '#f0c463', life: 12000 });
+    hud.toast(tr('O Ragnarök recuou: as muralhas voltam a resistir. Em 15 minutos ele retorna, e aí será definitivo', 'Ragnarök has receded: walls hold firm again. It returns in 15 minutes, and then it will be final'), { color: '#f0c463', life: 12000 });
     sound.play('victory');
   }
 }
@@ -628,17 +633,20 @@ function play() {
 // ms entre um salvamento e outro. Curto porque o navegador pode descartar o que se grava com a página já fechando
 const SAVE_EVERY = 5000;
 let savedAt = 0, shape, warned = false;
+// false só quando havia partida e ela não foi gravada
 async function save(slot) {
-  if (!game.started || game.over) return;
+  if (!game.started || game.over) return true;
   savedAt = performance.now();
   const at = [(r.view.x + r.view.w / 2) / TILE, (r.view.y + r.view.h / 2) / TILE];
   try {
     await write({ shape, w: game.w, house: CLANS[0].id, groups: game.groups, speed: game.speed, frozen: game.frozen, at }, slot);
+    return true;
   } catch (err) {
     console.error(err);
     // a automática avisa uma vez só; a feita à mão, sempre
-    if (slot || !warned) hud.say('Não deu para salvar a partida neste aparelho');
+    if (slot || !warned) hud.say(tr('Não deu para salvar a partida neste aparelho', 'Could not save the match on this device'));
     warned = true;
+    return false;
   }
 }
 const showSlots = () => readAll(shape).then((saves) => { if (game.paused) hud.slots(saves); }).catch(console.error);
@@ -666,7 +674,7 @@ function start(mode, fog, house = CLANS[0].id) {
   // no tutorial, escolher a cidade já é o primeiro gesto
   if (mode === 'guia') return;
   game.sel = [home];
-  hud.toast('Tome a aldeia livre da sua ilha para crescer mais rápido', { life: 10000 });
+  hud.toast(tr('Tome a aldeia livre da sua ilha para crescer mais rápido', 'Capture the free village on your island to grow faster'), { life: 10000 });
 }
 function finish(won) {
   game.over = true;
@@ -736,7 +744,7 @@ function frame(now) {
     hudT = 0.12;
     if (playing && advance(game.w)) {
       game.sound.play('levelup');
-      if (!STEPS[game.w.guide]) hud.toast('Agora derrube os três clãs rivais', { color: '#f0c463', life: 10000 });
+      if (!STEPS[game.w.guide]) hud.toast(tr('Agora derrube os três clãs rivais', 'Now bring down the three rival clans'), { color: '#f0c463', life: 10000 });
     }
     hud.update();
     pings = pings.filter((p) => p.until > now);

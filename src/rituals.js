@@ -4,6 +4,7 @@ import { foe } from './diplomacy.js';
 import { spots } from './path.js';
 import { ALTAR } from './towers.js';
 import { setWeather, WEATHER } from './weather.js';
+import { tr } from './lang.js';
 
 // Fé por clã, até max. altar e town em Fé por segundo; battle por tropa que mata ou morre; food de comida vira offer de Fé
 export const FAITH = { max: 100, altar: 12 / 60, town: 2 / 60, battle: 1, food: 20, offer: 10 };
@@ -11,15 +12,15 @@ export const WARN = 3; // segundos entre o círculo no chão e o efeito
 export const REST = 45; // descanso do clã entre rituais
 // radius em tiles; last em segundos. As bênçãos pegam quem está na área quando o ritual cai
 export const RITES = {
-  odin: { name: 'Olho de Odin', cost: 25, radius: 12, last: 20, color: '#9cc7e6', hint: 'Revela a área por 20 s, inclusive tropas escondidas' },
-  freyr: { name: 'Bênção de Freyr', cost: 35, radius: 6, last: 10, heal: 30, color: '#9be07a', hint: 'Cura 30 de vida das suas tropas na área, em 10 s' },
-  tyr: { name: 'Fúria de Tyr', cost: 45, radius: 6, last: 20, dmg: 0.25, color: '#ff7a5c', hint: 'Suas tropas na área causam +25% de dano por 20 s' },
-  thor: { name: 'Chamado de Thor', cost: 50, radius: 3, last: 60, color: '#ffe08a', hint: 'Chuva ou ventania por 60 s, para todos os clãs' },
+  odin: { name: tr('Olho de Odin', 'Eye of Odin'), cost: 25, radius: 12, last: 20, color: '#9cc7e6', hint: tr('Revela a área por 20 s, inclusive tropas escondidas', 'Reveals the area for 20 s, hidden troops included') },
+  freyr: { name: tr('Bênção de Freyr', 'Blessing of Freyr'), cost: 35, radius: 6, last: 10, heal: 30, color: '#9be07a', hint: tr('Cura 30 de vida das suas tropas na área, em 10 s', 'Heals your troops in the area for 30 health over 10 s') },
+  tyr: { name: tr('Fúria de Tyr', 'Fury of Tyr'), cost: 45, radius: 6, last: 20, dmg: 0.25, color: '#ff7a5c', hint: tr('Suas tropas na área causam +25% de dano por 20 s', 'Your troops in the area deal +25% damage for 20 s') },
+  thor: { name: tr('Chamado de Thor', 'Call of Thor'), cost: 50, radius: 3, last: 60, color: '#ffe08a', hint: tr('Chuva ou ventania por 60 s, para todos os clãs', 'Rain or gale for 60 s, for every clan') },
   // exclusivos: clan é o dono
-  corvo: { clan: 'corvo', name: 'Asas do Corvo', cost: 60, radius: 6, last: 0, max: 10, color: '#a9b4ff', hint: 'Leva até 10 tropas selecionadas, juntas, para uma cidade sua' },
-  lobo: { clan: 'lobo', name: 'Uivo de Fenrir', cost: 50, radius: 6, last: 15, slow: 0.3, color: '#7fb4ff', hint: 'Inimigos na área ficam 30% mais lentos por 15 s' },
-  urso: { clan: 'urso', name: 'Pele de Urso', cost: 50, radius: 6, last: 15, guard: 0.3, color: '#ffb94a', hint: 'Suas tropas na área sofrem 30% menos dano por 15 s' },
-  serpente: { clan: 'serpente', name: 'Sopro de Jörmungandr', cost: 60, radius: 5, last: 12, dmg: 3, color: '#b26be0', hint: 'Névoa venenosa: 3 de dano por segundo nos inimigos dentro dela, por 12 s' },
+  corvo: { clan: 'corvo', name: tr('Asas do Corvo', 'Raven Wings'), cost: 60, radius: 6, last: 0, max: 10, color: '#a9b4ff', hint: tr('Leva até 10 tropas selecionadas, juntas, para uma cidade sua', 'Carries up to 10 selected troops, standing together, to one of your towns') },
+  lobo: { clan: 'lobo', name: tr('Uivo de Fenrir', 'Howl of Fenrir'), cost: 50, radius: 6, last: 15, slow: 0.3, color: '#7fb4ff', hint: tr('Inimigos na área ficam 30% mais lentos por 15 s', 'Enemies in the area are 30% slower for 15 s') },
+  urso: { clan: 'urso', name: tr('Pele de Urso', 'Bear Skin'), cost: 50, radius: 6, last: 15, guard: 0.3, color: '#ffb94a', hint: tr('Suas tropas na área sofrem 30% menos dano por 15 s', 'Your troops in the area take 30% less damage for 15 s') },
+  serpente: { clan: 'serpente', name: tr('Sopro de Jörmungandr', 'Breath of Jörmungandr'), cost: 60, radius: 5, last: 12, dmg: 3, color: '#b26be0', hint: tr('Névoa venenosa: 3 de dano por segundo nos inimigos dentro dela, por 12 s', 'Poisonous mist: 3 damage per second to enemies inside it, for 12 s') },
 };
 export const ritesOf = (o) => Object.keys(RITES).filter((id) => (RITES[id].clan ?? CLANS[o].id) === CLANS[o].id);
 
@@ -39,9 +40,9 @@ export const addFaith = (w, o, n) => { const c = w.clans[o]; if (c) c.faith = Ma
 // Troca comida por Fé. Devolve null ou um aviso para o jogador
 export function offerFood(w, o) {
   const c = w.clans[o];
-  if (!ready(w, o)) return 'Você precisa de um altar pronto';
-  if (c.faith >= FAITH.max) return 'A Fé já está no máximo';
-  if (c.stock.fertile < FAITH.food) return 'Comida insuficiente';
+  if (!ready(w, o)) return tr('Você precisa de um altar pronto', 'You need a finished altar');
+  if (c.faith >= FAITH.max) return tr('A Fé já está no máximo', 'Faith is already full');
+  if (c.stock.fertile < FAITH.food) return tr('Comida insuficiente', 'Not enough food');
   c.stock.fertile -= FAITH.food;
   addFaith(w, o, FAITH.offer);
   return null;
@@ -50,10 +51,10 @@ export function offerFood(w, o) {
 // por que o clã não pode lançar o ritual agora, ou null
 export function barred(w, o, id) {
   const c = w.clans[o];
-  if (!ritesOf(o).includes(id)) return 'Este ritual é de outro clã';
-  if (!ready(w, o)) return 'Você precisa de um altar pronto';
-  if (w.time < c.riteAt) return `Os deuses descansam por mais ${Math.ceil(c.riteAt - w.time)} s`;
-  return c.faith < RITES[id].cost ? 'Fé insuficiente' : null;
+  if (!ritesOf(o).includes(id)) return tr('Este ritual é de outro clã', 'This ritual belongs to another clan');
+  if (!ready(w, o)) return tr('Você precisa de um altar pronto', 'You need a finished altar');
+  if (w.time < c.riteAt) return tr(`Os deuses descansam por mais ${Math.ceil(c.riteAt - w.time)} s`, `The gods rest for another ${Math.ceil(c.riteAt - w.time)} s`);
+  return c.faith < RITES[id].cost ? tr('Fé insuficiente', 'Not enough Faith') : null;
 }
 
 // arg: 'rain' ou 'wind' no Chamado de Thor, que sai do próprio altar; a cidade de destino nas Asas do Corvo
