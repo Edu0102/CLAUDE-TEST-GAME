@@ -116,7 +116,7 @@ Cada clã começa com um jarl, que não custa prata, não se recruta e não ocup
 
 - As tropas do clã a até 6 tiles dele causam 25% mais dano, e as que pegam fogo correm para a água, mesmo recrutas.
 - Com o bando em combate, ele fica atrás da linha. Uma ordem dada só a ele é obedecida.
-- Selecionado, ele mostra no chão até onde a liderança chega. O botão do jarl (tecla J) o encontra e seleciona.
+- Selecionado, ele mostra no chão até onde a liderança chega. O botão do jarl (tecla J) o encontra e seleciona, e um elmo marca onde ele está no minimapa.
 - Se ele cai, ou afunda com o drakkar, todos os clãs ficam sabendo e o bônus acaba. Em 2 minutos o veterano com mais abates herda o posto; sem veterano, chega outro na cidade mais forte.
 - Os rivais seguem as mesmas regras e recuam o jarl deles, quando há cidade na ilha, ao perder 40% da vida.
 

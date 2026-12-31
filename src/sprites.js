@@ -1430,6 +1430,13 @@ Object.assign(ICONS, {
   },
   legacy(b) { b.rect(1, 2, 14, 12, '#1f2a40'); b.rect(1, 2, 14, 2, '#46587a'); b.rect(1, 12, 14, 2, '#8a5a34'); b.rect(4, 6, 8, 3, GOLD[3]); }, // o painel azul
 });
+// o elmo do ícone do jarl, no tamanho do minimapa
+export const miniJarl = () => memo('mini jarl', () => {
+  const b = new Pix(9, 8);
+  b.art(1, 1, ['..HGh..', '.HHGhh.', 'HHHGhhh', 'GGGGGGG', 'HH.G.hh', '.H.G.h.'], { H: STEEL[4], h: STEEL[2], G: GOLD[3] });
+  b.outline();
+  return b.sprite(4, 4);
+});
 export function iconSprite(name) {
   return memo('icon ' + name, () => {
     const b = new Pix(16, 16);

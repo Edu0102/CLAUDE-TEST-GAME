@@ -11,7 +11,7 @@ import { FIRE } from './fire.js';
 import { housesOf, fallen, PLUNDER } from './plunder.js';
 import { makeFlames, burn, still, strength } from './flames.js';
 import { RITES, WARN } from './rituals.js';
-import { JARL } from './jarl.js';
+import { JARL, jarlOf } from './jarl.js';
 import { wear, stick, stuck } from './scars.js';
 import { lookOf } from './veterans.js';
 import * as art from './sprites.js';
@@ -883,6 +883,9 @@ export function createRenderer(canvas, overlay) {
       m.fillRect(t.tx - 2, t.ty - 2, 5, 5);
     }
     for (const t of towers()) if (t.level) { m.fillStyle = '#10182a'; m.fillRect(t.tx - 1, t.ty - 1, 4, 4); m.fillStyle = clanOf(t.owner).color; m.fillRect(t.tx, t.ty, 2, 2); }
+    // só o jarl do jogador; a bordo, o elmo segue o drakkar
+    const j = jarlOf(world, 0), at = j?.aboard || j;
+    if (at) { const s = art.miniJarl(); m.drawImage(s.canvas, (at.x | 0) - 4, (at.y | 0) - 4); }
     m.strokeStyle = '#ff5b45';
     for (const p of pings) { const r = 3 + ((time * 9) % 9); m.strokeRect(Math.round(p.x - r) + 0.5, Math.round(p.y - r) + 0.5, Math.round(r * 2), Math.round(r * 2)); }
     m.strokeStyle = '#fff6dc';
