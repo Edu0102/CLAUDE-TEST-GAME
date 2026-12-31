@@ -17,7 +17,6 @@ import { visible } from './stealth.js';
 import { foe, relation, sealed, GELD } from './diplomacy.js';
 import { RITES, barred, cast, altarOf } from './rituals.js';
 import { STEPS, advance } from './guide.js';
-import { testar } from './testar.js';
 import { write, readAll, unpack, forget, shapeOf } from './partida.js';
 
 const $ = (id) => document.getElementById(id);
@@ -751,4 +750,3 @@ newWorld(asked || anySeed());
 shape = shapeOf(game.w);
 title();
 requestAnimationFrame(frame);
-testar(game, actions, hud); // só para testar: não vai para a main

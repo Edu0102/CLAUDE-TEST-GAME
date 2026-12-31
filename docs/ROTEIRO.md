@@ -4,7 +4,7 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-- **Atualização do fogo**: a mata pega fogo, espalha as chamas e deixa de esconder; a Guarda Skadi queima drakkars; o fogo na cidade pausa a contagem do Grande Salão; os rivais usam tudo isso.
+Nenhuma no momento.
 
 ## Ideias para depois
 
