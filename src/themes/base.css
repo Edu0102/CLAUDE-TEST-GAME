@@ -50,5 +50,6 @@ kbd { border: 0; background: none; border-image: var(--key) 6 fill / 6px / 1px s
   #card .modes b { font-size: 17px; }
   .modes span { padding-inline: 7px; column-gap: 5px; }
   .box { padding: 18px 28px 26px; }
+  #panel { padding: 8px 16px; }
   #nav[data-frame]:not(#_#_) { border-image: none; }
 }

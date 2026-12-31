@@ -22,5 +22,5 @@ body:not(.ragnarok) [style*="#6fb4ff"] { color: #2b4a78 !important; }
 /* ícones claros sobre linho: contorno de linha escura já vem no desenho; os apagados não podem sumir */
 body:not(.ragnarok) button:is(.off, :disabled) i { opacity: .72; }
 body:not(.ragnarok) button:is(.off, :disabled) kbd { opacity: .72; }
-body #fold:not(:hover) { --b: var(--bt-liso); }
+body :is(#fold, .queue button):not(:hover) { --b: var(--bt-liso); }
 #card :is(h1, legend, .big, .modes b), #config :is(h1, .big), #dict h1, .entries h2, #panel h2, #sheet h2, #sheet h3 { font-weight: 700; }
