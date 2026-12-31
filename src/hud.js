@@ -437,10 +437,10 @@ export function createHud(game, actions) {
       $('offers').innerHTML = offers.map((f) => `<div class="plate offer" style="--c:${clanOf(f.from).color}"><p>${f.kind === 'trade' ? good(f.k) : img(f.kind === 'peace' ? 'neutral' : f.m ? 'tribute' : f.kind)}<b>${clanOf(f.from).name}</b> ${f.kind === 'trade' ? `quer comprar ${f.n} de ${GOODS[f.k].toLowerCase()} por ${f.m} de prata` : f.kind === 'peace' ? 'pede paz' : f.m ? `${f.kind === 'geld' ? 'oferece' : 'cobra'} ${f.m} de prata por uma trégua de ${GELD.truce / 60} minutos` : f.kind === 'ally' ? `propõe uma aliança: cada um entra nas guerras do outro${allyWars(f.from)}${hallOf(w, 0) || hallOf(w, f.from) ? '. Com o Grande Salão, vocês vencem juntos' : ''}` : 'propõe um pacto: comércio e não agressão'}</p><div class="row"><button class="on" data-yes="1" data-kind="${f.kind}" data-from="${f.from}">Aceitar</button><button data-yes="0" data-kind="${f.kind}" data-from="${f.from}">Recusar</button><small data-left></small></div></div>`).join('');
     }
     $('offers').querySelectorAll('[data-left]').forEach((el, i) => { el.textContent = `${Math.ceil(offers[i].until - w.time)} s`; });
-    const seats = w.towns.filter((o) => o.hall), sk = seats.map((o) => o.id + ':' + o.owner + !!o.hall.work).join();
+    const seats = w.towns.filter((o) => o.hall), sk = seats.map((o) => o.id + ':' + o.owner + !!o.hall.work + (o.fire > 0)).join();
     if (sk !== hallKey) {
       hallKey = sk;
-      $('halls').innerHTML = seats.map((o) => `<button class="plate" data-seat="${o.id}" style="--c:${clanOf(o.owner).color}" title="Ir até o Grande Salão">${img('hall')}<span><b>Grande Salão</b><small>${o.owner ? clanOf(o.owner).name : 'Seu'}${o.hall.work ? ' · em obra' : ''}</small></span><b data-left></b></button>`).join('');
+      $('halls').innerHTML = seats.map((o) => `<button class="plate" data-seat="${o.id}" style="--c:${clanOf(o.owner).color}" title="Ir até o Grande Salão">${img('hall')}<span><b>Grande Salão</b><small>${o.owner ? clanOf(o.owner).name : 'Seu'}${o.hall.work ? ' · em obra' : ''}</small></span>${o.fire > 0 ? img('fire') : ''}<b data-left></b></button>`).join('');
     }
     $('halls').querySelectorAll('[data-left]').forEach((el, i) => { const s = clock(Math.ceil(seats[i].hall.work || seats[i].hall.hold)); if (el.textContent !== s) el.textContent = s; });
     const idle = actions.idleTroops().length;

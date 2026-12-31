@@ -10,6 +10,8 @@ import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
 import { onTouch } from './touch.js';
+import { wooded, orderBurn } from './fire.js';
+import { idx, inside } from './map.js';
 import { HALL, victors } from './hall.js';
 import { visible } from './stealth.js';
 import { foe, relation, sealed, GELD } from './diplomacy.js';
@@ -219,6 +221,14 @@ function command(x, y, queue, attack) {
     return;
   }
   const t = pick(x, y, (u) => u.owner !== 0 || u.type === 'ship', true);
+  // Avançar em uma árvore com o fogo ligado: os arqueiros a acendem, e as outras tropas ficam longe das chamas
+  if (attack && !t && inside(x, y) && wooded(w, idx(x | 0, y | 0)) && units.some((u) => u.type === 'bow' && u.torch)) {
+    const no = orderBurn(w, units, x, y, queue);
+    if (no) return hud.say(no);
+    r.mark(x, y, '#ff9a3d');
+    sound.play('order');
+    return;
+  }
   let err, color = '#a9f08a';
   if (t && t.owner > 0 && !foe(w, 0, t.owner) && !attack) {
     // clique distraído não pode começar uma guerra
