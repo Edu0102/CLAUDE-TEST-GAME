@@ -1,0 +1,26 @@
+@import url(base.css);
+body {
+  --ink: #2a1a18; --slate: #e0d1a4; --slate-2: #cdb582; --edge: #8d7347; --timber: #9c2d25; --hover: #f0e4c0; --toast: rgba(228, 214, 174, .96);
+  --bone: #2f1c17; --dim: #5a4130; --gold: #7b2219; --bad: #a11d17; --on: #2f1c17; --faint: #5c4a2c; --rule: #b9a06a; --focus: #1c2a47; --key-ink: #f3dc9c;
+  --title: 'Titulo Fondamento', serif;
+}
+body.ragnarok {
+  --ink: #0c0506; --slate: #451617; --slate-2: #221113; --edge: #8f3a2e; --timber: #b3261e; --hover: #3d1817; --toast: rgba(38, 14, 15, .96);
+  --bone: #f7e8d0; --dim: #dcb79c; --gold: #f7c566; --bad: #ff9a7a; --on: #1d0b0a; --faint: #a17a68; --rule: #7a2c26; --focus: #fff6d8; --key-ink: #f7c566;
+}
+#screen, .box::backdrop { background: rgba(38, 26, 20, .58); }
+.ragnarok #screen, .ragnarok .box::backdrop { background: rgba(22, 5, 6, .7); }
+#card .big, #config .big { color: #fff3d6; font-size: 24px; line-height: 24px; }
+.ragnarok #card .big, .ragnarok #config .big { color: #1d0b0a; }
+#card h1 { font-size: 28px; line-height: 28px; }
+#panel h2, #sheet h2 { font-size: 24px; line-height: 24px; }
+#panel h2 { font-size: 22px; position: relative; top: 3px; }
+#card legend { font-size: 20px; line-height: 19px; }
+#card .modes b { font-size: 21px; line-height: 23px; }
+body:not(.ragnarok) .houses b { color: color-mix(in srgb, var(--c), #1a0c08 56%); }
+body:not(.ragnarok) [style*="#6fb4ff"] { color: #2b4a78 !important; }
+/* ícones claros sobre linho: contorno de linha escura já vem no desenho; os apagados não podem sumir */
+body:not(.ragnarok) button:is(.off, :disabled) i { opacity: .72; }
+body:not(.ragnarok) button:is(.off, :disabled) kbd { opacity: .72; }
+body #fold:not(:hover) { --b: var(--bt-liso); }
+#card :is(h1, legend, .big, .modes b), #config :is(h1, .big), #dict h1, .entries h2, #panel h2, #sheet h2, #sheet h3 { font-weight: 700; }

@@ -184,6 +184,7 @@ button:disabled { opacity: .45; cursor: default; }
 .slide output { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
 .slide input { width: 100%; height: 28px; margin: 0; accent-color: var(--gold); cursor: pointer; }
 #config .check { display: flex; gap: 10px; align-items: center; margin: 4px 0 16px; cursor: pointer; }
+#card:empty { visibility: hidden; }
 #card h1 { margin: 0 0 6px; font-size: 26px; }
 #mascote { float: right; margin: 0 0 8px 14px; }
 #card p { margin: 0 0 14px; font-weight: 500; line-height: 1.5; }
@@ -206,7 +207,6 @@ button:disabled { opacity: .45; cursor: default; }
 .modes input { position: absolute; opacity: 0; }
 .modes span { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-content: start; align-items: center; padding: 10px 12px; background: var(--slate-2); border: 2px solid var(--ink); }
 .modes b { font-size: 17px; }
-.modes small { grid-column: 1 / -1; color: var(--dim); font-weight: 500; }
 .modes span:hover { background: var(--hover); }
 .modes input:checked + span { border-color: var(--gold); box-shadow: inset 0 0 0 2px var(--ink); }
 .modes input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
@@ -312,7 +312,9 @@ body:not(.touch) #nav .only-touch, .touch kbd { display: none; }
   #card p, #card .check, .modes { margin-bottom: 8px; }
   #card dl { margin-bottom: 10px; gap: 3px 12px; font-size: 12px; }
   .modes span { padding: 5px 9px; }
-  .modes small { font-size: 11px; }
+  /* o título de cada escolha vai para a esquerda da linha, para Zarpar caber na tela */
+  .modes { grid-template-columns: 84px repeat(4, 1fr); align-items: center; }
+  .modes legend { float: left; margin: 0; }
   #card th, #card td { padding: 3px 8px; }
 }
 @media (max-width: 520px) and (orientation: portrait) {

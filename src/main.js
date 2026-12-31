@@ -8,6 +8,7 @@ import { lengthOf, lineup } from './formation.js';
 import { clearSprites } from './sprites.js';
 import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
+import { wear } from './themes/wear.js';
 import { createSound } from './sound.js';
 import { onTouch } from './touch.js';
 import { HALL, victors } from './hall.js';
@@ -121,7 +122,7 @@ const actions = {
   mute() { game.sound.toggleMute(); },
   set(key, value) {
     change(key, value);
-    if (key === 'ui') scale(); else if (key !== 'blood') game.sound.mix();
+    if (key === 'ui') scale(); else if (key === 'theme') wear(value).catch(console.error); else if (key !== 'blood') game.sound.mix();
   },
   // com as configurações abertas o som toca mesmo na pausa, para ouvir o volume escolhido
   configuring(open) { game.sound.setPaused(!open && game.paused); },
@@ -737,5 +738,7 @@ const asked = Number(new URLSearchParams(location.search).get('seed'));
 r.resize();
 newWorld(asked || anySeed());
 shape = shapeOf(game.w);
+// o menu só aparece já vestido; se o tema não carregar, fica o visual azul
+await wear(settings.theme).catch((err) => { console.error(err); return wear('legacy'); });
 title();
 requestAnimationFrame(frame);

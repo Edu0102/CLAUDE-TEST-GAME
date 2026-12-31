@@ -52,6 +52,7 @@ const study = ([id, r]) => {
 };
 
 export const CHAPTERS = [
+  { name: 'Clãs', icon: 'pact', entries: HOUSES.map((c) => ({ icon: c.id, name: c.name, text: c.about })) },
   { name: 'Tropas', icon: 'axe', entries: Object.entries(UNITS).map(troop) },
   {
     name: 'Construções', icon: 'town', entries: [
