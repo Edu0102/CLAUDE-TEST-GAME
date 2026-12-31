@@ -101,7 +101,7 @@ Cada tropa ganha experiência. O próprio desenho mostra o nível, e cada uma sa
 
 Ao virar veterana, a tropa ganha nome e apelido, como Ulf Quebra-Escudos. Clique só nela para ver.
 
-O abate conta para quem dá o golpe final; tomar cidades e derrubar torres não conta. Drakkars não ganham nível. Tropas feridas se curam perto das suas cidades, então vale recuar as experientes: o botão **Experientes** no painel seleciona só elas.
+O abate conta para quem dá o golpe final; tomar cidades e derrubar torres não conta. Drakkars não ganham nível. Tropas feridas se curam perto das suas cidades, então vale recuar as experientes: o botão da medalha no painel seleciona só elas.
 
 Os rivais seguem as mesmas regras. Eles recuam tropas experientes muito feridas quando há cidade deles na ilha e deixam os feridos de guarda. O treino em cidade Militar é a especialidade do rival agressivo, que usa esse foco nas cidades grandes.
 
@@ -169,6 +169,8 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Treinar o clã inteiro / relações entre os clãs / recursos / rituais | `T` / `C` / `X` / `B` |
 | Criar grupo (cada tropa fica em um só) / chamar grupo | `Shift`+`1`-`9` / `1`-`9` |
 | Câmera | Setas, borda da tela, botão do meio, minimapa |
+| Ver o nome e a explicação de um botão | Passar o mouse (no toque, segurar o dedo) |
+| Minimizar ou abrir o minimapa | Seta ao lado dele |
 | Zoom / velocidade / som / menu da partida | Roda do mouse / `V` / `M` / `O` |
 | Ir ao último alerta | `Espaço` |
 | Próxima tropa parada longe de casa | `.` |
