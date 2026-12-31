@@ -4,10 +4,10 @@ import { topHall, hallOf, menace } from './hall.js';
 // Relação entre dois clãs: 'neutral' | 'war' | 'pact'. warAt marca guerra declarada que ainda vai começar.
 // ally: o pacto é uma aliança, e cada um entra nas guerras do outro
 export const WARN = 20, TRIBUTE = 100, OFFER_TIME = 30, SURPRISE = 25, BETRAY = 40, DISHONOR = 25;
-// Danegeld: prata por uma trégua. Cada pagamento encarece o próximo do mesmo clã; no Ragnarök custa o dobro.
+// Danegeld: prata por uma trégua. Cada pagamento encarece o próximo do mesmo clã. No Ragnarök não existe.
 // clan.paid conta os pagamentos e rel.truce guarda até quando a trégua vale. Os dois só nascem no primeiro, e as partidas salvas antigas seguem valendo
-export const GELD = { cost: 200, grow: 1.5, truce: 180, doom: 2 };
-export const geld = (w, o) => Math.round((GELD.cost * GELD.grow ** (w.clans[o].paid ?? 0) * (w.doom ? GELD.doom : 1)) / 10) * 10;
+export const GELD = { cost: 200, grow: 1.5, truce: 180 };
+export const geld = (w, o) => Math.round((GELD.cost * GELD.grow ** (w.clans[o].paid ?? 0)) / 10) * 10;
 const CLANS4 = [0, 1, 2, 3];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -184,7 +184,7 @@ export function propose(w, from, to, human = false, want) {
   if (want === 'geld' || want === 'levy') {
     const payer = want === 'geld' ? from : to, m = geld(w, payer);
     if (r.state !== 'war') return 'Danegeld só se paga em guerra';
-    if (want === 'levy' && w.doom) return 'No Ragnarök ninguém aceita pagar';
+    if (w.doom) return 'No Ragnarök não há Danegeld';
     if (w.clans[payer].silver < m) return payer === from ? 'Prata insuficiente' : 'Eles não têm essa prata';
     // sem espera entre propostas: a resposta de um rival não é sorteada
     if (human) {

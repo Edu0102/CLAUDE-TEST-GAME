@@ -12,7 +12,6 @@ import { createSound } from './sound.js';
 import { onTouch } from './touch.js';
 import { HALL, victors } from './hall.js';
 import { visible } from './stealth.js';
-import { testar } from './testar.js'; // teste do Danegeld: tirar antes da main
 import { foe, relation, sealed, GELD } from './diplomacy.js';
 import { RITES, barred, cast, altarOf } from './rituals.js';
 import { STEPS, advance } from './guide.js';
@@ -157,7 +156,6 @@ const actions = {
   },
 };
 const hud = createHud(game, actions);
-testar(game, hud); // teste do Danegeld: tirar antes da main
 
 function alertAtPlace(text, x, y, color) {
   hud.toast(text, { x, y, color });

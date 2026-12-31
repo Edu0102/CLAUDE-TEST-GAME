@@ -96,15 +96,15 @@ test('Grande Salão: ninguém vende trégua ao dono, e rompê-la com ele não cu
   assert.ok(foe(w, 0, 1));
 });
 
-test('no Ragnarök custa o dobro, ninguém é cobrado e o definitivo desfaz a trégua', () => {
+test('no Ragnarök não há Danegeld, nem com um Grande Salão de pé, e ele desfaz a trégua', () => {
   const w = war();
   propose(w, 0, 1, false, 'geld');
   w.time = RAGNAROK - 0.1;
   relation(w, 0, 1).truce = w.time + 60;
   run(w, 1);
   assert.ok(foe(w, 0, 1) && !truced(w, 0, 1));
-  assert.equal(geld(w, 2), GELD.cost * GELD.doom);
-  assert.match(propose(w, 0, 1, false, 'geld'), /Ragnarök/);
+  townsOf(w, 2)[0].hall = { work: 0, hold: HALL.hold };
+  for (const kind of ['geld', 'levy']) assert.match(propose(w, 0, 1, false, kind), /Ragnarök/);
 });
 
 test('rival perdendo oferece prata ao jogador; rival ganhando cobra', () => {

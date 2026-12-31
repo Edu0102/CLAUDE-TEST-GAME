@@ -139,11 +139,11 @@ export function createHud(game, actions) {
       ${sealed(w) ? '<p>Ragnarök: acabou o tempo dos acordos.</p>' : `<div class="row hire">
         ${war ? '' : `<button class="cmd" data-deal="war" ${soon ? 'disabled' : ''} title="A guerra começa em 20 segundos">${img('war')}<span>Declarar guerra<small>${r.state === 'pact' ? r.ally || !hallOf(w, i) ? `rompe ${r.ally ? 'a aliança' : 'o pacto'}: -${BETRAY} de honra` : 'rompe o pacto, sem perder honra' : truced(w, 0, i) && !hallOf(w, i) ? `rompe a trégua: -${BETRAY} de honra` : 'aviso de 20 s'}</small></span></button>`}
         <button class="cmd" data-deal="talk" ${r.state === 'pact' || soon ? 'disabled' : ''} title="${war ? 'Encerra a guerra' : 'Comércio e não agressão'}">${img('pact')}<span>${war ? 'Propor paz' : 'Propor pacto'}<small>${war ? 'volta a neutro' : 'abre o comércio'}</small></span></button>
-        ${war ? geldButton('geld', 'Pagar Danegeld', 0) + geldButton('levy', 'Cobrar Danegeld', i) : `<button class="cmd" data-deal="ally" ${r.ally || soon ? 'disabled' : ''} title="Cada um entra nas guerras do outro, 20 segundos depois. Só um aliado por clã">${img('ally')}<span>Propor aliança<small>${hallOf(w, i) || hallOf(w, 0) ? 'vencem juntos pelo Salão' : 'um na guerra do outro'}</small></span></button>`}
+        ${war ? w.doom ? '' : geldButton('geld', 'Pagar Danegeld', 0) + geldButton('levy', 'Cobrar Danegeld', i) : `<button class="cmd" data-deal="ally" ${r.ally || soon ? 'disabled' : ''} title="Cada um entra nas guerras do outro, 20 segundos depois. Só um aliado por clã">${img('ally')}<span>Propor aliança<small>${hallOf(w, i) || hallOf(w, 0) ? 'vencem juntos pelo Salão' : 'um na guerra do outro'}</small></span></button>`}
         <button class="cmd" data-deal="gift" title="Melhora a opinião do clã sobre você">${img('tribute')}<span>Enviar tributo<small>${TRIBUTE} prata</small></span></button></div>`}`;
   }
 
-  const geldButton = (deal, name, payer) => `<button class="cmd ${game.w.clans[payer].silver < geld(game.w, payer) || (payer && game.w.doom) ? 'off' : ''}" data-deal="${deal}" title="Trégua de ${GELD.truce / 60} minutos. Cada pagamento encarece o próximo">${img('tribute')}<span>${name}<small>${geld(game.w, payer)} prata</small></span></button>`;
+  const geldButton = (deal, name, payer) => `<button class="cmd ${game.w.clans[payer].silver < geld(game.w, payer) ? 'off' : ''}" data-deal="${deal}" title="Trégua de ${GELD.truce / 60} minutos. Cada pagamento encarece o próximo">${img('tribute')}<span>${name}<small>${geld(game.w, payer)} prata</small></span></button>`;
 
   const sheetHead = (t) => `<div class="row head"><h2>${t}</h2><button data-close="1" aria-label="Fechar" title="Fechar (Esc)">✕</button></div>`;
 
