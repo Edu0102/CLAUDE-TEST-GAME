@@ -1,11 +1,11 @@
 import { CLANS, W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES, spaceOf, fitting } from './config.js';
-import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, costOf, gap, seats, lengthen } from './sim.js';
+import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, orderStop, alive, costOf, gap, seats, lengthen } from './sim.js';
 import { foe, others, wars, pacts, allyOf, leader, relation, declareWar, propose, willing, sealed, truced, geld, DISHONOR } from './diplomacy.js';
 import { visible } from './stealth.js';
 import { manage, missing, refuses, priceToBuy, buy, have, locked } from './economy.js';
 import { topHall, hallOf, menace, raiseHall } from './hall.js';
 import { build, nextTower, towersOf, ALTAR } from './towers.js';
-import { FIRE } from './fire.js';
+import { FIRE, wooded, orderBurn } from './fire.js';
 import { orderRaid, flee, standing, housesOf, PLUNDER } from './plunder.js';
 import { RITES, FAITH, altarOf, barred, cast, offerFood } from './rituals.js';
 
@@ -27,7 +27,7 @@ const GRACE = 360; // segundos sem desembarcar na ilha natal dos outros
 export const COUNTER = { dane: 'bow', shield: 'spear', skadi: 'axe' };
 for (const [k, u] of Object.entries(UNITS)) if (u.beats) COUNTER[u.beats] = k;
 const GELD_REST = 90; // segundos entre propostas de Danegeld do mesmo clã
-const EMBERS = 60; // madeira a partir da qual os arqueiros usam flechas incendiárias
+const EMBERS = 30; // madeira a partir da qual os arqueiros e a Guarda Skadi usam flechas incendiárias
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export function think(w, me) {
@@ -50,8 +50,11 @@ export function think(w, me) {
     const want = raids.some(([r]) => r === t) ? 'def' : t.level < st.ecoUntil ? 'eco' : st.focus;
     if (t.focus !== want) setFocus(t, want);
   }
+  // o fogo para a contagem do Grande Salão: quem não está lutando o apaga mesmo sob ataque
+  const hearth = towns.find((t) => t.hall && t.fire > 0);
+  const crew = hearth ? douse(w, hearth, troops.filter((u) => !u.target && !(u.blaze > 0) && (!u.order || u.order.defend || u.order.guard || u.order.douse))) : [];
   for (const [t, f] of raids) {
-    const guard = troops.filter((u) => u.region === t.region && (!u.order || dist(u, t) < 16) && u.order?.type !== 'board' && u.order?.type !== 'raid' && !u.order?.defend && !u.order?.rest);
+    const guard = troops.filter((u) => u.region === t.region && (!u.order || dist(u, t) < 16) && u.order?.type !== 'board' && u.order?.type !== 'raid' && u.order?.type !== 'burn' && !u.order?.defend && !u.order?.rest && !crew.includes(u));
     if (!guard.length) continue;
     orderMove(w, guard, f[0].x, f[0].y, { attack: true });
     for (const u of guard) if (u.order) u.order.defend = true;
@@ -67,13 +70,13 @@ export function think(w, me) {
   }
 
   const lit = have(w, me, 'timber') >= EMBERS;
-  for (const u of troops) if (u.type === 'bow') u.torch = lit;
+  for (const u of troops) if (u.type === 'bow' || u.type === 'skadi') u.torch = lit;
   // sem inimigos por perto, até quatro tropas paradas vão apagar o fogo
   for (const t of [...towns, ...w.towers.filter((o) => o.owner === me)]) {
-    if (!t.fire || raids.some(([r]) => r === (t.town ?? t))) continue;
-    const near = troops.filter((u) => u.region === t.region && !u.order && dist(u, t) < 20).sort((a, b) => dist(a, t) - dist(b, t)).slice(0, 4);
-    orderMove(w, near.filter((u) => gap(u, t) > FIRE.near), t.x, t.y + 2);
+    if (t.fire && t !== hearth && !raids.some(([r]) => r === (t.town ?? t))) douse(w, t, troops.filter((u) => !u.order));
   }
+  smokeOut(w, me, troops, foes, fog);
+  burnShips(w, me, troops, foes);
 
   seafare(w, me, st, towns, mine, foes, fog);
   keepHall(w, me, troops);
@@ -109,6 +112,57 @@ export function think(w, me) {
   }
   orderAttack(w, plan.group, plan.target);
   w.events.push({ type: 'warn', clan: me, town: plan.target });
+}
+
+// Manda até quatro das tropas livres mais próximas para junto da construção em chamas e as devolve
+function douse(w, t, free) {
+  const crew = free.filter((u) => u.region === t.region && dist(u, t) < 20).sort((a, b) => dist(a, t) - dist(b, t)).slice(0, 4);
+  const busy = crew.filter((u) => !u.order?.douse), far = busy.filter((u) => gap(u, t) > FIRE.near);
+  orderStop(busy.filter((u) => u.order && !far.includes(u)));
+  orderMove(w, far, t.x, t.y + 2);
+  for (const u of far) if (u.order) u.order.douse = true;
+  return crew;
+}
+
+// Emboscada: segundos em que o clã se lembra dela, até onde os arqueiros vão, a que distância a mata precisa estar das tropas do clã
+// e até onde, do último lugar em que foi visto, um inimigo que sumiu pode ter entrado na mata
+const LAIR = { lasts: 20, reach: 12, clear: 3, step: 4 };
+
+// Acende a mata de onde feriram o clã, ou onde um inimigo à vista sumiu. Só usa o que o clã viu, nunca a posição de quem se esconde
+function smokeOut(w, me, troops, foes, fog) {
+  const clan = w.clans[me], tile = (p) => Math.floor(p.y) * W + Math.floor(p.x), men = foes.filter((f) => f.type !== 'ship' && f.owner !== NEUTRAL);
+  const nearest = ({ x, y }) => {
+    let best = null;
+    for (let dy = -LAIR.step; dy <= LAIR.step; dy++) for (let dx = -LAIR.step; dx <= LAIR.step; dx++) {
+      const p = { x: Math.floor(x) + dx + 0.5, y: Math.floor(y) + dy + 0.5 }, d = dist(p, { x, y });
+      if (d <= LAIR.step && !(d >= best?.d) && wooded(w, tile(p)) && (!fog || fog.sees(p.x, p.y))) best = { ...p, d };
+    }
+    return best;
+  };
+  const bites = men.filter((f) => wooded(w, tile(f)) && w.time - f.struck < 4 && troops.some((u) => u.hitBy === f.owner && w.time - u.hurt < 4 && dist(u, f) < UNITS[f.type].range + 2));
+  const gone = (clan.seen ?? []).filter(({ u, x, y }) => alive(u) && foe(w, me, u.owner) && !men.includes(u) && (!fog || fog.sees(x, y))).map(nearest).filter(Boolean);
+  clan.seen = men.map((u) => ({ u, x: u.x, y: u.y }));
+  clan.lairs = [...(clan.lairs ?? []), ...[...bites, ...gone].map(({ x, y }) => ({ x, y, until: w.time + LAIR.lasts }))].filter((l) => l.until > w.time && wooded(w, tile(l)));
+  if (troops.some((u) => u.order?.type === 'burn')) return;
+  for (const l of clan.lairs) {
+    if (w.trees.some((t) => dist(t, l) < 6) || troops.some((u) => dist(u, l) <= LAIR.clear)) continue;
+    const bows = troops.filter((u) => u.type === 'bow' && u.torch && u.region === w.map.region[tile(l)] && dist(u, l) < LAIR.reach && !u.order?.rest && !['board', 'raid', 'later'].includes(u.order?.type))
+      .sort((a, b) => dist(a, l) - dist(b, l)).slice(0, 3), before = bows.map((u) => u.order);
+    if (!bows.length || orderBurn(w, bows, Math.floor(l.x), Math.floor(l.y))) continue;
+    bows.forEach((u, i) => { if (before[i]) u.queue = [before[i]]; }); // depois da mata, voltam ao que faziam
+    return;
+  }
+}
+
+// A Guarda Skadi mira os drakkars que ainda não ardem: primeiro o que leva prata, à vista no convés, depois o mais próximo
+function burnShips(w, me, troops, foes) {
+  const ships = foes.filter((f) => f.type === 'ship' && !(f.fire > 0));
+  for (const u of troops) {
+    const hunting = u.order?.type === 'attack' && u.order.target.type === 'ship';
+    if (u.type !== 'skadi' || (u.order && !hunting && !u.order.defend && !u.order.guard)) continue;
+    const [prey] = w.weather.type === 'rain' || !u.torch ? [] : ships.filter((s) => gap(u, s) <= UNITS.skadi.range).sort((a, b) => !!b.loot - !!a.loot || gap(u, a) - gap(u, b));
+    if (prey) { if (u.order?.target !== prey) orderAttack(w, [u], prey); } else if (hunting) orderStop([u]);
+  }
 }
 
 // O dono manda para junto do Grande Salão quem está parado; o aliado, metade
