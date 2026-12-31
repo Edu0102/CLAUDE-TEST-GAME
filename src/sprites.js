@@ -1430,12 +1430,12 @@ Object.assign(ICONS, {
   },
   legacy(b) { b.rect(1, 2, 14, 12, '#1f2a40'); b.rect(1, 2, 14, 2, '#46587a'); b.rect(1, 12, 14, 2, '#8a5a34'); b.rect(4, 6, 8, 3, GOLD[3]); }, // o painel azul
 });
-// o elmo do ícone do jarl, no tamanho do minimapa
-export const miniJarl = () => memo('mini jarl', () => {
-  const b = new Pix(9, 8);
-  b.art(1, 1, ['..HGh..', '.HHGhh.', 'HHHGhhh', 'GGGGGGG', 'HH.G.hh', '.H.G.h.'], { H: STEEL[4], h: STEEL[2], G: GOLD[3] });
+// o estandarte do jarl no minimapa; o pé do mastro marca o lugar
+export const jarlFlag = (o) => memo('jarl flag' + o, () => {
+  const c = clanRamp(o), b = new Pix(10, 12);
+  b.art(1, 1, ['G.......', 'PLLLLLLL', 'PCCCCCC.', 'PCCCCC..', 'PCCCCCC.', 'PGGGGGGG', 'P.......', 'P.......', 'P.......', 'P.......'], { G: GOLD[3], P: CREAM[4], L: c[3], C: c[2] });
   b.outline();
-  return b.sprite(4, 4);
+  return b.sprite(1, 10);
 });
 export function iconSprite(name) {
   return memo('icon ' + name, () => {

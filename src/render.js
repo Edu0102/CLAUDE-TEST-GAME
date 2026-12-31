@@ -883,9 +883,9 @@ export function createRenderer(canvas, overlay) {
       m.fillRect(t.tx - 2, t.ty - 2, 5, 5);
     }
     for (const t of towers()) if (t.level) { m.fillStyle = '#10182a'; m.fillRect(t.tx - 1, t.ty - 1, 4, 4); m.fillStyle = clanOf(t.owner).color; m.fillRect(t.tx, t.ty, 2, 2); }
-    // só o jarl do jogador; a bordo, o elmo segue o drakkar
+    // só o jarl do jogador; a bordo, a bandeira segue o drakkar
     const j = jarlOf(world, 0), at = j?.aboard || j;
-    if (at) { const s = art.miniJarl(); m.drawImage(s.canvas, (at.x | 0) - 4, (at.y | 0) - 4); }
+    if (at) { const s = art.jarlFlag(0); m.drawImage(s.canvas, (at.x | 0) - s.ax, (at.y | 0) - s.ay); }
     m.strokeStyle = '#ff5b45';
     for (const p of pings) { const r = 3 + ((time * 9) % 9); m.strokeRect(Math.round(p.x - r) + 0.5, Math.round(p.y - r) + 0.5, Math.round(r * 2), Math.round(r * 2)); }
     m.strokeStyle = '#fff6dc';
