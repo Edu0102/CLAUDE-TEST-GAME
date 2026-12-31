@@ -23,6 +23,12 @@ Abra http://localhost:5173.
 
 O botão **Dicionário**, no menu, explica tropas, construções, rituais, recursos com as pesquisas e mecânicas. Nomes e números vêm das tabelas do jogo (`src/dicionario.js`), então mudam junto com elas.
 
+## Idiomas
+
+Português e inglês. O jogo abre no idioma do aparelho (qualquer um que não seja português abre em inglês), e a escolha fica em **Configurações**. Trocar no meio da partida salva e volta ao menu; é só **Continuar**.
+
+Todo texto novo leva as duas versões lado a lado, com `tr('português', 'inglês')` (`src/lang.js`); no `index.html`, o atributo `title` ganha um `data-en-title`, e assim por diante.
+
 ## Partidas salvas
 
 O jogo salva sozinho a cada 5 segundos, ao abrir o menu da partida e ao sair, e o menu mostra **Continuar**. Vencer, perder ou zarpar de novo apaga essa partida. No menu da partida (`O`) há mais 3 espaços para salvar à mão; esses só mudam quando você salva por cima.

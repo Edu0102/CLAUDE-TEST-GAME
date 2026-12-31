@@ -1,6 +1,7 @@
 import { DT } from './config.js';
 import { missing, pay } from './economy.js';
 import { allyOf } from './diplomacy.js';
+import { tr } from './lang.js';
 
 // Grande Salão: obra de uma Fortaleza, à vista de todos. Pronto e de pé por `hold` segundos sem fogo, dá a vitória ao dono e ao aliado dele.
 // town.hall: null ou { work, hold }, os segundos que faltam na obra e, depois dela, na contagem
@@ -20,9 +21,9 @@ export const victors = (w) => (w.winner === null ? [] : [w.winner, allyOf(w, w.w
 
 // Devolve null ou um aviso para o jogador
 export function raiseHall(w, t) {
-  if (t.level < 3) return 'O Grande Salão pede uma Fortaleza';
-  if (hallOf(w, t.owner)) return 'Seu clã já tem um Grande Salão';
-  if (missing(w, t.owner, HALL.cost).length) return 'Recursos insuficientes';
+  if (t.level < 3) return tr('O Grande Salão pede uma Fortaleza', 'The Great Hall needs a Fortress');
+  if (hallOf(w, t.owner)) return tr('Seu clã já tem um Grande Salão', 'Your clan already has a Great Hall');
+  if (missing(w, t.owner, HALL.cost).length) return tr('Recursos insuficientes', 'Not enough resources');
   pay(w, t.owner, HALL.cost);
   t.hall = { work: HALL.time, hold: HALL.hold };
   w.events.push({ type: 'hall', now: 'work', x: t.x, y: t.y, town: t, owner: t.owner });
