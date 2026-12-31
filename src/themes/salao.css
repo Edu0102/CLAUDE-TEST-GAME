@@ -1,0 +1,17 @@
+@import url(base.css);
+body {
+  --ink: #1b0f12; --slate: #40281e; --slate-2: #5d3a25; --edge: #ae7a44; --timber: #855430; --hover: #81532f; --toast: rgba(47, 29, 23, .95);
+  --bone: #f3e6c8; --dim: #d3b78e; --gold: #f3c95c; --bad: #ff9a78; --on: #2b150c; --faint: #9a7d63; --rule: #5c3622; --focus: #ffe7a6; --key-ink: #f3c95c;
+  --title: 'Titulo Almendra', serif;
+}
+body.ragnarok {
+  --ink: #0b0708; --slate: #201615; --slate-2: #352827; --edge: #62504c; --timber: #a82c14; --hover: #52332a; --toast: rgba(22, 14, 14, .96);
+  --bone: #fbe9d3; --dim: #d6a78d; --gold: #ffb13d; --bad: #ffd36b; --on: #2a0a05; --faint: #8a6a5e; --rule: #4a2019; --focus: #ffe9a3; --key-ink: #ffb13d;
+}
+#screen, .box::backdrop { background: rgba(24, 13, 10, .6); }
+.ragnarok #screen, .ragnarok .box::backdrop { background: rgba(26, 6, 5, .68); }
+#card h1, #card .big, #config .big { font-size: 21px; line-height: 24px; }
+#panel h2, #sheet h2 { font-size: 21px; line-height: 24px; }
+#card legend { font-size: 18px; line-height: 19px; }
+#card .modes b { font-size: 20px; line-height: 23px; }
+.houses b { color: color-mix(in srgb, var(--c), white 58%); }

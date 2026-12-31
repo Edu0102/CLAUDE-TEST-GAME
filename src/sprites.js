@@ -1302,6 +1302,8 @@ function shipPix(type, c, frame, long) {
 // ---------------------------------------------------------------- ícones 16x16
 const speaker = (b) => { b.rect(2, 6, 3, 5, STEEL[2]); b.poly([[5, 6], [9, 2], [9, 14], [5, 10]], (x) => STEEL[x < 7 ? 3 : 4]); };
 const blade = (b, x0, y0, x1, y1) => { b.line(x0, y0, x1, y1, STEEL[4]); b.line(x0 + 1, y0, x1 + 1, y1, STEEL[2]); };
+// machado de meia-lua, com o punho enrolado em couro vermelho
+const AXE = ['..........wd.ee.', '..........wdmle.', '.........kkkmle.', '.........kkkmle.', '........wdkkmle.', '.......wd...mle.', '.......wd....ee.', '......wd........', '.....wd.........', '....rR..........', '....rR..........', '...rR...........', '..wd............', '..wd............'];
 const ICONS = {
   silver(b) {
     b.ell(7.5, 8.5, 6.4, 6.4, STEEL[0]); b.ell(7.5, 7.5, 6.4, 6.4, STEEL[1]); b.ell(7.5, 7.5, 5.4, 5.4, (x, y) => STEEL[x + y < 13 ? 4 : 3]);
@@ -1329,9 +1331,10 @@ const ICONS = {
   timber(b) { for (const [x, y] of [[4, 11], [11, 11], [7.5, 5]]) b.stamp((t) => { t.ell(x, y, 3.2, 3.2, WOOD[2]); t.ell(x, y, 2.3, 2.3, THATCH[4]); t.ell(x, y, 1.2, 1.2, THATCH[2]); t.set(x, y, WOOD[1]); }); },
   fertile(b) { b.poly([[1, 11], [15, 11], [15, 15], [1, 15]], (x, y) => EARTH[y % 2 ? 3 : 1]); for (const [x, h] of [[3, 7], [12, 7], [7, 10]]) { b.rect(x, 11 - h, 1, h, LEAF[4]); b.rect(x - 1, 11 - h, 3, 4, GOLD[3]); b.set(x, 10 - h, GOLD[4]); b.set(x + 1, 12 - h, GOLD[1]); b.set(x - 1, 14 - h, GOLD[1]); b.set(x + 1, 9, LEAF[4]); b.set(x - 1, 8, LEAF[4]); } },
   mine(b) { b.stamp((t) => t.ell(7.5, 12, 6.5, 2.5, STONE[1])); for (const [x, h] of [[3, 7], [11, 8], [7, 12]]) gems(b, x, 13, h, ORE); },
-  war(b) {
-    b.ell(7.5, 7.5, 7, 7, '#7d2430'); b.ell(7.5, 7.5, 5.8, 5.8, '#c9412f');
-    b.stamp((t) => { for (const s of [1, -1]) { const X = (v) => (s > 0 ? v : 15 - v); t.line(X(3), 13, X(12), 4, WOOD[4]); t.poly([[X(9), 3], [X(12), 1], [X(14), 4], [X(12), 7]], STEEL[s > 0 ? 4 : 3]); } });
+  war(b) { // dois machados cruzados; o de trás é o espelho, um tom mais escuro
+    const key = (n) => ({ w: WOOD[4 - n], d: WOOD[2 - n], k: STEEL[1 - n], m: STEEL[2 - n], l: STEEL[3 - n], e: STEEL[4 - n], r: FIRE[1], R: FIRE[0] });
+    b.over((t) => { t.art(0, 1, AXE, key(1)); t.flip(); });
+    b.over((t) => t.art(0, 1, AXE, key(0)));
   },
   neutral(b) { b.ell(7.5, 7.5, 6.8, 6.8, WOOD[1]); b.ell(7.5, 7.5, 5.6, 5.6, (x, y) => CREAM[x % 4 === 3 ? 1 : x + y < 14 ? 3 : 2]); b.ell(7.5, 7.5, 2.2, 2.2, STEEL[1]); b.rect(7, 6, 2, 2, STEEL[4]); },
   pact(b) { // dois aros de juramento entrelaçados
@@ -1389,6 +1392,24 @@ const ICONS = {
   menu(b) { for (const y of [2, 7, 12]) { b.rect(2, y, 12, 2, CREAM[3]); b.rect(2, y + 1, 12, 1, CREAM[1]); } },
   pause(b) { for (const x of [3, 9]) { b.rect(x, 2, 4, 12, CREAM[3]); b.rect(x + 3, 2, 1, 12, CREAM[1]); } },
 };
+// ícones dos temas da interface
+Object.assign(ICONS, {
+  salao(b) { // cabeça de dragão entalhada
+    b.art(0, 1, ['..www.....', '.wd.ww..www...', '.w..wwwwwwww..', '..d.wwkkwwwwww', '....wwwwwwwwwd', '...wwwdddddddd', '...wwwd.r.....', '...wwwwwrrr...', '...wwwwwwwwd..', '...wwwddddd...', '..wwwd........', '..wwwd........', '.gggggg.......', '.wwwwwd.......'], { w: WOOD[4], d: WOOD[2], k: INK, r: FIRE[1], g: GOLD[3] });
+  },
+  runas(b) { // pedra com uma runa em ocre
+    b.poly([[4, 2], [8, 1], [12, 3], [13, 13], [2, 13], [3, 5]], (x, y) => STONE[x + y < 10 ? 4 : x > 10 ? 1 : 3]);
+    b.rect(7, 3, 2, 9, FIRE[0]); b.line(9, 6, 11, 4, FIRE[0]); b.line(9, 9, 11, 7, FIRE[0]);
+    b.rect(1, 13, 13, 2, LEAF[1]);
+  },
+  tapecaria(b) { // bandeira de linho bordada, presa na vara
+    b.rect(1, 1, 14, 2, (x, y) => WOOD[y === 1 ? 4 : 2]);
+    b.rect(3, 3, 10, 9, CREAM[3]); b.rect(3, 3, 10, 1, FIRE[0]); b.rect(3, 11, 10, 1, FIRE[0]);
+    for (const x of [3, 6, 9, 12]) b.rect(x, 12, 1, 2, CREAM[2]);
+    b.poly([[8, 5], [10, 7], [8, 9], [6, 7]], SLATE[1]); b.set(8, 7, GOLD[3]);
+  },
+  legacy(b) { b.rect(1, 2, 14, 12, '#1f2a40'); b.rect(1, 2, 14, 2, '#46587a'); b.rect(1, 12, 14, 2, '#8a5a34'); b.rect(4, 6, 8, 3, GOLD[3]); }, // o painel azul
+});
 export function iconSprite(name) {
   return memo('icon ' + name, () => {
     const b = new Pix(16, 16);
@@ -1456,6 +1477,14 @@ const RAILS = [ // cor da moldura por (x, linha): 0 e 1 em cima, 2 e 3 embaixo
   (x, r) => STONE[(x + (r > 1 ? 4 : 0)) % 9 === 0 ? 1 : [4, 3, 3, 1][r] - (r % 3 && rnd((x + (r > 1 ? 4 : 0)) / 9, r) > 0.6 ? 1 : 0)],
   (x, r) => [GOLD[x % 7 === 3 ? 4 : 3], STONE[x % 12 ? 1 : 0], STONE[x % 12 ? 2 : 0], GOLD[1]][r],
 ];
+// o tema da interface pode recolorir a moldura: cada cor vira um tom da rampa dele, pela claridade
+let railRamp = null;
+export function tintRails(ramp = null) { railRamp = ramp; clearSprites(); }
+const railTint = (c, base) => {
+  if (!railRamp) return c;
+  const n = parseInt(c.slice(1), 16), lit = ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 2550;
+  return railRamp[clamp(Math.floor(lit * 6.5) - base, 0, 4)];
+};
 const BED = [ // fundo da calha vazia
   (x, y) => WOOD[y === 8 && x % 4 < 2 ? 2 : 1],
   (x, y) => WOOD[y === 8 ? 1 : 0],
@@ -1482,9 +1511,9 @@ export function cityBarSprite(kind, level, fill) {
   return memo(`barra ${kind}${level},${n}`, () => {
     const b = new Pix(128, 16), x0 = 18, y0 = 5, grow = kind === 'grow', train = kind === 'train';
     const ink = train ? GOLD.slice(1) : grow ? [SEA[3], SEA[4], SEA[5], FOAM] : n < w / 3 ? [WOOD[1], ...FIRE] : [LEAF[1], LEAF[3], LEAF[4], mix(LEAF[4], GOLD[4], 0.6)];
-    for (let r = 0; r < 4; r++) b.rect(10, [2, 3, 12, 13][r], 113, 1, (x) => RAILS[level](x, r));
-    b.rect(10, 4, 113, 8, (x) => RAILS[level](x, x === 17 ? 3 : 2)); // o batente, onde o ícone se apoia
-    b.rect(x0, y0, w, 7, BED[level]); b.rect(x0, y0 - 1, w, 1, INK);
+    for (let r = 0; r < 4; r++) b.rect(10, [2, 3, 12, 13][r], 113, 1, (x) => railTint(RAILS[level](x, r), 0));
+    b.rect(10, 4, 113, 8, (x) => railTint(RAILS[level](x, x === 17 ? 3 : 2), 0)); // o batente, onde o ícone se apoia
+    b.rect(x0, y0, w, 7, (x, y) => railTint(BED[level](x, y), 1)); b.rect(x0, y0 - 1, w, 1, INK);
     const rune = (x, y) => level === 3 && RUNES[((x - x0) / 9 | 0) % 4][y - 6]?.[(x - x0) % 9 - 3] === '#';
     b.rect(x0, y0, w, 7, (x, y) => (rune(x, y) ? SLATE[2] : null));
     b.rect(x0, y0, n, 7, (x, y) => {
@@ -2025,3 +2054,6 @@ export function drawWater(ctx, map, view, time) {
     }
   }
 }
+
+// ferramentas de desenho, para os temas da interface
+export { Pix, rgba, clamp, bayer, rnd, GLYPH };

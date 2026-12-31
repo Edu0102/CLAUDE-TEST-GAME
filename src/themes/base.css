@@ -1,0 +1,55 @@
+@import url(fonts.css);
+/* Estrutura comum: as peles vêm de wear.js (variáveis), as cores vêm de cada tema */
+body, body.ragnarok { color: var(--bone); background: var(--ink); }
+[data-frame], button, .plate, .offer, #hint, .modes span, kbd { image-rendering: pixelated; }
+[data-frame]:not(#_#_) { background: none; border-color: transparent; box-shadow: none; border-image: var(--art) 8 fill / 8px / var(--outer) stretch; }
+#card :is(h1, legend, .big, .modes b), #config :is(h1, .big), #dict h1, .entries h2, #panel h2, #sheet h2, #sheet h3 { font-family: var(--title); font-weight: 400; }
+
+/* 9 fatias: canto de 10 px (5 pixels de desenho) */
+button:not(.toast), .plate:not([data-frame]), .offer, #hint, .modes span, kbd { background: none; box-shadow: none; border-color: transparent; border-image: var(--b) 10 fill / 10px / 0 repeat; }
+.modes legend + label ~ label span, .modes span { background: none; }
+body button { --b: var(--bt); }
+body button:hover { --b: var(--bt-h); }
+body button:active { --b: var(--bt); }
+body button.on { --b: var(--bt-on); color: var(--on); background: none; box-shadow: none; }
+body button:is(.off, :disabled) { --b: var(--bt-off); opacity: 1; color: var(--faint); cursor: default; }
+body button:is(.off, :disabled) i { opacity: .45; }
+body button:is(.off, :disabled) kbd { opacity: .55; }
+#card .big, #config .big { background: none; box-shadow: none; color: var(--on); border-image: var(--big) 10 fill / 10px / 2px repeat; }
+#card .big:hover, #config .big:hover { background: none; border-image-source: var(--big-h); }
+#card .modes span { --b: var(--mod); background: none; }
+#card .modes span:hover { --b: var(--mod-h); }
+#card .modes input:checked + span { --b: var(--mod-on); box-shadow: none; border-color: transparent; border-image-outset: 2px; }
+button:focus-visible, .modes input:focus-visible + span, .check input:focus-visible { outline: 2px dashed var(--focus) !important; outline-offset: 3px; }
+#clans button:not(:hover, .open) { border-image: none; }
+.plate:not([data-frame]), .offer, #hint { --b: var(--pl); }
+.offer, #halls button { box-shadow: -4px 0 0 var(--c); }
+kbd { border: 0; background: none; border-image: var(--key) 6 fill / 6px / 1px stretch; color: var(--key-ink); }
+
+.check input { appearance: none; background: var(--chk) 0 0 / 20px 20px no-repeat; image-rendering: pixelated; cursor: pointer; }
+.check input:checked { background-image: var(--chk-on); }
+.check input:disabled { opacity: .5; }
+.slide input { appearance: none; background: linear-gradient(var(--edge), var(--edge)) center / 100% 4px no-repeat, linear-gradient(var(--ink), var(--ink)) center / 100% 8px no-repeat; }
+.slide input::-webkit-slider-thumb { appearance: none; width: 16px; height: 24px; border: 2px solid; border-image: var(--bt-on) 10 fill / 8px / 0 stretch; }
+#sheet th, #sheet td, #card th, #card td, .study, .entries article { border-bottom-color: var(--rule); }
+.split, .kit .units { background-color: var(--rule); }
+.kit .units { background: none; border-color: var(--rule); }
+/* respiro: a moldura do menu fica a uns 16 px do conteúdo; a largura cresce junto para o texto não quebrar */
+#card { width: min(704px, 94vw / var(--ui)); padding: 32px 38px 40px; }
+.box { width: min(544px, 94vw / var(--ui)); padding: 28px 36px 36px; }
+#dict { width: min(784px, 94vw / var(--ui)); height: min(664px, 94vh / var(--ui)); }
+.cmd.on small { color: inherit; }
+#mini { outline: 2px solid var(--ink); }
+.clan::before { border-color: var(--ink); }
+.toast { color: var(--bone); }
+#logo img { max-width: 944px; }
+/* celular deitado: molduras mais justas, e a barra lateral fica só com os botões, como no visual azul */
+@media (max-height: 520px) {
+  #card { padding: 18px 28px 24px; }
+  #card .modes legend { font-size: 16px; }
+  #card .modes b { font-size: 17px; }
+  .modes span { padding-inline: 7px; column-gap: 5px; }
+  .box { padding: 18px 28px 26px; }
+  #panel { padding: 8px 16px; }
+  #nav[data-frame]:not(#_#_) { border-image: none; }
+}

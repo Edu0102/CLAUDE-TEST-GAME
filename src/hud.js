@@ -4,7 +4,7 @@ import { SLOTS } from './partida.js';
 import { wars, relation, declareWar, propose, sendTribute, answer, foe, unsettled, sealed, truced, geld, GELD, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
 import { have, yieldOf, research, researchCost, missing, refuses, priceToBuy, priceToSell, buy, sell, answerTrade, locked } from './economy.js';
 import { jobs } from './folk.js';
-import { settings, SIZES } from './settings.js';
+import { settings, SIZES, THEMES } from './settings.js';
 import { RANKS, DRILL, drills, ranksOf, nameOf } from './veterans.js';
 import { HALL, raiseHall, hallOf } from './hall.js';
 import { ALTAR, statsOf, build, towersOf, nextTower } from './towers.js';
@@ -13,7 +13,7 @@ import { FIRE, torches } from './fire.js';
 import { raiders } from './plunder.js';
 import { STEPS } from './guide.js';
 import { WEATHER } from './weather.js';
-import { iconSprite, logoSprite, townSprite, towerSprite, altarSprite, cityBarSprite } from './sprites.js';
+import { iconSprite, townSprite, towerSprite, altarSprite, cityBarSprite } from './sprites.js';
 import { CHAPTERS } from './dicionario.js';
 import { MascoteViking } from './mascote-viking.js';
 
@@ -28,7 +28,7 @@ export function createHud(game, actions) {
   // alguns ícones levam a cor do clã do jogador
   const paint = () => { url = {}; for (const el of document.querySelectorAll('i[data-icon]')) if (el.dataset.icon) el.style.backgroundImage = `url(${icon(el.dataset.icon)})`; };
   paint();
-  $('logo').innerHTML = `<img alt="Skergard" src="${logoSprite().canvas.toDataURL()}">`;
+  $('logo').innerHTML = '<img alt="Skergard">'; // o desenho vem do tema
   let key = '', guideKey = '', offerKey = '', clansKey = '', sheetKey = '', hallKey = '';
   const shop = { clan: 1, mode: 'buy', good: 'iron', lot: 20, pay: 'silver' }; // troca montada no painel de recursos
   const order = { type: 'axe', n: 5 }; // pedido montado no painel de treinamento
@@ -588,6 +588,7 @@ export function createHud(game, actions) {
     const { auto } = saves, kept = SLOTS.filter((n) => saves[n]);
     $('logo').hidden = false;
     $('top').hidden = $('nav').hidden = $('bottom').hidden = $('side').hidden = true;
+    if (auto?.w.final) document.body.classList.add('ragnarok'); // o menu acompanha a partida que espera em Continuar
     const last = localStorage.getItem('modo');
     const now = MODES[last] ? last : 'guia';
     const clan = (HOUSES.find((c) => c.id === localStorage.getItem('cla')) ?? HOUSES[0]).id;
@@ -602,8 +603,9 @@ export function createHud(game, actions) {
       go(mode(), fog.checked, house);
     };
     show(`${auto ? `<div class="row resume"><button class="big">Continuar</button><span>${about(auto)}</span></div>` : ''}
-      ${kept.length ? `<div class="row resume" role="group" aria-label="Partidas salvas">${kept.map((n) => `<button class="cmd" data-load="${n}"><b>${n}</b>${about(saves[n])}</button>`).join('')}</div>` : ''}<fieldset class="modes houses"><legend>Seu clã</legend>${HOUSES.map((c) => `<label style="--c:${c.color}"><input type="radio" name="cla" value="${c.id}" ${c.id === clan ? 'checked' : ''}><span>${img(c.id)}<b>${c.name.replace(/^Clã d[oa] /, '')}</b><small>${c.about}</small></span></label>`).join('')}</fieldset>
+      ${kept.length ? `<div class="row resume" role="group" aria-label="Partidas salvas">${kept.map((n) => `<button class="cmd" data-load="${n}"><b>${n}</b>${about(saves[n])}</button>`).join('')}</div>` : ''}<fieldset class="modes houses"><legend>Seu clã</legend>${HOUSES.map((c) => `<label style="--c:${c.color}" aria-label="${c.name}" data-hint="${c.about}"><input type="radio" name="cla" value="${c.id}" ${c.id === clan ? 'checked' : ''}><span>${img(c.id)}<b>${c.name.replace(/^Clã d[oa] /, '')}</b></span></label>`).join('')}</fieldset>
       <fieldset class="modes"><legend>Dificuldade</legend>${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="modo" value="${k}" ${k === now ? 'checked' : ''}><span>${img(m.icon)}<b>${m.name}</b></span></label>`).join('')}</fieldset>
+      <fieldset class="modes themes"><legend>Tema</legend>${Object.entries(THEMES).map(([k, n]) => `<label><input type="radio" name="tema" value="${k}" ${k === settings.theme ? 'checked' : ''}><span>${img(k)}<b>${n}</b></span></label>`).join('')}</fieldset>
       <label class="check"><input type="checkbox" name="nevoa"><span><b>Névoa de guerra</b><small data-fog></small></span></label>
       <div class="row"><button class="big" data-new="1">Zarpar</button><button class="cmd" data-dict="1">${img('book')}Dicionário</button>${CONFIG}</div>
       <details><summary>Como jogar</summary><p>Suas cidades crescem sozinhas; você escolhe o foco delas, recruta e comanda cada tropa. Vence o último clã de pé, ou quem mantiver um Grande Salão por ${HALL.hold / 60} minutos, junto com o aliado.</p><p>${img('axe')} vence ${img('bow')} vence ${img('spear')} vence ${img('axe')}</p>${['dane', 'shield', 'skadi'].map((k) => `<p>${img(k)} ${UNITS[k].hint}.</p>`).join('')}${HELP()}</details>`, auto ? () => onResume(auto) : launch);
@@ -617,7 +619,8 @@ export function createHud(game, actions) {
       fog.checked = viking || !guided && localStorage.getItem('nevoa') === '1';
       $('card').querySelector('[data-fog]').textContent = viking ? 'Sempre ligada no Viking.' : guided ? 'Desligada no Tutorial.' : 'Cada clã, inclusive os rivais, só vê o que está perto das suas tropas e cidades.';
     };
-    $('card').querySelector('.modes:not(.houses)').onchange = sync;
+    $('card').querySelector('.modes:not(.houses, .themes)').onchange = sync;
+    $('card').querySelector('.themes').onchange = (e) => actions.set('theme', e.target.value);
     fog.onchange = () => localStorage.setItem('nevoa', fog.checked ? '1' : '');
     sync();
   };

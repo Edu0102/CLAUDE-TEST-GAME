@@ -8,7 +8,7 @@ export const DEEP = 0, SHALLOW = 1, SAND = 2, GRASS = 3, FOREST = 4, ROCK = 5;
 export const NEUTRAL = -1;
 
 // devout: multiplica toda a Fé que o clã junta; quem tem começa com o altar pronto
-// id é também o nome do ritual exclusivo; about aparece na escolha do clã. A posição 0 é a do jogador
+// id é também o nome do ritual exclusivo; about aparece no dicionário e no balão da escolha do clã. A posição 0 é a do jogador
 export const CLANS = [
   { id: 'corvo', name: 'Clã do Corvo', color: '#c9412f', dark: '#7d2430', about: 'Rápido e imprevisível. As Asas do Corvo levam até 10 tropas para uma cidade sua em qualquer ilha.' },
   { id: 'lobo', name: 'Clã do Lobo', color: '#3f78c4', dark: '#27457f', style: 'agressivo', about: 'Caça em bando. O Uivo de Fenrir deixa os inimigos 30% mais lentos: bom para cercar e para fugir.' },

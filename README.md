@@ -292,6 +292,21 @@ O botão **Configurações** fica na tela inicial e no menu da partida (`O`). As
 - **Sons** e **Música:** um volume para cada. O vento e os tambores contam como música. O botão de som (`M`) continua silenciando tudo.
 - **Sangue:** desligado, somem os respingos e as manchas no chão.
 
+## Temas
+
+O visual dos menus e painéis é escolhido em **Tema**, na tela inicial, e fica guardado no aparelho.
+
+| Tema | Normal | Ragnarök |
+|---|---|---|
+| Salão | Madeira entalhada | Carbonizado, em brasa |
+| Runas | Pedra rúnica | Congelada, com as runas acesas |
+| Tapeçaria | Linho bordado | Rasgada, e o lobo engole o sol |
+| Legacy | O azul original | Vermelho |
+
+Quando a partida de **Continuar** já está no Ragnarök, a tela inicial também aparece nessa versão.
+
+Cada tema é um par de arquivos em `src/themes/`: o `.js` desenha as molduras e o `.css` dá as cores. Para criar outro, some-o também a `THEMES`, em `settings.js`, e um ícone com o mesmo nome, em `sprites.js`.
+
 ## Desenvolver
 
 `npm test` roda os testes. `node tools/simular.mjs 1 2 3` joga partidas só de IAs e mostra quem vence, para ajustar o equilíbrio; `MODO=viking` antes do comando muda a dificuldade. `node tools/duelo.mjs` põe misturas de tropas para lutar com a mesma prata e mostra quem leva vantagem. `/tools/arte.html` mostra todos os desenhos.
@@ -304,6 +319,7 @@ O botão **Configurações** fica na tela inicial e no menu da partida (`O`). As
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `mascote-viking.js` | Mascote da tela de vitória |
 | `fog.js` | O que o jogador enxerga com a névoa |
+| `themes/` | Temas da interface: `wear.js` troca o tema, `paint.js` tem as ferramentas de desenho |
 | `dicionario.js` | Verbetes do dicionário do menu |
 | `render.js`, `hud.js`, `main.js`, `touch.js` | Tela, interface, controles e gestos |
 
@@ -312,3 +328,5 @@ O botão **Configurações** fica na tela inicial e no menu da partida (`O`). As
 ## Créditos
 
 Mascote viking em pixel art: Claude (Anthropic).
+
+Fontes dos temas: Almendra e Fondamento, sob a licença OFL (textos em `src/themes/`).
