@@ -8,9 +8,9 @@ const RECRUITS = 3;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const near = (list, to) => list.toSorted((a, b) => dist(a, to) - dist(b, to))[0];
 const homeland = (w) => w.map.towns.find((t) => t.owner === 0);
-const men = (w) => w.units.filter((u) => u.owner === 0 && u.type !== 'ship' && !u.aboard);
+const men = (w) => w.units.filter((u) => u.owner === 0 && u.type !== 'ship' && u.type !== 'jarl' && !u.aboard);
 const ships = (w) => w.units.filter((u) => u.owner === 0 && u.type === 'ship');
-const recruited = (w) => Math.max(0, Math.min(RECRUITS, men(w).length + ships(w).reduce((s, u) => s + u.cargo.length, 0) - START_ARMY.length));
+const recruited = (w) => Math.max(0, Math.min(RECRUITS, men(w).length + ships(w).reduce((s, u) => s + u.cargo.filter((c) => c.type !== 'jarl').length, 0) - START_ARMY.length));
 const village = (w) => w.towns.find((t) => t.region === homeland(w).region && t.owner !== 0);
 const guards = (w, t) => (t ? w.units.filter((u) => u.owner === t.owner && dist(u, t) < 12).length : 0);
 // a aldeia livre mais perto e menos guardada; sem nenhuma, uma cidade inimiga, e só então a de quem está em paz

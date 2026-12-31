@@ -19,6 +19,8 @@ import { visible } from './stealth.js';
 import { foe, relation, sealed, GELD } from './diplomacy.js';
 import { RITES, barred, cast, altarOf } from './rituals.js';
 import { STEPS, advance } from './guide.js';
+import { JARL, jarlOf, heirIn, enthrone } from './jarl.js';
+import { nameOf } from './veterans.js';
 import { write, readAll, unpack, forget, shapeOf } from './partida.js';
 
 const $ = (id) => document.getElementById(id);
@@ -59,6 +61,15 @@ const actions = {
     const t = townsOf(game.w, 0).sort((a, b) => b.level - a.level)[0];
     actions.select([t]);
     r.center(t.x, t.y);
+  },
+  // a bordo, vai até o drakkar que o leva
+  jarl() {
+    const j = jarlOf(game.w, 0), wait = heirIn(game.w, 0);
+    if (!j) return hud.say(tr(`Seu clã está sem jarl${wait ? `: herdeiro em ${wait} s` : ''}`, `Your clan has no jarl${wait ? `: an heir in ${wait} s` : ''}`));
+    const at = j.aboard || j;
+    actions.select([at]);
+    r.center(at.x, at.y);
+    game.sound.play('select');
   },
   save(n) {
     const list = troopsSel();
@@ -447,6 +458,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyV') actions.speed();
   else if (e.code === 'KeyF') actions.army();
   else if (e.code === 'KeyH') actions.capital();
+  else if (e.code === 'KeyJ') actions.jarl();
   else if (e.code === 'Period') actions.idle();
   else if (e.code === 'Space') {
     e.preventDefault();
@@ -586,6 +598,12 @@ function onEvent(e) {
       fell: tr(`${whose} caiu${sealed(w) ? '. O Ragnarök volta a pôr todos em guerra' : ''}`, `${whose} has fallen${sealed(w) ? '. Ragnarök puts everyone back at war' : ''}`),
     }[e.now], at);
     sound.play(e.now === 'fell' ? (mine ? 'lost' : 'capture') : mine ? 'levelup' : 'horn');
+  } else if (e.type === 'jarl') {
+    const { owner } = e.unit, name = nameOf(w, e.unit), dead = e.now === 'dead';
+    // a morte e o herdeiro de um rival todos sabem, mas não onde
+    if (owner) hud.toast(dead ? tr(`O jarl do ${clanOf(owner).name} caiu`, `The jarl of the ${clanOf(owner).name} has fallen`) : tr(`O ${clanOf(owner).name} tem um novo jarl`, `The ${clanOf(owner).name} has a new jarl`), { color: clanOf(owner).color });
+    else if (dead) { alertAtPlace(tr(`Seu jarl, ${name}, caiu: o herdeiro assume em ${JARL.heir / 60} minutos`, `Your jarl, ${name}, has fallen: an heir takes over in ${JARL.heir / 60} minutes`), e.x, e.y, '#ff5b45'); sound.play('lost'); }
+    else { hud.toast(tr(`${name} é o seu novo jarl`, `${name} is your new jarl`), { x: e.x, y: e.y, color: '#f0c463' }); sound.play('levelup'); }
   } else if (e.type === 'weather') {
     hud.toast(e.now === 'clear' ? tr('O tempo abriu', 'The skies have cleared') : `${WEATHER[e.now].name}: ${WEATHER[e.now].hint}`, { color: '#9cc7e6' });
   } else if (e.type === 'truce') {
@@ -652,6 +670,7 @@ async function save(slot) {
 const showSlots = () => readAll(shape).then((saves) => { if (game.paused) hud.slots(saves); }).catch(console.error);
 function resume(saved) {
   const { w, house, groups, speed, frozen, at } = unpack(saved);
+  enthrone(w);
   dress(house);
   enter(w);
   Object.assign(game, { groups, speed });

@@ -41,8 +41,11 @@ export const UNITS = {
   // sand: em outra ilha, só acerta quem está pisando na areia. O alcance cobre o canal entre quase todas as ilhas vizinhas
   // draw: segundos puxando o arco antes de cada tiro
   skadi: { name: tr('Guarda Skadi', 'Skadi Guard'), short: 'Skadi', plural: tr('Guardas Skadi', 'Skadi Guards'), hp: 90, dmg: 32, range: 14, sight: 15, speed: 1.7, cd: 2.4, draw: 0.9, cost: 125, size: 2, train: 16, beats: null, needs: 'longbows', sand: true, hint: tr('Alcance enorme. Em outra ilha, só acerta quem está na areia. Com o Fogo ligado, queima drakkars', 'Huge range. On another island, only hits targets on the sand. With Fire on, it burns longships') },
+  // sem custo: não se recruta (src/jarl.js)
+  jarl: { name: 'Jarl', plural: 'Jarls', hp: 116, dmg: 9, range: 1.1, speed: 2.1, cd: 0.9, size: 0, beats: null, hint: tr('Lidera as tropas em volta', 'Leads the troops around him') },
   ship: { name: tr('Drakkar', 'Longship'), plural: tr('Drakkars', 'Longships'), hp: 240, dmg: 8, range: 5.5, speed: 4, cd: 1.1, cost: 90, train: 14, cap: 10, longer: { timber: 5 } },
 };
+export const HIRES = Object.entries(UNITS).filter(([, u]) => u.cost); // as que se recrutam
 // espaços que a tropa ocupa, no limite do clã e a bordo
 export const sizeOf = (type) => UNITS[type].size ?? 1;
 export const spaceOf = (units) => units.reduce((s, u) => s + sizeOf(u.type), 0);

@@ -26,7 +26,7 @@
   const clamp = (v, n) => Math.max(0, Math.min(n - 1, v));
   const range = (n) => [...Array(n).keys()];
   const views = {
-    tropas: () => ['axe', 'spear', 'bow', 'dane', 'shield', 'skadi'].flatMap((t) => [...frames.map((f) => big(6, S.unitSprite(t, 0, f))), ...(t === 'skadi' ? ['draw1', 'draw2', 'loose'].map((f) => big(6, S.unitSprite(t, 0, f))) : []), big(6, S.unitSprite(t, 1, 'idle', true)), ...owners.map((o) => big(2, S.unitSprite(t, o, 'idle')))]),
+    tropas: () => ['axe', 'spear', 'bow', 'dane', 'shield', 'skadi', 'jarl'].flatMap((t) => [...frames.map((f) => big(6, S.unitSprite(t, 0, f))), ...(t === 'skadi' ? ['draw1', 'draw2', 'loose'].map((f) => big(6, S.unitSprite(t, 0, f))) : []), big(6, S.unitSprite(t, 1, 'idle', true)), ...owners.map((o) => big(2, S.unitSprite(t, o, 'idle')))]),
     guia: () => [...['down', 'up', 'left', 'right'].map((d) => big(6, S.pointerSprite(d))), ...[['select', false], ['order', false], ['select', true]].flatMap(([a, t]) => [false, true].map((p) => big(6, S.gestureSprite(a, t, p))))],
     veteranos: () => ['axe', 'spear', 'bow', 'dane', 'shield', 'skadi'].flatMap((t) => [[0, 0], [1, 0], [1, 13], [1, 26], [2, 0], [2, 13], [2, 26]].map(([rank, look]) => big(5, S.unitSprite(t, 0, q.get('f') ?? 'idle', false, rank, look)))),
     navios: () => [...frames.map((f) => big(4, S.unitSprite('ship', 0, f))), ...owners.map((o) => big(3, S.unitSprite('ship', o, 'idle', o % 2))), ...[0, 1, 2, 3].map((n) => big(3, S.unitSprite('ship', 0, 'idle', false, n)))],
@@ -50,7 +50,7 @@
     }), big(6, S.iconSprite('fire')), big(1, S.iconSprite('fire'))],
     casas: () => [...range(4).flatMap((l) => range(4).map((v) => big(3, S.houseSprite(v, l)))), ...range(4).map((v) => big(4, S.plotSprite(v)))],
     natureza: () => [...range(4).map((v) => big(5, S.treeSprite(v))), ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map((d) => big(3, S.dockSprite(...d)))],
-    icones: () => ['silver', 'pop', 'town', 'eco', 'mil', 'def', 'axe', 'spear', 'bow', 'dane', 'shield', 'skadi', 'ship', 'attack', 'stop', 'unload', 'time', 'sound', 'mute', 'pause', 'menu', 'iron', 'timber', 'fertile', 'mine', 'war', 'salao', 'runas', 'tapecaria', 'legacy', 'neutral', 'pact', 'honor', 'tribute', 'danegeld', 'hall', 'rally', 'chain', 'map'].flatMap((n) => [big(6, S.iconSprite(n)), big(1, S.iconSprite(n))]),
+    icones: () => ['silver', 'pop', 'town', 'eco', 'mil', 'def', 'axe', 'spear', 'bow', 'dane', 'shield', 'skadi', 'jarl', 'ship', 'attack', 'stop', 'unload', 'time', 'sound', 'mute', 'pause', 'menu', 'iron', 'timber', 'fertile', 'mine', 'war', 'salao', 'runas', 'tapecaria', 'legacy', 'neutral', 'pact', 'honor', 'tribute', 'danegeld', 'hall', 'rally', 'chain', 'map'].flatMap((n) => [big(6, S.iconSprite(n)), big(1, S.iconSprite(n))]),
     barras: () => range(4).flatMap((l) => ['life', 'grow', 'train'].flatMap((k) => [0.2, 0.7, 1].map((f) => big(3, S.cityBarSprite(k, l, f))))),
     logo: () => [big(3, S.logoSprite())],
     mapa: scene,

@@ -1,5 +1,6 @@
 import { DT, NEUTRAL } from './config.js';
 import { nearestCoast } from './map.js';
+import { led } from './jarl.js';
 import { alive, damage, gap, goTo, walk } from './sim.js';
 
 // Tropa a até near tiles de uma construção ou árvore em chamas esquenta, no dobro da velocidade se está debaixo da árvore; depois de hold segundos, cada segundo ali tem chance de acendê-la.
@@ -17,9 +18,9 @@ function calmDown(u) {
   if (u.order) Object.assign(u.order, { field: null, best: undefined });
 }
 
-// recruta corre sem rumo e troca de direção a toda hora; calejado e veterano correm para a água mais próxima, que apaga o fogo
+// recruta corre sem rumo e troca de direção a toda hora; calejado, veterano, jarl e quem está perto do seu jarl correm para a água mais próxima, que apaga o fogo
 function run(w, u) {
-  if (u.rank && !u.flee) { const c = nearestCoast(w.map, u.region, u.x, u.y); if (c) u.flee = { x: c.lx, y: c.ly }; }
+  if ((u.rank || u.type === 'jarl' || led(w, u)) && !u.flee) { const c = nearestCoast(w.map, u.region, u.x, u.y); if (c) u.flee = { x: c.lx, y: c.ly }; }
   if (u.flee) {
     if (!goTo(w, u, u.flee, u.flee.x + 0.5, u.flee.y + 0.5)) return;
     w.events.push({ type: 'splash', x: u.x, y: u.y, owner: u.owner });

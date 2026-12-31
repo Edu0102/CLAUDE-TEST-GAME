@@ -20,7 +20,7 @@ export const lookOf = (w, u) => (u.rank ? Math.floor(hash2(u.id, w.seed, 61) * L
 const NAMES = ['Ulf', 'Bjorn', 'Ragnar', 'Sigurd', 'Leif', 'Erik', 'Ivar', 'Harald', 'Gunnar', 'Torsten', 'Halfdan', 'Orm', 'Knut', 'Egil', 'Hakon', 'Sven', 'Rolf', 'Asger', 'Kettil', 'Frode'];
 const EPITHETS = tr(['Quebra-Escudos', 'Barba de Ferro', 'Olho de Corvo', 'Mão Pesada', 'Dente de Lobo', 'Pele de Urso', 'Racha-Elmos', 'Pé de Gelo', 'Sem-Medo', 'Cara Cortada', 'Punho de Pedra', 'Sangue-Frio', 'Fura-Ondas', 'Voz de Trovão', 'Sete Vidas', 'Osso Duro'], ['Shield-Breaker', 'Ironbeard', 'Raven-Eye', 'Heavy-Hand', 'Wolf-Tooth', 'Bearskin', 'Helm-Splitter', 'Ice-Foot', 'the Fearless', 'Scarface', 'Stone-Fist', 'Cold-Blood', 'Wave-Piercer', 'Thunder-Voice', 'Seven-Lives', 'Hard-Bone']);
 const pick = (list, r) => list[Math.floor(r * list.length)];
-export const nameOf = (w, u) => (u.rank === 2 ? `${pick(NAMES, hash2(u.id, w.seed, 62))} ${pick(EPITHETS, hash2(u.id, w.seed, 63))}` : null);
+export const nameOf = (w, u) => (u.rank === 2 || u.type === 'jarl' ? `${pick(NAMES, hash2(u.id, w.seed, 62))} ${pick(EPITHETS, hash2(u.id, w.seed, 63))}` : null);
 
 function promote(w, u, rank) {
   if (rank <= u.rank) return;
@@ -35,10 +35,11 @@ function promote(w, u, rank) {
 export function credit(w, u) {
   if (!u || u.kind !== 'unit' || u.type === 'ship' || u.hp <= 0) return;
   u.kills++;
+  if (u.type === 'jarl') return;
   promote(w, u, RANKS.findLastIndex((r) => u.kills >= r.kills));
 }
 
-export const drills = (w, u) => u.type !== 'ship' && !u.rank && !u.order && w.time - u.hurt > DRILL_CALM
+export const drills = (w, u) => u.type !== 'ship' && u.type !== 'jarl' && !u.rank && !u.order && w.time - u.hurt > DRILL_CALM
   && w.towns.some((t) => t.focus === 'mil' && t.owner === u.owner && t.region === u.region && Math.hypot(t.x - u.x, t.y - u.y) < DRILL_RANGE);
 
 // uma vez por segundo basta

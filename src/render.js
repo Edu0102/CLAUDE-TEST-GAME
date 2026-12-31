@@ -11,6 +11,7 @@ import { FIRE } from './fire.js';
 import { housesOf, fallen, PLUNDER } from './plunder.js';
 import { makeFlames, burn, still, strength } from './flames.js';
 import { RITES, WARN } from './rituals.js';
+import { JARL, jarlOf } from './jarl.js';
 import { wear, stick, stuck } from './scars.js';
 import { lookOf } from './veterans.js';
 import * as art from './sprites.js';
@@ -567,6 +568,7 @@ export function createRenderer(canvas, overlay) {
         if (i % 12 < 3 + 7 * fill) g.fillRect(Math.round(x * TILE + Math.cos(a) * r * TILE), Math.round(y * TILE + Math.sin(a) * r * TILE), 2, 1);
       }
     };
+    for (const u of sel) if (u.type === 'jarl') circle(u.px + (u.x - u.px) * k, u.py + (u.y - u.py) * k, JARL.range, '#fff0b8', 0.6); // até onde ele lidera
     for (const m of world.rites) {
       if (!seen(m.x, m.y, 14) || (m.o !== 0 && fog && !fog.sees(m.x, m.y))) continue;
       const { radius, color } = RITES[m.id], left = Math.max(0, (m.at - world.time) / WARN);
@@ -881,6 +883,9 @@ export function createRenderer(canvas, overlay) {
       m.fillRect(t.tx - 2, t.ty - 2, 5, 5);
     }
     for (const t of towers()) if (t.level) { m.fillStyle = '#10182a'; m.fillRect(t.tx - 1, t.ty - 1, 4, 4); m.fillStyle = clanOf(t.owner).color; m.fillRect(t.tx, t.ty, 2, 2); }
+    // só o jarl do jogador; a bordo, a bandeira segue o drakkar
+    const j = jarlOf(world, 0), at = j?.aboard || j;
+    if (at) { const s = art.jarlFlag(0); m.drawImage(s.canvas, (at.x | 0) - s.ax, (at.y | 0) - s.ay); }
     m.strokeStyle = '#ff5b45';
     for (const p of pings) { const r = 3 + ((time * 9) % 9); m.strokeRect(Math.round(p.x - r) + 0.5, Math.round(p.y - r) + 0.5, Math.round(r * 2), Math.round(r * 2)); }
     m.strokeStyle = '#fff6dc';

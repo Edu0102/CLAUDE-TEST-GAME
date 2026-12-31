@@ -19,6 +19,7 @@ import { credit, prowess, tickDrill } from './veterans.js';
 import { initPlunder, tickPlunder, orderRaid, startRaid, raid, haven, stow, spill, wreck, burden } from './plunder.js';
 import { statsOf, initTowers, towerHp, tickWorks, raze, inherit } from './towers.js';
 import { tickHalls, fellHall } from './hall.js';
+import { JARL, fallen, holdBack, led, tickJarls } from './jarl.js';
 
 export const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
 const TOWN_RANGE = 6.5;
@@ -41,7 +42,7 @@ export function createWorld(seed) {
     };
   });
   for (const t of w.towns) {
-    const army = t.owner === NEUTRAL ? Array.from({ length: 2 + t.level * 2 + map.isles[t.region].rich }, () => START_ARMY[(w.rng() * 4) | 0]) : START_ARMY;
+    const army = t.owner === NEUTRAL ? Array.from({ length: 2 + t.level * 2 + map.isles[t.region].rich }, () => START_ARMY[(w.rng() * 4) | 0]) : [...START_ARMY, 'jarl'];
     const at = spots(map, t.region, t.tx, t.ty + 3, army.length);
     army.forEach((type, i) => spawn(w, type, t.owner, at[i][0] + 0.5, at[i][1] + 0.5));
   }
@@ -234,8 +235,8 @@ export function orderFormation(w, units, path, queue = false) {
   if (!men.length) return tr('Selecione tropas que estejam em terra', 'Select troops that are on land');
   if (lengthOf(path) < 1) return tr('Arraste no mapa para traçar a formação', 'Drag on the map to draw the formation');
   if (path.filter(([x, y]) => landAt(w, x | 0, y | 0) === region).length * 2 < path.length) return tr('Trace na ilha onde as tropas estão', 'Draw it on the island where the troops are');
-  // escudos na frente, arqueiros atrás
-  const row = (u) => (u.type === 'shield' ? 0 : UNITS[u.type].range > 2 ? 2 : 1);
+  // escudos na frente, arqueiros atrás, o jarl por último
+  const row = (u) => (u.type === 'jarl' ? 3 : u.type === 'shield' ? 0 : UNITS[u.type].range > 2 ? 2 : 1);
   const line = men.toSorted((a, b) => row(a) - row(b));
   const ranks = lineup(w.map, region, men, path);
   // caminhos compartilhados: um para cada 4 lugares da frente, senão seria um cálculo por tropa
@@ -466,7 +467,8 @@ function kill(w, u, by) {
   for (const o of [by, u.owner]) addFaith(w, o, lost * FAITH.battle);
   if (w.clans[by]) w.clans[by].stats.kills += lost;
   if (w.clans[u.owner]) w.clans[u.owner].stats.lost += lost;
-  for (const c of u.cargo ?? []) c.hp = 0;
+  for (const c of u.cargo ?? []) { Object.assign(c, { hp: 0, x: u.x, y: u.y }); fallen(w, c); }
+  fallen(w, u);
   spill(w, u);
   w.events.push({ type: 'death', x: u.x, y: u.y, unit: u });
 }
@@ -502,7 +504,7 @@ function shoot(w, from, target, dmg, lit = false) {
   w.events.push({ type: 'arrow', x: from.x, y: from.y });
 }
 
-function strike(w, u, t) {
+export function strike(w, u, t) {
   const s = UNITS[u.type];
   u.cd = s.cd;
   u.struck = w.time;
@@ -513,7 +515,7 @@ function strike(w, u, t) {
     pay(w, u.owner, FIRE.ship.cost);
     return shoot(w, u, t, 0, true);
   }
-  let dmg = s.dmg * (s.beats === t.type ? BONUS : 1) * (1 + (w.clans[u.owner]?.bonus.iron ?? 0) * RESOURCES.iron.dmg) * (1 + tech(w, u.owner, 'blades')) * fury(w, u) * prowess(u);
+  let dmg = s.dmg * (s.beats === t.type ? BONUS : 1) * (1 + (w.clans[u.owner]?.bonus.iron ?? 0) * RESOURCES.iron.dmg) * (1 + tech(w, u.owner, 'blades')) * fury(w, u) * prowess(u) * (led(w, u) ? 1 + JARL.dmg : 1);
   if (built(t) && s.range > 2) dmg *= 0.6;
   // no vento a flecha do arqueiro pode cair ao lado: mira um ponto do chão, que não sofre dano
   const miss = u.type !== 'ship' && s.range > 2 && w.rng() < (WEATHER[w.weather.type].miss ?? 0);
@@ -615,6 +617,7 @@ export function finish(u) {
 
 function act(w, u) {
   if (u.order?.type === 'later') depart(w, u.order);
+  if (u.type === 'jarl' && holdBack(w, u)) return;
   const o = u.order, s = UNITS[u.type], far = Math.max(AGGRO, s.range);
   const scan = () => {
     if (hostile(w, u, u.target) && gap(u, u.target) < far + 2) return u.target;
@@ -797,7 +800,7 @@ export function tick(w) {
   for (const t of w.towns) tickTown(w, t);
   for (const t of w.towers) tickTower(w, t);
   tickHalls(w);
-  if (Math.round(w.time / DT) % 4 === 0) tickStealth(w);
+  if (Math.round(w.time / DT) % 4 === 0) { tickStealth(w); tickJarls(w); }
   tickFolk(w);
   const fires = burning(w);
   for (const u of w.units.slice()) {

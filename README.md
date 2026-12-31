@@ -116,6 +116,16 @@ Roubar sem conquistar. Com tropas selecionadas, `L` (ou **Pilhar** no painel) e 
 
 Os rivais também pilham quem está em guerra com eles e tem prata guardada, e caçam os navios que os roubaram. Aldeias livres não guardam prata.
 
+## Jarl
+
+Cada clã começa com um jarl, que não custa prata, não se recruta e não ocupa o limite de tropas. Ele tem 116 de vida e bate como um Guerreiro; a força dele é a liderança:
+
+- As tropas do clã a até 6 tiles dele causam 25% mais dano, e as que pegam fogo correm para a água, mesmo recrutas.
+- Com o bando em combate, ele fica atrás da linha. Uma ordem dada só a ele é obedecida.
+- Selecionado, ele mostra no chão até onde a liderança chega. O botão do jarl (tecla J) o encontra e seleciona, e uma bandeira do clã marca onde ele está no minimapa.
+- Se ele cai, ou afunda com o drakkar, todos os clãs ficam sabendo e o bônus acaba. Em 2 minutos o veterano com mais abates herda o posto; sem veterano, chega outro na cidade mais forte.
+- Os rivais seguem as mesmas regras e recuam o jarl deles, quando há cidade na ilha, ao perder 40% da vida.
+
 ## Veteranos
 
 Cada tropa ganha experiência. O próprio desenho mostra o nível, e cada uma sai diferente: o formato dos chifres, os cortes e o enfeite da arma são sorteados.

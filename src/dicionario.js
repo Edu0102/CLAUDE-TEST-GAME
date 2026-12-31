@@ -1,7 +1,8 @@
 // Verbetes do dicionário do menu. Nomes e números saem das tabelas do jogo: tropa, nível, pesquisa ou ritual novo entra sozinho
-import { UNITS, BONUS, sizeOf, LEVELS, FOCUS, RESOURCES, RESEARCH, GOODS, BASIC, techTop, HOUSES, POP_MAX, SHIP_MAX, RAGNAROK } from './config.js';
+import { UNITS, HIRES, BONUS, sizeOf, LEVELS, FOCUS, RESOURCES, RESEARCH, GOODS, BASIC, techTop, HOUSES, POP_MAX, SHIP_MAX, RAGNAROK } from './config.js';
 import { TOWERS, ALTAR } from './towers.js';
 import { HALL } from './hall.js';
+import { JARL } from './jarl.js';
 import { RITES, FAITH, REST } from './rituals.js';
 import { RANKS, RANK_GAIN, DRILL } from './veterans.js';
 import { researchCost } from './economy.js';
@@ -54,7 +55,14 @@ const study = ([id, r]) => {
 
 export const CHAPTERS = [
   { name: tr('Clãs', 'Clans'), icon: 'pact', entries: HOUSES.map((c) => ({ icon: c.id, name: c.name, text: c.about })) },
-  { name: tr('Tropas', 'Troops'), icon: 'axe', entries: Object.entries(UNITS).map(troop) },
+  { name: tr('Tropas', 'Troops'), icon: 'axe', entries: [
+    ...HIRES.map(troop),
+    {
+      icon: 'jarl', name: UNITS.jarl.name,
+      text: tr(`Líder do clã, um só, fora do limite de tropas. As tropas a até ${JARL.range} tiles dele causam +${pct(JARL.dmg)} de dano e, em pânico no fogo, correm para a água. Com o bando, luta atrás da linha; uma ordem só para ele é obedecida. Se cair, o melhor veterano herda em ${JARL.heir / 60} minutos; sem veterano, chega outro na cidade mais forte.`, `The clan's leader, only one, outside the troop limit. Troops within ${JARL.range} tiles of him deal +${pct(JARL.dmg)} damage and, panicking in flames, run to the water. With his band he fights behind the line; an order given to him alone is obeyed. If he falls, the best veteran takes over in ${JARL.heir / 60} minutes; with no veteran, a new one arrives at the strongest town.`),
+      stats: [[tr('Vida', 'Health'), num(UNITS.jarl.hp)], [tr('Dano', 'Damage'), tr(`${num(UNITS.jarl.dmg)} a cada ${num(UNITS.jarl.cd)} s`, `${num(UNITS.jarl.dmg)} every ${num(UNITS.jarl.cd)} s`)], [tr('Alcance', 'Range'), num(UNITS.jarl.range)], [tr('Velocidade', 'Speed'), num(UNITS.jarl.speed)]],
+    },
+  ] },
   {
     name: tr('Construções', 'Buildings'), icon: 'town', entries: [
       ...LEVELS.map(town),
