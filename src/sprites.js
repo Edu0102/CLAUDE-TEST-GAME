@@ -1028,10 +1028,10 @@ const LEGS = {
   attack: ['..PP.Pp...', '.PP...Pp..', '.OO...OO..'],
 };
 
-// Experiência à mostra no próprio desenho: chifres maiores, cortes e arma enfeitada. Guerreiro leva um corte e um
+// Experiência à mostra no próprio desenho: chifres maiores, cortes e arma enfeitada. Calejado leva um corte e um
 // enfeite; veterano, dois de cada. look (0 a 26, ver lookOf) sorteia o formato do chifre, os cortes e os enfeites.
 // Encaixe dos chifres no elmo [linha, esquerda, direita] e cortes [rosto, peito], em pontos a partir do canto de BODY
-const HORNS = [ // o da direita; o da esquerda é o espelho. Guerreiro e veterano
+const HORNS = [ // o da direita; o da esquerda é o espelho. Calejado e veterano
   [['..t', '.nt', 'nnm', 'nm.'], ['...t', '...t', '..nt', '.nnm', 'nnnm', 'nnm.']], // erguidos
   [['....t', '...nt', 'nnnnm', 'nnm..'], ['.....t', '....nt', '..nnnm', 'nnnnm.', 'nnm...']], // abertos
   [['.nn.', 'nmnt', 'n..t', '..t.'], ['.nnn.', 'nnmnn', 'nm..n', 'n..tn', '...t.']], // de carneiro

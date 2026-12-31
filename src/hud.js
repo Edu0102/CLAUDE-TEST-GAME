@@ -371,7 +371,7 @@ export function createHud(game, actions) {
     const off = raiders(sel).length, short = growable(game.w, sel), docked = short.filter((s) => moored(game.w, s)).length, wood = UNITS.ship.longer.timber;
     const veterans = sel.filter((u) => u.rank).length;
     const units = [...by].map(([k, us]) => tool(`data-only="${k}"`, k, `${us.length} ${us.length > 1 ? UNITS[k].plural : UNITS[k].name}`, { n: us.length, hint: 'Selecionar só este tipo' }));
-    if (veterans && veterans < sel.length) units.push(tool('data-only="rank"', 'honor', `${veterans} com experiência`, { n: veterans, hint: 'Selecionar só guerreiros e veteranos' }));
+    if (veterans && veterans < sel.length) units.push(tool('data-only="rank"', 'honor', `${veterans} com experiência`, { n: veterans, hint: 'Selecionar só calejados e veteranos' }));
     const orders = [
       tool('data-act="attack"', 'attack', 'Avançar', { key: 'A', hint: 'Ir atacando pelo caminho' }),
       sel.some((u) => u.type !== 'ship') && tool('data-act="draw"', 'formation', 'Formação', { key: 'D', on: game.drawing, hint: 'Arraste no mapa para traçar onde as tropas se posicionam' }),
@@ -504,7 +504,7 @@ export function createHud(game, actions) {
   const HELP_MOUSE = `<dl><dt>Arrastar</dt><dd>Selecionar tropas</dd><dt>Botão direito</dt><dd>Mover, atacar, embarcar. Em outra ilha, chama um drakkar</dd>
     <dt>A + clique</dt><dd>Avançar atacando</dd><dt>D + arrastar</dt><dd>Traçar a formação</dd><dt>Shift</dt><dd>Encadear ordens</dd>
     <dt>P</dt><dd>Pausar o jogo e dar ordens</dd>
-    <dt>I</dt><dd>Flechas incendiárias dos arcos</dd><dt>L + clique</dt><dd>Pilhar uma cidade inimiga. L de novo: fugir</dd>
+    <dt>I</dt><dd>Flechas incendiárias dos arqueiros</dd><dt>L + clique</dt><dd>Pilhar uma cidade inimiga. L de novo: fugir</dd>
     <dt>Q W E Z N R</dt><dd>Recrutar na cidade</dd><dt>T · C · X · B</dt><dd>Treinar · relações · recursos · rituais</dd><dt>Shift + 1-9</dt><dd>Criar grupo (1-9 chama)</dd>
     <dt>F · H · .</dt><dd>Exército · capital · paradas</dd><dt>G</dt><dd>Recolher às cidades</dd><dt>Espaço</dt><dd>Ir ao último alerta</dd>
     <dt>Setas ou borda</dt><dd>Mover a câmera</dd><dt>Roda</dt><dd>Zoom</dd></dl>`;
@@ -606,7 +606,7 @@ export function createHud(game, actions) {
       <fieldset class="modes"><legend>Dificuldade</legend>${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="modo" value="${k}" ${k === now ? 'checked' : ''}><span>${img(m.icon)}<b>${m.name}</b></span></label>`).join('')}</fieldset>
       <label class="check"><input type="checkbox" name="nevoa"><span><b>Névoa de guerra</b><small data-fog></small></span></label>
       <div class="row"><button class="big" data-new="1">Zarpar</button><button class="cmd" data-dict="1">${img('book')}Dicionário</button>${CONFIG}</div>
-      <details><summary>Como jogar</summary><p>Suas cidades crescem sozinhas; você escolhe o foco delas, recruta e comanda cada tropa. Vence o último clã de pé, ou quem mantiver um Grande Salão por ${HALL.hold / 60} minutos, junto com o aliado.</p><p>${img('axe')} vence ${img('spear')} vence ${img('bow')} vence ${img('axe')}</p>${['dane', 'shield', 'skadi'].map((k) => `<p>${img(k)} ${UNITS[k].hint}.</p>`).join('')}${HELP()}</details>`, auto ? () => onResume(auto) : launch);
+      <details><summary>Como jogar</summary><p>Suas cidades crescem sozinhas; você escolhe o foco delas, recruta e comanda cada tropa. Vence o último clã de pé, ou quem mantiver um Grande Salão por ${HALL.hold / 60} minutos, junto com o aliado.</p><p>${img('axe')} vence ${img('bow')} vence ${img('spear')} vence ${img('axe')}</p>${['dane', 'shield', 'skadi'].map((k) => `<p>${img(k)} ${UNITS[k].hint}.</p>`).join('')}${HELP()}</details>`, auto ? () => onResume(auto) : launch);
     $('card').querySelector('[data-new]').onclick = launch;
     for (const b of $('card').querySelectorAll('[data-load]')) b.onclick = () => onResume(saves[b.dataset.load]);
     const mode = () => $('card').querySelector('[name=modo]:checked').value;

@@ -78,10 +78,10 @@ const actions = {
     canvas.classList.add('attack');
     hud.toast(`Formação: arraste no mapa para traçar${game.touch ? '' : '. Botão direito cancela'}`, { life: 4000 });
   },
-  // liga ou desliga as flechas incendiárias dos arcos selecionados
+  // liga ou desliga as flechas incendiárias dos arqueiros selecionados
   torch() {
     const bows = troopsSel().filter((u) => u.type === 'bow');
-    if (!bows.length) return hud.say('Selecione arcos para usar flechas incendiárias');
+    if (!bows.length) return hud.say('Selecione arqueiros para usar flechas incendiárias');
     const on = bows.some((u) => !u.torch);
     for (const u of bows) u.torch = on;
     game.sound.play('select');

@@ -13,7 +13,7 @@ function calm() {
 const run = (w, s) => { for (let t = 0; t < s; t += DT) tick(w); };
 const at = (w, o, type = 'axe') => { const t = townsOf(w, o)[0]; return spawn(w, type, o, t.tx + 0.5, t.ty + 3.5); };
 
-test('abates promovem: 2 para Guerreiro, 5 para Veterano, com mais vida e dano', () => {
+test('abates promovem: 2 para Calejado, 5 para Veterano, com mais vida e dano', () => {
   const w = calm(), u = at(w, 0), base = UNITS.axe.hp;
   const slay = () => damage(w, at(w, 1), 1e4, u);
   slay();
@@ -46,7 +46,7 @@ test('drakkar e tropa morta não ganham experiência', () => {
   assert.deepEqual([dead.rank, ship.rank], [0, 0]);
 });
 
-test('treino só em cidade Militar, parada, e só até Guerreiro', () => {
+test('treino só em cidade Militar, parada, e só até Calejado', () => {
   const w = calm(), t = townsOf(w, 0)[0], u = at(w, 0);
   run(w, 5);
   assert.equal(u.drill, 0);
@@ -87,7 +87,7 @@ test('marcas e nome variam por tropa, não mudam na partida e só vêm com a exp
   const looks = men.map((u) => lookOf(w, u));
   assert.deepEqual([...new Set(looks)].sort((a, b) => a - b), Array.from({ length: LOOKS }, (_, i) => i));
   for (const u of men) u.rank = 2;
-  assert.deepEqual(men.map((u) => lookOf(w, u)), looks, 'o veterano guarda o sorteio do guerreiro');
+  assert.deepEqual(men.map((u) => lookOf(w, u)), looks, 'o veterano guarda o sorteio do calejado');
   const names = men.map((u) => nameOf(w, u));
   assert.ok(names.every((n) => /^\S+ \S+/.test(n) && !n.includes('undefined')) && new Set(names).size > 150);
   const again = structuredClone({ seed: w.seed, u: men[0] });

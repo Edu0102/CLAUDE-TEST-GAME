@@ -66,14 +66,14 @@ O centro de cada cidade mostra o que sofreu. As flechas ficam cravadas nele, as 
 
 ## Fogo
 
-Com arcos selecionados, `I` (ou **Fogo** no painel) liga as flechas incendiárias. Contra cidades, torres e altares, cada uma gasta 2 de madeira e põe a construção em chamas; contra tropas, ou sem madeira, a flecha sai comum. Depois de bem acesa a construção, os arcos só gastam madeira para manter o fogo.
+Com arqueiros selecionados, `I` (ou **Fogo** no painel) liga as flechas incendiárias. Contra cidades, torres e altares, cada uma gasta 2 de madeira e põe a construção em chamas; contra tropas, ou sem madeira, a flecha sai comum. Depois de bem acesa a construção, os arqueiros só gastam madeira para manter o fogo.
 
 - **Dano:** 10 por segundo, menos o que as Paliçadas seguram. Em chamas, a construção não se conserta e a cidade não cresce. Bem aceso, o fogo dura 20 segundos.
 - **Apagar:** cada tropa do dono a até 3 tiles, e que não esteja lutando, apaga mais depressa. Quatro cortam o tempo a um terço.
 - **Chuva:** apaga tudo em 2 segundos, e nenhuma flecha sai em chamas.
 - **Ventania:** o fogo não se apaga sozinho e, a cada 5 segundos, passa a outra construção da mesma cidade.
 
-**Pânico:** tropas que ficam mais de 8 segundos coladas em uma construção em chamas (até 1,5 tile) podem pegar fogo. Elas queimam por até 6 segundos, a 4 de dano por segundo, correm mais depressa e não obedecem. Recrutas correm sem rumo; guerreiros e veteranos correm para a água, que apaga o fogo. A chuva também apaga. Depois, cada uma volta ao que fazia. Vale para todos os clãs, até para quem ateou o fogo.
+**Pânico:** tropas que ficam mais de 8 segundos coladas em uma construção em chamas (até 1,5 tile) podem pegar fogo. Elas queimam por até 6 segundos, a 4 de dano por segundo, correm mais depressa e não obedecem. Recrutas correm sem rumo; calejados e veteranos correm para a água, que apaga o fogo. A chuva também apaga. Depois, cada uma volta ao que fazia. Vale para todos os clãs, até para quem ateou o fogo.
 
 O fogo derruba torres, mas não toma cidades: para em 10% da vida delas. Quem toma a cidade a recebe já apagada. Os rivais usam fogo quando têm 60 de madeira ou mais, e mandam tropas paradas apagar o deles.
 
@@ -96,7 +96,7 @@ Cada tropa ganha experiência. O próprio desenho mostra o nível, e cada uma sa
 | Nível | Na tela | Como chega | Ganha |
 |---|---|---|---|
 | Recruta | sem cortes nem enfeites | ao nascer | – |
-| Guerreiro | chifres, um corte e um enfeite na arma | 2 abates, ou 3 minutos parada e fora de combate perto de uma cidade sua com foco Militar | +10% de vida e dano |
+| Calejado | chifres, um corte e um enfeite na arma | 2 abates, ou 3 minutos parada e fora de combate perto de uma cidade sua com foco Militar | +10% de vida e dano |
 | Veterano | chifres maiores, dois cortes e dois enfeites | 5 abates | +20% de vida e dano |
 
 Ao virar veterana, a tropa ganha nome e apelido, como Ulf Quebra-Escudos. Clique só nela para ver.
@@ -161,11 +161,11 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Pausar o jogo e dar ordens, ou voltar | `P` |
 | Traçar a formação das tropas selecionadas | `D` e arrastar |
 | Parar | `S` |
-| Ligar ou desligar as flechas incendiárias dos arcos selecionados | `I` |
+| Ligar ou desligar as flechas incendiárias dos arqueiros selecionados | `I` |
 | Pilhar uma cidade inimiga; durante a pilhagem, fugir | `L` + clique; `L` |
 | Exército inteiro / capital | `F` / `H` |
 | Recolher às cidades as tropas selecionadas, ou todas (3 para Defesa, 2 para Economia, 1 para Militar) | `G` |
-| Recrutar na cidade selecionada: machado, lança, arco, Fúria Thor, Muralha Heimdall, Guarda Skadi, drakkar | `Q` `W` `E` `Z` `N` `U` `R` |
+| Recrutar na cidade selecionada: guerreiro, lanceiro, arqueiro, Fúria Thor, Muralha Heimdall, Guarda Skadi, drakkar | `Q` `W` `E` `Z` `N` `U` `R` |
 | Treinar o clã inteiro / relações entre os clãs / recursos / rituais | `T` / `C` / `X` / `B` |
 | Criar grupo (cada tropa fica em um só) / chamar grupo | `Shift`+`1`-`9` / `1`-`9` |
 | Câmera | Setas, borda da tela, botão do meio, minimapa |
@@ -175,7 +175,13 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Ir ao último alerta | `Espaço` |
 | Próxima tropa parada longe de casa | `.` |
 
-Machado vence Lança, Lança vence Arco, Arco vence Machado.
+Guerreiro vence Arqueiro, Arqueiro vence Lanceiro, Lanceiro vence Guerreiro. Quem leva vantagem dá +75% de dano.
+
+- **Guerreiro**: o escudo segura as flechas, que o ferem 25% menos.
+- **Lanceiro**: bate antes, com a arma mais comprida, mas não tem proteção: flechas o ferem 25% mais.
+- **Arqueiro**: atira de longe e é frágil de perto.
+
+Os rivais usam as mesmas regras: metade das tropas que recrutam responde às que veem perto de suas cidades.
 
 ## Tropas de pesquisa
 
@@ -189,7 +195,7 @@ Três tropas ficam fora desse triângulo e precisam ser liberadas no painel `X`,
 
 As três são grandes: cada uma ocupa **dois espaços**, no limite de tropas e no drakkar.
 
-"Flechas" são as de arcos, cidades, torres e drakkars.
+"Flechas" são as de arqueiros, cidades, torres e drakkars.
 
 ## Pausa
 
@@ -199,7 +205,7 @@ Uma ordem nova troca a anterior; com `Shift` (ou **Encadear**, no celular) ela e
 
 ## Desenhar a formação
 
-Com tropas selecionadas, aperte `D` (ou **Formação** no painel) e arraste no mapa. Círculos mostram o lugar de cada uma antes de soltar. Traço comprido espalha as tropas; curto forma fileiras, com os arcos atrás. Cada tropa vai para o lugar mais perto dela, contorna pedras e volta a ele se for empurrada. Botão direito ou `Esc` cancela, e `Shift` encadeia o traço depois das ordens atuais. O traço precisa ficar na ilha onde as tropas estão; drakkars e quem está em outra ilha não entram.
+Com tropas selecionadas, aperte `D` (ou **Formação** no painel) e arraste no mapa. Círculos mostram o lugar de cada uma antes de soltar. Traço comprido espalha as tropas; curto forma fileiras, com os arqueiros atrás. Cada tropa vai para o lugar mais perto dela, contorna pedras e volta a ele se for empurrada. Botão direito ou `Esc` cancela, e `Shift` encadeia o traço depois das ordens atuais. O traço precisa ficar na ilha onde as tropas estão; drakkars e quem está em outra ilha não entram.
 
 ## No celular
 

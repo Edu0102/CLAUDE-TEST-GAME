@@ -232,7 +232,7 @@ export function orderFormation(w, units, path, queue = false) {
   if (!men.length) return 'Selecione tropas que estejam em terra';
   if (lengthOf(path) < 1) return 'Arraste no mapa para traçar a formação';
   if (path.filter(([x, y]) => landAt(w, x | 0, y | 0) === region).length * 2 < path.length) return 'Trace na ilha onde as tropas estão';
-  // escudos na frente, arcos atrás
+  // escudos na frente, arqueiros atrás
   const row = (u) => (u.type === 'shield' ? 0 : UNITS[u.type].range > 2 ? 2 : 1);
   const line = men.toSorted((a, b) => row(a) - row(b));
   const ranks = lineup(w.map, region, men, path);
