@@ -1337,8 +1337,8 @@ const ICONS = {
   dane(b) { b.line(2, 15, 8, 1, WOOD[4]); b.line(3, 15, 9, 1, WOOD[2]); b.poly([[8, 4], [12, 0], [15, 1], [15, 11], [12, 11], [7, 7]], (x) => STEEL[x > 13 ? 4 : x > 10 ? 3 : 1]); b.rect(9, 5, 2, 1, GOLD[3]); },
   shield(b) { b.ell(7.5, 7.5, 7, 7, WOOD[1]); b.ell(7.5, 7.5, 6, 6, (x, y) => ((x < 8) === (y < 8) ? CREAM[3] : FIRE[0])); b.ell(7.5, 7.5, 2.4, 2.4, STEEL[1]); b.ell(7, 7, 1.4, 1.4, STEEL[4]); },
   skadi(b) { for (let a = -1.5; a <= 1.5; a += 0.04) for (const [r, k] of [[9, 4], [8, 3], [7, 1]]) b.set(2 + Math.cos(a) * r, 7.5 + Math.sin(a) * 7.6, WOOD[k]); b.line(2, 0, 2, 15, CREAM[3]); b.line(0, 7, 15, 7, CREAM[4]); b.poly([[12, 4], [15, 7], [12, 11]], STEEL[4]); b.rect(9, 5, 2, 5, GOLD[3]); },
-  jarl(b) { // elmo com crista e viseira de ouro
-    b.art(1, 1, ['......GG......', '.....hGgk.....', '...hHHGghkk...', '..hHHHGghhkk..', '.hHHHhGghhhkk.', '.hHHhhGghhhkk.', 'hHHhhhGghhhkkk', 'GGGGGGGGGGGGGg', 'gGgGgGGGgGgGgg', '.hGGGGGgGGGgk.', '.hG..GGg..Ggk.', '.hGG.GGg.GGgk.', '.hh..GGg..kkk.', '.hh...g...kkk.'], { h: STEEL[2], H: STEEL[4], k: STEEL[1], G: GOLD[3], g: GOLD[1] });
+  jarl(b) { // elmo com crista, aro e nasal de ouro
+    b.art(2, 1, ['.....GG.....', '....HGGk....', '...HHGGhk...', '..HHhGGhhk..', '.HHhhGGhhhk.', '.HHhhGGhhhk.', 'HHhhhGGhhhkk', 'GGGGGGGGGGGG', 'gggggGGggggg', 'Hh...GG...hk', 'Hh...GG...hk', 'Hhh..GG..hhk', '.hh..gg..hk.', '..h......k..'], { h: STEEL[2], H: STEEL[4], k: STEEL[1], G: GOLD[3], g: GOLD[1] });
   },
   ship(b) { b.rect(4, 2, 8, 6, (x) => (((x / 2) | 0) % 2 ? CREAM[3] : FIRE[1])); b.rect(7, 1, 1, 10, WOOD[3]); b.poly([[1, 9], [14, 9], [11, 13], [4, 13]], (x, y) => WOOD[y < 10 ? 4 : 3 - (y % 2)]); b.rect(1, 6, 2, 4, WOOD[4]); b.rect(13, 5, 2, 5, WOOD[4]); },
   attack(b) { blade(b, 13, 1, 5, 9); b.line(12, 1, 5, 8, STEEL[3]); b.line(2, 7, 8, 13, GOLD[3]); b.line(4, 11, 1, 14, WOOD[3]); },
