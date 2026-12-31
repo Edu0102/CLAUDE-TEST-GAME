@@ -23,7 +23,9 @@ const HALL_ARMY = 25; // espaços de tropas para começar a juntar prata para o 
 const TIDE = 60; // segundos entre um ataque conjunto ao Grande Salão e o próximo
 const HALL_PULL = 200; // o Grande Salão inimigo vem antes de qualquer outro alvo
 const GRACE = 360; // segundos sem desembarcar na ilha natal dos outros
-const COUNTER = { spear: 'axe', bow: 'spear', axe: 'bow', dane: 'bow', shield: 'axe', skadi: 'spear' };
+// quem recrutar contra cada tropa: o triângulo sai da tabela; contra as de pesquisa, quem se saiu melhor em tools/duelo.mjs
+export const COUNTER = { dane: 'bow', shield: 'spear', skadi: 'axe' };
+for (const [k, u] of Object.entries(UNITS)) if (u.beats) COUNTER[u.beats] = k;
 const GELD_REST = 90; // segundos entre propostas de Danegeld do mesmo clã
 const EMBERS = 60; // madeira a partir da qual os arqueiros usam flechas incendiárias
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -55,7 +57,7 @@ export function think(w, me) {
     for (const u of guard) if (u.order) u.order.defend = true;
   }
 
-  // guerreiro ou veterano muito ferido volta para se curar, se há cidade do clã na ilha
+  // calejado ou veterano muito ferido volta para se curar, se há cidade do clã na ilha
   for (const u of troops) {
     if (!u.rank || u.hp > u.maxHp * WEARY || u.order?.rest || u.order?.type === 'board' || u.order?.type === 'raid') continue;
     const home = towns.filter((t) => t.region === u.region && !raids.some(([r]) => r === t)).sort((a, b) => dist(a, u) - dist(b, u))[0];

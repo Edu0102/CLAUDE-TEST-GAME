@@ -15,7 +15,7 @@ function calmDown(u) {
   if (u.order) Object.assign(u.order, { field: null, best: undefined });
 }
 
-// recruta corre sem rumo e troca de direção a toda hora; guerreiro e veterano correm para a água mais próxima, que apaga o fogo
+// recruta corre sem rumo e troca de direção a toda hora; calejado e veterano correm para a água mais próxima, que apaga o fogo
 function run(w, u) {
   if (u.rank && !u.flee) { const c = nearestCoast(w.map, u.region, u.x, u.y); if (c) u.flee = { x: c.lx, y: c.ly }; }
   if (u.flee) {

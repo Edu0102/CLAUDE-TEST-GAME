@@ -8,11 +8,11 @@ for (const [k, v] of Object.entries(JSON.parse(process.env.AJUSTE ?? '{}'))) Obj
 // fração da prata em cada tropa
 const MIXES = {
   'Esc+Din': { shield: 0.3, dane: 0.7 },
-  'Mac+Lan': { axe: 0.5, spear: 0.5 }, 'Mac+Lan+Arc': { axe: 0.34, spear: 0.33, bow: 0.33 },
-  'Esc+Arc': { shield: 0.4, bow: 0.6 }, 'Arc+Mac': { bow: 0.5, axe: 0.5 }, 'Arc+Lan': { bow: 0.5, spear: 0.5 },
-  'Esc+Mac': { shield: 0.3, axe: 0.7 }, 'Esc+Lan': { shield: 0.3, spear: 0.7 }, 'Din+Arc': { dane: 0.5, bow: 0.5 },
+  'Gue+Lan': { axe: 0.5, spear: 0.5 }, 'Gue+Lan+Arq': { axe: 0.34, spear: 0.33, bow: 0.33 },
+  'Esc+Arq': { shield: 0.4, bow: 0.6 }, 'Arq+Gue': { bow: 0.5, axe: 0.5 }, 'Arq+Lan': { bow: 0.5, spear: 0.5 },
+  'Esc+Gue': { shield: 0.3, axe: 0.7 }, 'Esc+Lan': { shield: 0.3, spear: 0.7 }, 'Din+Arq': { dane: 0.5, bow: 0.5 },
   'Esc+Ska': { shield: 0.4, skadi: 0.6 }, Skadi: { skadi: 1 },
-  Dinamarquês: { dane: 1 }, Escudo: { shield: 1 }, Arco: { bow: 1 }, Machado: { axe: 1 }, Lança: { spear: 1 },
+  Dinamarquês: { dane: 1 }, Escudo: { shield: 1 }, Arqueiro: { bow: 1 }, Guerreiro: { axe: 1 }, Lanceiro: { spear: 1 },
 };
 const worth = (us) => us.reduce((s, u) => s + UNITS[u.type].cost * Math.max(0, u.hp) / u.maxHp, 0);
 

@@ -27,9 +27,9 @@ export const clanOf = (o) => CLANS[o] ?? NEUTRAL_CLAN;
 
 // range e speed em tiles; train e cd em segundos
 export const UNITS = {
-  axe: { name: 'Machado', plural: 'Machados', hp: 62, dmg: 9, range: 1.1, speed: 2.1, cd: 0.9, cost: 40, train: 7, beats: 'spear' },
-  spear: { name: 'Lança', plural: 'Lanças', hp: 70, dmg: 8, range: 1.5, speed: 2.3, cd: 1, cost: 40, train: 7, beats: 'bow' },
-  bow: { name: 'Arco', plural: 'Arcos', hp: 48, dmg: 9, range: 5, speed: 2.2, cd: 1.3, cost: 45, train: 8, beats: 'axe' },
+  axe: { name: 'Guerreiro', plural: 'Guerreiros', hp: 62, dmg: 9, range: 1.1, speed: 2.1, cd: 0.9, cost: 40, train: 7, beats: 'bow', pierced: 0.75 },
+  spear: { name: 'Lanceiro', plural: 'Lanceiros', hp: 70, dmg: 8, range: 1.5, speed: 2.3, cd: 1, cost: 40, train: 7, beats: 'axe', pierced: 1.25 },
+  bow: { name: 'Arqueiro', plural: 'Arqueiros', hp: 48, dmg: 9, range: 5, speed: 2.2, cd: 1.3, cost: 45, train: 8, beats: 'spear' },
   // short: nome nos botões estreitos; needs: pesquisa que libera a tropa; pierced: quanto cada flecha fere.
   // beats nulo, e não ausente: cidades e torres não têm tipo, e undefined === undefined daria a vantagem contra elas
   dane: { name: 'Fúria Thor', short: 'Fúria', plural: 'Fúrias Thor', hp: 90, dmg: 22, range: 1.4, speed: 1.9, cd: 1.3, cost: 95, size: 2, train: 14, beats: null, needs: 'longaxes', pierced: 1.75, hint: 'Golpe pesado com as duas mãos, sem escudo: flechas a ferem 75% mais' },
