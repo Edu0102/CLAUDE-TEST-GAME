@@ -1353,6 +1353,9 @@ const ICONS = {
     b.ell(6.5, 10, 5.6, 4.6, (x, y) => WOOD[x + y < 14 ? 4 : x > 9 ? 2 : 3]); b.poly([[4, 2], [10, 2], [8, 6], [5, 6]], WOOD[3]); b.rect(4, 5, 6, 1, FIRE[1]); b.rect(5, 8, 3, 3, STEEL[4]);
     b.stamp((t) => { t.ell(12, 12, 2.4, 2.4, STEEL[3]); t.ell(12, 12, 1.4, 1.4, STEEL[4]); });
   },
+  danegeld(b) { // balança de pesar prata; o prato cheio desce
+    b.art(1, 1, ['......gG......', '......GG...GGG', '...GGGGGGGGGg.', 'GGGgggGgggg.c.', '.c....Gg...c.c', '.c....Gg...c.c', 'c.c...Gg..GGGG', 'c.c...Gg...gg.', '.lS...Gg......', 'llsS..Gg......', 'GGGGG.Gg......', '.ggg..Gg......', '....GGGGGG....', '....gggggg....'], { G: GOLD[3], g: GOLD[1], c: CREAM[2], l: STEEL[4], s: STEEL[3], S: STEEL[2] });
+  },
   rally(b) { // estandarte fincado num monte, com o pano ao vento
     b.ell(6, 13, 5, 1.8, (x, y) => EARTH[y < 13 ? 4 : 1]); b.rect(5, 2, 1, 11, WOOD[4]); b.rect(6, 2, 1, 11, WOOD[2]); b.rect(5, 1, 2, 1, GOLD[4]);
     b.poly([[7, 2], [14, 2], [12, 5], [14, 9], [7, 9]], (x, y) => FIRE[y < 3 ? 2 : y > 7 ? 0 : 1]); b.rect(8, 4, 3, 3, CREAM[4]);

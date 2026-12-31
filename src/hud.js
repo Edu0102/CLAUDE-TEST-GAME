@@ -180,7 +180,7 @@ export function createHud(game, actions) {
         <button class="cmd" data-deal="gift" title="Melhora a opinião do clã sobre você">${img('tribute')}<span>Enviar tributo<small>${TRIBUTE} prata</small></span></button></div>`}`;
   }
 
-  const geldButton = (deal, name, payer) => `<button class="cmd ${game.w.clans[payer].silver < geld(game.w, payer) ? 'off' : ''}" data-deal="${deal}" title="Trégua de ${GELD.truce / 60} minutos. Cada pagamento encarece o próximo">${img('tribute')}<span>${name}<small>${geld(game.w, payer)} prata</small></span></button>`;
+  const geldButton = (deal, name, payer) => `<button class="cmd ${game.w.clans[payer].silver < geld(game.w, payer) ? 'off' : ''}" data-deal="${deal}" title="Trégua de ${GELD.truce / 60} minutos. Cada pagamento encarece o próximo">${img('danegeld')}<span>${name}<small>${geld(game.w, payer)} prata</small></span></button>`;
 
   const sheetHead = (t) => `<div class="row head"><h2>${t}</h2><button data-close="1" aria-label="Fechar" title="Fechar (Esc)">✕</button></div>`;
 
@@ -434,7 +434,7 @@ export function createHud(game, actions) {
     const ok = offers.map((f) => f.from + f.kind).join();
     if (ok !== offerKey) {
       offerKey = ok;
-      $('offers').innerHTML = offers.map((f) => `<div class="plate offer" style="--c:${clanOf(f.from).color}"><p>${f.kind === 'trade' ? good(f.k) : img(f.kind === 'peace' ? 'neutral' : f.m ? 'tribute' : f.kind)}<b>${clanOf(f.from).name}</b> ${f.kind === 'trade' ? `quer comprar ${f.n} de ${GOODS[f.k].toLowerCase()} por ${f.m} de prata` : f.kind === 'peace' ? 'pede paz' : f.m ? `${f.kind === 'geld' ? 'oferece' : 'cobra'} ${f.m} de prata por uma trégua de ${GELD.truce / 60} minutos` : f.kind === 'ally' ? `propõe uma aliança: cada um entra nas guerras do outro${allyWars(f.from)}${hallOf(w, 0) || hallOf(w, f.from) ? '. Com o Grande Salão, vocês vencem juntos' : ''}` : 'propõe um pacto: comércio e não agressão'}</p><div class="row"><button class="on" data-yes="1" data-kind="${f.kind}" data-from="${f.from}">Aceitar</button><button data-yes="0" data-kind="${f.kind}" data-from="${f.from}">Recusar</button><small data-left></small></div></div>`).join('');
+      $('offers').innerHTML = offers.map((f) => `<div class="plate offer" style="--c:${clanOf(f.from).color}"><p>${f.kind === 'trade' ? good(f.k) : img(f.kind === 'peace' ? 'neutral' : f.m ? 'danegeld' : f.kind)}<b>${clanOf(f.from).name}</b> ${f.kind === 'trade' ? `quer comprar ${f.n} de ${GOODS[f.k].toLowerCase()} por ${f.m} de prata` : f.kind === 'peace' ? 'pede paz' : f.m ? `${f.kind === 'geld' ? 'oferece' : 'cobra'} ${f.m} de prata por uma trégua de ${GELD.truce / 60} minutos` : f.kind === 'ally' ? `propõe uma aliança: cada um entra nas guerras do outro${allyWars(f.from)}${hallOf(w, 0) || hallOf(w, f.from) ? '. Com o Grande Salão, vocês vencem juntos' : ''}` : 'propõe um pacto: comércio e não agressão'}</p><div class="row"><button class="on" data-yes="1" data-kind="${f.kind}" data-from="${f.from}">Aceitar</button><button data-yes="0" data-kind="${f.kind}" data-from="${f.from}">Recusar</button><small data-left></small></div></div>`).join('');
     }
     $('offers').querySelectorAll('[data-left]').forEach((el, i) => { el.textContent = `${Math.ceil(offers[i].until - w.time)} s`; });
     const seats = w.towns.filter((o) => o.hall), sk = seats.map((o) => o.id + ':' + o.owner + !!o.hall.work + (o.fire > 0)).join();
