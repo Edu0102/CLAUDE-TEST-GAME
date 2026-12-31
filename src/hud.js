@@ -76,16 +76,18 @@ export function createHud(game, actions) {
   // balão dos botões só com ícone. No toque, segurar mostra o balão em vez de apertar o botão
   const HOLD = 350;
   let holding = 0, held = false;
+  let hinting = null; // de quem é o balão aberto
   const hint = (b) => {
     clearTimeout(holding);
     const el = $('hint');
     el.hidden = !b?.isConnected;
+    hinting = el.hidden ? null : b;
     if (el.hidden) return;
     el.innerHTML = `<b>${b.ariaLabel}</b>${b.dataset.hint && `<span>${b.dataset.hint}</span>`}`;
     const r = b.getBoundingClientRect(), { width, height } = el.getBoundingClientRect();
     const aside = b.closest('#nav'); // na barra lateral, o balão abre ao lado para não cobrir os vizinhos
     el.style.left = `${(aside ? r.right + 6 : Math.max(4, Math.min(innerWidth - width - 4, r.left + r.width / 2 - width / 2))) / game.ui}px`;
-    el.style.top = `${(aside ? r.top + r.height / 2 - height / 2 : r.top - height - 6) / game.ui}px`;
+    el.style.top = `${(aside ? r.top + r.height / 2 - height / 2 : (b.closest('.gauges') ?? b).getBoundingClientRect().top - height - 6) / game.ui}px`; // sem cobrir a barra de cima
   };
   const hinted = (e) => e.target.closest?.('[data-hint]');
   document.addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') hint(hinted(e)); });
@@ -311,14 +313,14 @@ export function createHud(game, actions) {
   function townPanel(t) {
     const mine = t.owner === 0, L = LEVELS[t.level];
     const next = LEVELS[t.level + 1];
-    const gauge = (kind, name, hint, num) => `<canvas data-bar="${kind}" width="128" height="16" role="img" aria-label="${name}" data-hint="${hint}"></canvas><small ${num}></small>`;
+    const gauge = (kind, name) => `<canvas data-bar="${kind}" width="128" height="16" role="img" aria-label="${name}" data-hint=""></canvas>`;
     const hire = ([k, u]) => {
       const needs = locked(game.w, 0, k) && `Falta a pesquisa ${RESEARCH[u.needs].name}, em Recursos`;
       const about = [needs, u.beats ? `Vence ${UNITS[u.beats].name}` : u.hint ?? `Leva tropas entre ilhas: ${u.cap} espaços`, sizeOf(k) > 1 && `Ocupa ${sizeOf(k)} espaços`].filter(Boolean).join('. ');
       return `<button class="cmd" data-hire="${k}" aria-label="${u.name}" data-hint="${about}">${img(k)}${costOf(game.w, t, k)}${img('silver')}<kbd>${KEYS[k]}</kbd></button>`;
     };
     return `<div class="town"><div><div class="name"><h2>${t.name}</h2><small>${L.name}${mine ? '' : ` · ${clanOf(t.owner).name}`}</small>${mine ? `<span class="purse" data-folk aria-label="Prata por segundo" data-hint="">${img('silver')}<b></b></span>` : ''}</div>${islePart(t)}</div>
-      <div class="gauges">${gauge('life', 'Vida', '', 'data-hpt')}${mine ? gauge('grow', next ? `Rumo a ${next.name}` : 'Nível máximo', next ? 'A cidade cresce com o tempo, mais rápido no foco Economia. Sob ataque, para' : '', 'data-growt') : ''}</div></div>
+      <div class="gauges">${gauge('life', 'Vida')}${mine ? gauge('grow', next ? `Rumo a ${next.name}` : 'Nível máximo') : ''}</div></div>
       ${mine ? `<div class="row"><div class="row" role="group" aria-label="Foco da cidade">${Object.entries(FOCUS).map(([k, f]) => `<button class="cmd ${t.focus === k ? 'on' : ''}" data-focus="${k}" aria-label="${f.name}" data-hint="${f.hint}" aria-pressed="${t.focus === k}">${img(k)}${f.name}</button>`).join('')}</div>
       ${tool('data-act="rally"', 'rally', 'Ponto de encontro', { hint: forUser('Clique aqui e depois no mapa, ou use o botão direito: as novas tropas vão para lá', 'Toque aqui e depois no mapa: as novas tropas vão para lá') })}<i class="split"></i>${towerButton(t)}${hallButton(t)}
       ${t.queue.length ? `<div class="row queue">${t.queue.map((q, i) => `<button data-cancel="${i}" aria-label="Cancelar ${UNITS[q.type].name}" data-hint="A prata volta">${img(q.type)}</button>`).join('')}<div class="meter" style="--fill:#7fb6ff"><div data-train></div></div></div>` : ''}</div>
@@ -468,20 +470,19 @@ export function createHud(game, actions) {
       const r = relation(w, 0, cl);
       $('panel').querySelector('[data-soon]').textContent = r.warAt !== null ? `em ${Math.max(0, Math.ceil(r.warAt - w.time))} s` : truced(w, 0, cl) ? clock(r.truce - w.time) : '';
     } else if (t) {
-      const gauge = (kind, frac) => {
-        const g = $('panel').querySelector(`[data-bar=${kind}]`).getContext('2d');
+      const gauge = (kind, frac, text) => {
+        const c = $('panel').querySelector(`[data-bar=${kind}]`), g = c.getContext('2d');
+        c.dataset.hint = text;
         g.clearRect(0, 0, 128, 16);
         g.drawImage(cityBarSprite(kind, t.level, frac).canvas, 0, 0);
       };
-      gauge('life', t.hp / maxHp(t));
-      $('panel').querySelector('[data-hpt]').textContent = `${Math.ceil(t.hp)}/${Math.round(maxHp(t))}${t.fire ? ' · em chamas' : ''}`;
+      gauge('life', t.hp / maxHp(t), `${Math.ceil(t.hp)}/${Math.round(maxHp(t))}${t.fire ? ' · em chamas' : ''}`);
       if (t.owner === 0) {
         const f = $('panel').querySelector('[data-folk]');
         f.querySelector('b').textContent = `+${townIncome(t).toFixed(1)}`;
         f.dataset.hint = `${t.folk} de ${jobs(t)} cidadãos trabalhando. Sem eles, a cidade rende só um quarto`;
         const L = LEVELS[t.level], left = (L.grow - t.grow) / growth(w, t);
-        gauge('grow', t.level < 3 ? t.grow / L.grow : 1);
-        $('panel').querySelector('[data-growt]').textContent = t.level < 3 ? (w.time - t.lastHit < 8 && t.lastHit > 0 ? 'sob ataque' : clock(left)) : '';
+        gauge('grow', t.level < 3 ? t.grow / L.grow : 1, t.level < 3 ? (w.time - t.lastHit < 8 && t.lastHit > 0 ? 'Parada: sob ataque' : `Faltam ${clock(left)}`) : '');
         set('[data-train]', t.progress);
         for (const b of $('panel').querySelectorAll('[data-hire]')) b.classList.toggle('off', locked(w, 0, b.dataset.hire) || w.clans[0].silver < costOf(w, t, b.dataset.hire) || (b.dataset.hire === 'ship' ? fleetSize(w, 0) >= SHIP_MAX : used + sizeOf(b.dataset.hire) > cap));
       }
@@ -491,6 +492,7 @@ export function createHud(game, actions) {
       const ablaze = sel.filter((u) => u.blaze > 0).length;
       $('panel').querySelector('[data-army]').textContent = `${Math.round(hp * 100)}% de vida${hid ? ` · ${hid} escondida${hid > 1 ? 's' : ''}` : ''}${ablaze ? ` · ${ablaze} em pânico` : ''}${career(sel)}`;
     }
+    if (hinting) hint(hinting); // os números do balão andam com o jogo
     updateGuide();
   }
 
