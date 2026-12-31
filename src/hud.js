@@ -62,7 +62,7 @@ export function createHud(game, actions) {
     if (d.deal) say({ war: declareWar, talk: propose, ally: (w, a, b) => propose(w, a, b, false, 'ally'), geld: (w, a, b) => propose(w, a, b, false, 'geld'), levy: (w, a, b) => propose(w, a, b, false, 'levy'), gift: sendTribute }[d.deal](game.w, 0, game.clan));
     if (d.hire) hire(d.hire);
     if (d.focus) { setFocus(t, d.focus); game.sound.play('build'); }
-    if (d.cancel) cancelRecruit(game.w, t, +d.cancel);
+    if (d.cancel && t.owner === 0) cancelRecruit(game.w, t, +d.cancel);
     if (d.only) actions.select(game.sel.filter((u) => (d.only === 'rank' ? u.rank : u.type === d.only)));
     if (d.act) actions[d.act]();
     if (d.save) actions.save(d.save);
@@ -320,7 +320,7 @@ export function createHud(game, actions) {
       return `<button class="cmd" data-hire="${k}" aria-label="${u.name}" data-hint="${about}">${img(k)}${costOf(game.w, t, k)}${img('silver')}<kbd>${KEYS[k]}</kbd></button>`;
     };
     // no toque fica na fileira do foco, onde o painel já é da altura do mapa
-    const queue = t.queue.length ? `<div class="row queue">${[...Map.groupBy(t.queue.keys(), (i) => t.queue[i].type)].map(([k, at]) => `<button data-cancel="${at.at(-1)}" aria-label="Cancelar ${UNITS[k].name}" data-hint="A prata volta">${img(k)}${at.length}</button>`).join('')}${gauge('train', `Treinando ${UNITS[t.queue[0].type].name}`)}</div>` : '';
+    const queue = mine && t.queue.length ? `<div class="row queue">${[...Map.groupBy(t.queue.keys(), (i) => t.queue[i].type)].map(([k, at]) => `<button data-cancel="${at.at(-1)}" aria-label="Cancelar ${UNITS[k].name}" data-hint="A prata volta">${img(k)}${at.length}</button>`).join('')}${gauge('train', `Treinando ${UNITS[t.queue[0].type].name}`)}</div>` : '';
     return `<div class="town"><div><div class="name"><h2>${t.name}</h2><small>${L.name}${mine ? '' : ` · ${clanOf(t.owner).name}`}</small>${mine ? `<span class="purse" data-folk aria-label="Prata por segundo" data-hint="">${img('silver')}<b></b></span>` : ''}</div>${islePart(t)}</div>
       <div class="gauges">${gauge('life', 'Vida')}${mine ? gauge('grow', next ? `Rumo a ${next.name}` : 'Nível máximo') : ''}${forUser(queue, '')}</div></div>
       ${mine ? `<div class="row civic"><div class="row" role="group" aria-label="Foco da cidade">${Object.entries(FOCUS).map(([k, f]) => `<button class="cmd ${t.focus === k ? 'on' : ''}" data-focus="${k}" aria-label="${f.name}" data-hint="${f.hint}" aria-pressed="${t.focus === k}">${img(k)}<span>${f.name}</span></button>`).join('')}</div>
