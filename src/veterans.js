@@ -1,11 +1,12 @@
 import { DT, UNITS } from './config.js';
 import { hash2 } from './map.js';
+import { tr } from './lang.js';
 
 // Experiência: abates promovem; treinar parado em cidade Militar leva só até Calejado
 export const RANKS = [
-  { name: 'Recruta', plural: 'recrutas', kills: 0 },
-  { name: 'Calejado', plural: 'calejados', kills: 2 },
-  { name: 'Veterano', plural: 'veteranos', kills: 5 },
+  { name: tr('Recruta', 'Recruit'), plural: tr('recrutas', 'recruits'), kills: 0 },
+  { name: tr('Calejado', 'Hardened'), plural: tr('calejados', 'hardened'), kills: 2 },
+  { name: tr('Veterano', 'Veteran'), plural: tr('veteranos', 'veterans'), kills: 5 },
 ];
 export const RANK_GAIN = 0.1; // de vida e de dano, por nível
 export const DRILL = 180; // segundos de treino até Calejado
@@ -17,7 +18,7 @@ export const prowess = (u) => 1 + RANK_GAIN * (u.rank ?? 0);
 export const LOOKS = 27; // 3 chifres x 3 cortes x 3 enfeites de arma
 export const lookOf = (w, u) => (u.rank ? Math.floor(hash2(u.id, w.seed, 61) * LOOKS) : 0);
 const NAMES = ['Ulf', 'Bjorn', 'Ragnar', 'Sigurd', 'Leif', 'Erik', 'Ivar', 'Harald', 'Gunnar', 'Torsten', 'Halfdan', 'Orm', 'Knut', 'Egil', 'Hakon', 'Sven', 'Rolf', 'Asger', 'Kettil', 'Frode'];
-const EPITHETS = ['Quebra-Escudos', 'Barba de Ferro', 'Olho de Corvo', 'Mão Pesada', 'Dente de Lobo', 'Pele de Urso', 'Racha-Elmos', 'Pé de Gelo', 'Sem-Medo', 'Cara Cortada', 'Punho de Pedra', 'Sangue-Frio', 'Fura-Ondas', 'Voz de Trovão', 'Sete Vidas', 'Osso Duro'];
+const EPITHETS = tr(['Quebra-Escudos', 'Barba de Ferro', 'Olho de Corvo', 'Mão Pesada', 'Dente de Lobo', 'Pele de Urso', 'Racha-Elmos', 'Pé de Gelo', 'Sem-Medo', 'Cara Cortada', 'Punho de Pedra', 'Sangue-Frio', 'Fura-Ondas', 'Voz de Trovão', 'Sete Vidas', 'Osso Duro'], ['Shield-Breaker', 'Ironbeard', 'Raven-Eye', 'Heavy-Hand', 'Wolf-Tooth', 'Bearskin', 'Helm-Splitter', 'Ice-Foot', 'the Fearless', 'Scarface', 'Stone-Fist', 'Cold-Blood', 'Wave-Piercer', 'Thunder-Voice', 'Seven-Lives', 'Hard-Bone']);
 const pick = (list, r) => list[Math.floor(r * list.length)];
 export const nameOf = (w, u) => (u.rank === 2 || u.type === 'jarl' ? `${pick(NAMES, hash2(u.id, w.seed, 62))} ${pick(EPITHETS, hash2(u.id, w.seed, 63))}` : null);
 

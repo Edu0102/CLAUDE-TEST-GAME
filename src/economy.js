@@ -2,6 +2,7 @@ import { STOCKS, RESEARCH, UNITS, techTop, RATE, BASIC, NEUTRAL } from './config
 import { worked } from './folk.js';
 import { WEATHER } from './weather.js';
 import { relation, like, others } from './diplomacy.js';
+import { tr } from './lang.js';
 
 export const LOT = 10; // trocas são em múltiplos disto
 const OFFER_TIME = 30;
@@ -39,8 +40,8 @@ export const pay = (w, o, cost) => { for (const [k, n] of Object.entries(cost)) 
 
 export function research(w, o, id) {
   const cost = researchCost(w, o, id);
-  if (!cost) return 'Pesquisa já no nível máximo';
-  if (missing(w, o, cost).length) return 'Recursos insuficientes';
+  if (!cost) return tr('Pesquisa já no nível máximo', 'Research already at maximum level');
+  if (missing(w, o, cost).length) return tr('Recursos insuficientes', 'Not enough resources');
   pay(w, o, cost);
   w.clans[o].tech[id]++;
   w.events.push({ type: 'research', clan: o, id, level: w.clans[o].tech[id] });
@@ -54,8 +55,8 @@ const worth = (w, o, k, after) => (k === 'silver' ? 1 : 4 * clamp(1.5 - (w.clans
 
 export function refuses(w, o, other) {
   const r = relation(w, o, other);
-  if (r.state === 'war' || r.warAt !== null) return 'em guerra com você';
-  return w.opinion[o][other] <= -40 ? 'odeia você' : null;
+  if (r.state === 'war' || r.warAt !== null) return tr('em guerra com você', 'at war with you');
+  return w.opinion[o][other] <= -40 ? tr('odeia você', 'hates you') : null;
 }
 // quem não gosta do outro cobra mais caro
 const margin = (w, o, other) => clamp(1.15 - w.opinion[o][other] / 400 - (relation(w, o, other).state === 'pact' ? 0.1 : 0), 1, 1.3);
@@ -70,8 +71,8 @@ export const priceToSell = (w, o, other, k, n) => Math.floor((n * worth(w, o, k,
 
 // a entrega n de `give` e recebe m de `get` de b
 export function swap(w, a, b, give, n, get, m) {
-  if (refuses(w, a, b) || refuses(w, b, a)) return 'Não há comércio entre vocês';
-  if (have(w, a, give) < n || have(w, b, get) < m) return 'Recursos insuficientes';
+  if (refuses(w, a, b) || refuses(w, b, a)) return tr('Não há comércio entre vocês', 'There is no trade between you');
+  if (have(w, a, give) < n || have(w, b, get) < m) return tr('Recursos insuficientes', 'Not enough resources');
   add(w, a, give, -n);
   add(w, b, give, n);
   add(w, b, get, -m);

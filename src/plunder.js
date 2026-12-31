@@ -1,6 +1,7 @@
 import { DT, UNITS, LEVELS, NEUTRAL, PORT, fitting } from './config.js';
 import { foe, like } from './diplomacy.js';
 import { statsOf } from './towers.js';
+import { tr } from './lang.js';
 import { townsOf, freeShips, sendCrew, unloadOrder, give, goTo, fight, finish, hostile, nearestEnemy, orderMove, gap, alive, seats, later } from './sim.js';
 
 // hold: prata que enche um drakkar; bag: máximo de um saco; share: fração da prata do dono dividida entre as casas da cidade;
@@ -84,11 +85,11 @@ function landing(w, town, o) {
 // Manda tropas (e drakkars já carregados) pilhar a cidade. Devolve null ou um aviso para o jogador
 export function orderRaid(w, units, town, queue = false) {
   const troops = units.filter((u) => u.type !== 'ship'), loaded = units.filter((u) => u.cargo?.length);
-  if (!troops.length && !loaded.length) return 'Selecione tropas para pilhar';
+  if (!troops.length && !loaded.length) return tr('Selecione tropas para pilhar', 'Select troops to plunder');
   const o = units[0].owner;
-  if (town.owner === NEUTRAL) return 'Aldeias livres não guardam prata';
-  if (town.owner === o) return 'Escolha uma cidade inimiga';
-  if (!foe(w, o, town.owner)) return 'Só dá para pilhar clãs em guerra com você';
+  if (town.owner === NEUTRAL) return tr('Aldeias livres não guardam prata', 'Free villages hold no silver');
+  if (town.owner === o) return tr('Escolha uma cidade inimiga', 'Choose an enemy town');
+  if (!foe(w, o, town.owner)) return tr('Só dá para pilhar clãs em guerra com você', 'You can only plunder clans at war with you');
   const pair = landing(w, town, o);
   const then = () => ({ type: 'unload', pair, region: town.region, x: town.x, y: town.y, target: null, raid: town });
   for (const s of loaded) give(s, then(), queue);
@@ -103,7 +104,7 @@ export function orderRaid(w, units, town, queue = false) {
     if (region === town.region) startRaid(w, ship, crew, town, pair); else sendCrew(w, crew, ship, then());
   }
   if (!left.length) return null;
-  return left.length === troops.length ? 'Sem drakkar livre para levar a prata' : `${left.length} sem lugar: faltam drakkars`;
+  return left.length === troops.length ? tr('Sem drakkar livre para levar a prata', 'No free longship to carry the silver') : tr(`${left.length} sem lugar: faltam drakkars`, `${left.length} without a seat: not enough longships`);
 }
 
 export function startRaid(w, ship, crew, town, pair) {

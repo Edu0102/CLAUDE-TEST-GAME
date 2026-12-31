@@ -2,6 +2,7 @@
 import { NEUTRAL, UNITS } from './config.js';
 import { START_ARMY, townsOf, popUsed, popCap } from './sim.js';
 import { foe } from './diplomacy.js';
+import { tr } from './lang.js';
 
 const RECRUITS = 3;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -42,13 +43,13 @@ const sail = (w, sel) => hire(w, sel, 'ship', queued(w, (k) => k === 'ship'));
 
 export const STEPS = [
   {
-    icon: 'axe', text: (w) => `Recrute tropas: ${recruited(w)}/${RECRUITS}`, done: (w) => recruited(w) >= RECRUITS,
+    icon: 'axe', text: (w) => tr(`Recrute tropas: ${recruited(w)}/${RECRUITS}`, `Recruit troops: ${recruited(w)}/${RECRUITS}`), done: (w) => recruited(w) >= RECRUITS,
     aim: (w, sel) => hire(w, sel, 'axe', recruited(w) + queued(w, (k) => k !== 'ship') >= RECRUITS),
   },
-  { icon: 'town', text: (w) => `Tome ${village(w).name}`, done: (w) => !village(w), aim: (w, sel) => assault(w, sel, village(w)) },
-  { icon: 'ship', text: () => `Construa um ${UNITS.ship.name}`, done: (w) => ships(w).length > 0, aim: sail },
+  { icon: 'town', text: (w) => tr(`Tome ${village(w).name}`, `Capture ${village(w).name}`), done: (w) => !village(w), aim: (w, sel) => assault(w, sel, village(w)) },
+  { icon: 'ship', text: () => tr(`Construa um ${UNITS.ship.name}`, `Build a ${UNITS.ship.name}`), done: (w) => ships(w).length > 0, aim: sail },
   {
-    icon: 'attack', text: (w) => `Tome ${abroad(w)?.name ?? 'uma cidade'}, em outra ilha`, done: (w) => townsOf(w, 0).some((t) => t.region !== homeland(w).region),
+    icon: 'attack', text: (w) => tr(`Tome ${abroad(w)?.name ?? 'uma cidade'}, em outra ilha`, `Capture ${abroad(w)?.name ?? 'a town'}, on another island`), done: (w) => townsOf(w, 0).some((t) => t.region !== homeland(w).region),
     // sem drakkar, volta a apontar para ele; com pouca tropa para o que a aldeia guarda, para o recrutamento
     aim(w, sel) {
       const t = abroad(w);
