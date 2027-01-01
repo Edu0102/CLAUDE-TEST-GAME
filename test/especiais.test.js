@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { RARE, draw, feast } from '../src/especiais.js';
 import { makeMap, rareOf, deposits } from '../src/map.js';
 import { createWorld } from '../src/sim.js';
-import { NEUTRAL } from '../src/config.js';
+import { NEUTRAL, ROCK, SAND } from '../src/config.js';
 
 const ids = Object.keys(RARE), day = (y, m, d) => new Date(y, m - 1, d);
 
@@ -55,4 +55,16 @@ for (const id of ids) test(`${RARE[id].name}: as cidades e o recurso ficam na il
 test('sem pedir, o mapa não tem ilha especial, e o mundo guarda qual saiu', () => {
   assert.equal(rareOf(createWorld(5).map), undefined);
   assert.equal(rareOf(structuredClone(createWorld(5, undefined, 'gato').map)).id, 'gato');
+});
+
+test('o mapa varia a ilha a cada semente, mas a serpente não perde o olho nem fecha a boca', () => {
+  const shapes = new Set();
+  for (let seed = 1; seed <= 12; seed++) {
+    const m = makeMap(seed, undefined, 'jormungandr'), is = m.islands.find((i) => i.form === 'jormungandr'), r = m.towns.find((t) => t.x === rareOf(m).spots[0][0] && t.y === rareOf(m).spots[0][1]).region;
+    const at = (x, y) => m.tiles[(is.y - 24 + y) * 144 + is.x - 22 + x];
+    assert.ok([-1, 0, 1].some((a) => [-1, 0, 1].some((b) => at(17 + a, 5 + b) === ROCK)), `semente ${seed}: olho`);
+    assert.ok(at(20, 24) < SAND || m.region[(is.y) * 144 + is.x - 2] !== r, `semente ${seed}: o meio do anel é mar`);
+    shapes.add(Array.from({ length: 48 }, (_, y) => Array.from({ length: 44 }, (_, x) => +(at(x, y) >= SAND)).join('')).join());
+  }
+  assert.equal(shapes.size, 12);
 });

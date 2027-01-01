@@ -29,7 +29,8 @@ export function draw(seed, date) {
   }
 }
 
-// art: um caractere por tile. # terra que o mapa decora, g relva, s areia, t mata, r pedra. towns e sites: tiles dentro do desenho
+// art: um caractere por tile. # terra que o mapa decora, g relva, s areia, t mata, r pedra. towns e sites: tiles dentro do desenho.
+// marks: o que faz a ilha ser reconhecida, como o olho da serpente: ali o ruído do mapa mexe pouco, ver weathered em map.js
 export const RARE = {
   islandia: {
     group: 'reais', name: tr('Islândia', 'Iceland'), kind: 'iron', towns: [[15, 25], [30, 11], [41, 19]], sites: [[27, 24]],
@@ -338,7 +339,7 @@ export const RARE = {
     ],
   },
   mjolnir: {
-    group: 'simbolos', name: 'Mjölnir', kind: 'iron', towns: [[8, 32], [36, 32]], sites: [[21, 36]],
+    group: 'simbolos', name: 'Mjölnir', kind: 'iron', towns: [[8, 32], [36, 32]], sites: [[21, 36]], marks: [[21, 6]],
     story: tr('O martelo de Thor saiu da forja com o cabo curto. Este caiu no mar, e ninguém quis ir contar a ele.', 'Thor’s hammer left the forge with a short handle. This one fell into the sea, and nobody wanted to tell him.'),
     art: [
       '......................#',
@@ -391,7 +392,7 @@ export const RARE = {
     ],
   },
   jormungandr: {
-    group: 'simbolos', name: 'Jörmungandr', kind: 'silver', towns: [[7, 25]], sites: [[21, 43]],
+    group: 'simbolos', name: 'Jörmungandr', kind: 'silver', towns: [[7, 25]], sites: [[21, 43]], marks: [[18, 5], [27, 9], [39, 16]],
     story: tr('A serpente cresceu tanto que deu a volta no mundo e mordeu a própria cauda. Esta aqui soltou por um instante. Aproveite a entrada.', 'The serpent grew until it circled the world and bit its own tail. This one let go for a moment. Use the way in while it lasts.'),
     art: [
       '..................#####',
@@ -445,7 +446,7 @@ export const RARE = {
     ],
   },
   drakkar: {
-    group: 'simbolos', name: tr('Drakkar', 'Longship'), kind: 'timber', towns: [[19, 40], [36, 41]], sites: [[22, 11]],
+    group: 'simbolos', name: tr('Drakkar', 'Longship'), kind: 'timber', towns: [[19, 40], [36, 41]], sites: [[22, 11]], marks: [[7, 19], [47, 18], [27, 22]],
     story: tr('Dizem que um rei teimoso jurou nunca desembarcar. Os deuses cumpriram o desejo dele e transformaram o barco em terra.', 'They say a stubborn king swore never to go ashore. The gods granted his wish and turned his ship into land.'),
     art: [
       '......................ggggttgggg',
@@ -557,7 +558,7 @@ export const RARE = {
     ],
   },
   machado: {
-    group: 'simbolos', name: tr('Machado', 'Axe'), kind: 'iron', towns: [[27, 16]], sites: [[6, 38]],
+    group: 'simbolos', name: tr('Machado', 'Axe'), kind: 'iron', towns: [[27, 16]], sites: [[6, 38]], marks: [[7, 3], [30, 3]],
     story: tr('Um gigante errou o golpe e deixou o machado onde caiu. A mata cresceu por cima.', 'A giant missed his swing and left the axe where it fell. The forest grew over it.'),
     art: [
       '.....####',
@@ -664,7 +665,7 @@ export const RARE = {
     ],
   },
   ovo: {
-    group: 'raras', name: tr('Ovo', 'Egg'), kind: 'fertile', towns: [[10, 23], [26, 23]], sites: [[17, 40]],
+    group: 'raras', name: tr('Ovo', 'Egg'), kind: 'fertile', towns: [[10, 23], [26, 23]], sites: [[17, 40]], marks: [[18, 3], [18, 12]],
     story: tr('Ninguém viu a ave que o botou. Os pescadores passam longe e falam baixo.', 'Nobody saw the bird that laid it. Fishermen keep their distance and speak softly.'),
     art: [
       '...............gggggg',
@@ -716,7 +717,7 @@ export const RARE = {
     ],
   },
   gato: {
-    group: 'raras', name: tr('Gato', 'Cat'), kind: 'fertile', towns: [[21, 15]], sites: [[20, 37]],
+    group: 'raras', name: tr('Gato', 'Cat'), kind: 'fertile', towns: [[21, 15]], sites: [[20, 37]], marks: [[11, 21], [31, 21], [21, 31], [4, 3], [38, 3]],
     story: tr('Dois gatos puxam a carruagem de Freyja. Um deles parou aqui para cochilar e ninguém teve coragem de acordar.', 'Two cats pull Freyja’s chariot. One of them stopped here for a nap, and nobody dared to wake it.'),
     art: [
       '..g....................................g',
@@ -815,7 +816,7 @@ export const RARE = {
     ],
   },
   abobora: {
-    group: 'raras', name: tr('Abóbora', 'Pumpkin'), kind: 'fertile', towns: [[23, 17]], sites: [[22, 25]],
+    group: 'raras', name: tr('Abóbora', 'Pumpkin'), kind: 'fertile', towns: [[23, 17]], sites: [[22, 25]], marks: [[13, 20], [31, 20], [11, 34], [31, 34]],
     story: tr('Nenhum viking sabe o que é isto. À noite, parece que ela sorri.', 'No Viking knows what this is. At night, it seems to smile.'),
     art: [
       '...........................gg',
@@ -866,7 +867,7 @@ export const RARE = {
     ],
   },
   pinheiro: {
-    group: 'raras', name: tr('Pinheiro', 'Pine tree'), kind: 'timber', towns: [[21, 33]], sites: [[19, 16]],
+    group: 'raras', name: tr('Pinheiro', 'Pine tree'), kind: 'timber', towns: [[21, 33]], sites: [[19, 16]], marks: [[20, 3], [11, 13], [30, 13], [7, 25], [35, 25]],
     story: tr('No inverno mais longo, foi a única coisa verde no horizonte. Os marinheiros deixam um presente na praia.', 'In the longest winter, it was the only green thing on the horizon. Sailors leave a gift on the beach.'),
     art: [
       '....................gg',
@@ -920,7 +921,7 @@ export const RARE = {
     ],
   },
   coracao: {
-    group: 'raras', name: tr('Coração', 'Heart'), kind: 'fertile', towns: [[12, 10], [32, 10]], sites: [[21, 22]],
+    group: 'raras', name: tr('Coração', 'Heart'), kind: 'fertile', towns: [[12, 10], [32, 10]], sites: [[21, 22]], marks: [[22, 6], [21, 35]],
     story: tr('Dois clãs inimigos se casaram aqui. A festa durou nove dias, e a paz, dez.', 'Two enemy clans were joined in marriage here. The feast lasted nine days, and the peace, ten.'),
     art: [
       '........#######..............#######',

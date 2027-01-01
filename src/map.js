@@ -70,6 +70,7 @@ export const SHAPES = {
   grande: { lobes: [[0, -0.71, 0.9], [-0.84, 0.52, 0.9], [0.84, 0.52, 0.9], [0, 0.13, 0.65]], spine: [[0, -0.9], [0, 0.13], [-0.97, 0.58], [0, 0.13], [0.97, 0.58]], towns: [[0, -0.9], [-0.97, 0.58], [0.97, 0.58]], sites: [[0, 0.85], [0.8, -0.35]] },
 };
 const COMMON = Object.keys(SHAPES).filter((k) => k !== 'grande' && k !== 'ilhota'), SINGLE = ['redonda', 'comprida', 'fiorde']; // os que cabem em ilha de uma cidade
+const BEND = 5.5; // quanto o ruído entorta a ilha especial, em tiles de ponta a ponta
 const SPINE = 3.2; // meia largura da passagem, em tiles
 const far = (x, y) => Math.sqrt(x * x + y * y); // bem mais rápido que Math.hypot, e aqui são milhões
 const turn = ([x, y], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
@@ -85,7 +86,7 @@ function toLine(x, y, [ax, ay], [bx, by]) {
 const traced = new Map();
 function trace(id) {
   if (traced.has(id)) return traced.get(id);
-  const { art, towns, sites } = RARE[id], ox = Math.max(...art.map((r) => r.length)) >> 1, oy = art.length >> 1;
+  const { art, towns, sites, marks = [] } = RARE[id], ox = Math.max(...art.map((r) => r.length)) >> 1, oy = art.length >> 1;
   const land = new Map(art.flatMap((row, y) => [...row].flatMap((c, x) => (c === '.' ? [] : [[`${x - ox},${y - oy}`, { x: x - ox, y: y - oy, c }]])))), at = ([x, y]) => [x - ox, y - oy];
   const parts = [];
   for (const left = new Map(land); left.size;) {
@@ -96,11 +97,27 @@ function trace(id) {
     const shore = cells.flatMap(({ x, y }) => N4.map(([dx, dy]) => [x + dx, y + dy]).filter((p) => !land.has(p.join())));
     const room = cells.map((c) => ({ ...c, r: Math.min(...shore.map(([x, y]) => far(x - c.x, y - c.y))) })).sort((a, b) => b.r - a.r), lobes = [];
     for (const { x, y, r } of room) if (!lobes.some(([a, b, q]) => far(a - x, b - y) < q + 1)) lobes.push([x, y, r]);
-    parts.push({ cells, lobes, towns: towns.map(at).filter(has), sites: sites.map(at).filter(has), spine: [[0, 0]] });
+    parts.push({ cells, lobes, towns: towns.map(at).filter(has), sites: sites.map(at).filter(has), spine: [[0, 0]], calm: [...towns, ...sites].map(at), marks: marks.map(at) });
   }
   const shape = { parts, lobes: parts.flatMap((p) => p.lobes) };
   traced.set(id, shape);
   return shape;
+}
+
+// O desenho fica inteiro só no dicionário. No mapa, um ruído entorta costas, matas e pedras juntas, diferente a cada semente:
+// tudo ondula sem rasgar, e menos nas marcas de cada uma, como olhos e boca, que ficam limpas (k). Cidades e recursos não saem do lugar.
+function weathered({ cells, calm, marks }, ox, oy, seed) {
+  const drawn = new Map(cells.map((c) => [`${c.x},${c.y}`, c.c])), out = [], xs = cells.map((c) => c.x), ys = cells.map((c) => c.y);
+  for (let y = Math.min(...ys) - 4; y <= Math.max(...ys) + 4; y++) for (let x = Math.min(...xs) - 4; x <= Math.max(...xs) + 4; x++) {
+    const X = x + ox, Y = y + oy, from = (list, free) => Math.max(0, Math.min(1, (Math.min(...list.map(([a, b]) => far(a - x, b - y))) - free) / 5)), mark = from(marks, 4);
+    const k = Math.min(from(calm, 6), 0.35 + 0.65 * mark);
+    const push = (s) => k * ((noise(X / 7, Y / 7, seed + s) - 0.5) * BEND + (noise(X / 2.5, Y / 2.5, seed + s + 1) - 0.5) * 2.4);
+    const c = drawn.get(`${Math.round(x + push(50))},${Math.round(y + push(52))}`);
+    if (c && inside(X, Y)) out.push({ x: X, y: Y, c: c === 't' ? (noise(X / 3, Y / 3, seed + 54) > 0.66 ? 'g' : c) : mark < 0.4 && '#g'.includes(c) ? 'k' : c });
+  }
+  // a boca da serpente se fechou, ou uma ponta sumiu: melhor outra semente
+  if (Math.abs(out.length / cells.length - 1) > 0.15) throw new Cramped('ilha especial deformada demais');
+  return out;
 }
 
 // a ilha especial do mapa e onde ficam as cidades dela, ou undefined
@@ -221,7 +238,12 @@ function drawMap(seed, form, rare) {
     : [{ ...is, shape: SHAPES[is.form] }]));
   const own = new Int8Array(W * H).fill(-1); // de que ilha o tile pode ser; -1 é sempre mar
   const paint = new Map(); // o desenho da especial, por tile
-  islands.forEach(({ x, y, shape }, i) => shape.cells?.forEach((c) => { const n = idx(x + c.x, y + c.y); own[n] = i; tiles[n] = GRASS; paint.set(n, c.c); }));
+  const moat = new Uint8Array(W * H); // mar em volta da especial, que nenhuma vizinha ocupa
+  islands.forEach(({ x, y, shape }, i) => shape.cells && weathered(shape, x, y, seed).forEach((c) => {
+    const n = idx(c.x, c.y);
+    own[n] = i; tiles[n] = GRASS; paint.set(n, c.c);
+    for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (inside(c.x + a, c.y + b)) moat[idx(c.x + a, c.y + b)] = 1;
+  }));
 
   const spines = islands.map((is) => is.shape.spine.map((p) => onMap(is, p)));
   const along = (i, x, y) => { let m = Infinity; for (let k = 1; k < spines[i].length; k++) m = Math.min(m, toLine(x, y, spines[i][k - 1], spines[i][k])); return m; };
@@ -235,7 +257,7 @@ function drawMap(seed, form, rare) {
       for (const [a, b, r] of lobes) d = Math.min(d, far(x - a, y - b) - edge * r);
       if (d < near) { next = near; near = d; i = k; } else if (d < next) next = d;
     });
-    if (islands[i].shape.cells || paint.has(idx(x, y))) continue;
+    if (islands[i].shape.cells || moat[idx(x, y)]) continue;
     const cut = cuts[i];
     // o fiorde serpenteia um pouco, sem estreitar
     const sway = (s) => (noise(x / 7, y / 7, seed + s) - 0.5) * 5;
@@ -278,18 +300,18 @@ function drawMap(seed, form, rare) {
     return false;
   };
   const isWater = (t) => t === DEEP || t === SHALLOW;
+  const clear = (x, y, r = 7) => towns.every((t) => Math.abs(t.x - x) > r || Math.abs(t.y - y) > r);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = idx(x, y);
-    if (tiles[i] === GRASS && near(x, y, noise(x / 5, y / 5, seed + 7) > 0.45 && !paint.has(i) ? 2 : 1, isWater)) tiles[i] = SAND;
+    if (tiles[i] === GRASS && near(x, y, noise(x / 5, y / 5, seed + 7) > (!paint.has(i) ? 0.45 : clear(x, y) ? 0.6 : 1) ? 2 : 1, isWater)) tiles[i] = SAND;
     else if (tiles[i] === DEEP && near(x, y, 2, (t) => !isWater(t))) tiles[i] = SHALLOW;
   }
 
-  const clear = (x, y, r = 7) => towns.every((t) => Math.abs(t.x - x) > r || Math.abs(t.y - y) > r);
-  const LOOK = { g: GRASS, s: SAND, t: FOREST, r: ROCK };
+  const LOOK = { g: GRASS, k: GRASS, s: SAND, t: FOREST, r: ROCK };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = idx(x, y);
     if (tiles[i] !== GRASS) continue;
-    const look = LOOK[paint.get(i)];
+    const grove = paint.get(i) === 'g' && clear(x, y) && noise(x / 4, y / 4, seed + 31) > 0.7, look = grove ? FOREST : LOOK[paint.get(i)];
     if (look) { if (look < FOREST || clear(x, y, 6)) tiles[i] = look; continue; }
     if (!clear(x, y)) continue;
     if (noise(x / 4, y / 4, seed + 20) > 0.7) { if (own[i] < 0 || (paint.has(i) ? !near(x, y, 5, isWater) : islands[own[i]].towns && along(own[i], x, y) >= SPINE)) tiles[i] = ROCK; }
