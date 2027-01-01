@@ -541,14 +541,14 @@ function onEvent(e) {
     const quietFor = w.time - (lastHurt[slot] ?? -99);
     lastHurt[slot] = w.time;
     if (quietFor < 15 || (near && !town)) return;
-    alertAtPlace(town ? (town.kind === 'camp' ? tr('Seu acampamento está sob ataque', 'Your camp is under attack') : town.kind === 'tower' ? tr(`${town.altar ? 'Altar' : 'Torre'} de ${town.town.name} sob ataque`, `${town.town.name} ${town.altar ? 'altar' : 'tower'} under attack`) : tr(`${town.name} está sob ataque`, `${town.name} is under attack`)) : e.target.kind === 'folk' ? tr(`Cidadãos de ${e.target.town.name} sob ataque`, `Citizens of ${e.target.town.name} under attack`) : e.target.type === 'ship' ? tr('Drakkar sob ataque', 'Longship under attack') : tr('Tropas sob ataque', 'Troops under attack'), e.x, e.y, '#ff5b45');
+    alertAtPlace(town ? (town.kind === 'camp' ? tr('Seu acampamento de guerra está sob ataque', 'Your war camp is under attack') : town.kind === 'tower' ? tr(`${town.altar ? 'Altar' : 'Torre'} de ${town.town.name} sob ataque`, `${town.town.name} ${town.altar ? 'altar' : 'tower'} under attack`) : tr(`${town.name} está sob ataque`, `${town.name} is under attack`)) : e.target.kind === 'folk' ? tr(`Cidadãos de ${e.target.town.name} sob ataque`, `Citizens of ${e.target.town.name} under attack`) : e.target.type === 'ship' ? tr('Drakkar sob ataque', 'Longship under attack') : tr('Tropas sob ataque', 'Troops under attack'), e.x, e.y, '#ff5b45');
     sound.play('horn');
   } else if (e.type === 'blaze') {
     local('blaze', 0.8);
     const t = e.target, slot = 'fogo' + t.id, quietFor = w.time - (lastHurt[slot] ?? -99);
     if (t.owner !== 0 || quietFor < 15) return;
     lastHurt[slot] = w.time;
-    alertAtPlace(t.type === 'ship' ? tr(`Drakkar em chamas: ${t.cargo.length ? 'as tropas a bordo apagam o fogo, mas se queimam' : 'sem tropas a bordo, o fogo dura mais'}`, `Longship on fire: ${t.cargo.length ? 'the troops aboard put it out but get burned' : 'with no troops aboard, it burns longer'}`) : t.kind === 'camp' ? tr('Acampamento em chamas: leve tropas para apagar', 'Camp on fire: bring troops to put it out') : tr(`${t.kind === 'town' ? t.name : `${t.altar ? 'Altar' : 'Torre'} de ${t.town.name}`} em chamas: leve tropas para apagar`, `${t.kind === 'town' ? t.name : `${t.town.name} ${t.altar ? 'altar' : 'tower'}`} on fire: bring troops to put it out`), e.x, e.y, '#ff9a3d');
+    alertAtPlace(t.type === 'ship' ? tr(`Drakkar em chamas: ${t.cargo.length ? 'as tropas a bordo apagam o fogo, mas se queimam' : 'sem tropas a bordo, o fogo dura mais'}`, `Longship on fire: ${t.cargo.length ? 'the troops aboard put it out but get burned' : 'with no troops aboard, it burns longer'}`) : t.kind === 'camp' ? tr('Acampamento de guerra em chamas: leve tropas para apagar', 'War camp on fire: bring troops to put it out') : tr(`${t.kind === 'town' ? t.name : `${t.altar ? 'Altar' : 'Torre'} de ${t.town.name}`} em chamas: leve tropas para apagar`, `${t.kind === 'town' ? t.name : `${t.town.name} ${t.altar ? 'altar' : 'tower'}`} on fire: bring troops to put it out`), e.x, e.y, '#ff9a3d');
   } else if (e.type === 'panic') {
     local('blaze', 0.4);
     if (e.unit.owner !== 0 || w.time - (lastHurt.panic ?? -99) < 15) return;
@@ -562,9 +562,9 @@ function onEvent(e) {
     sound.play('levelup');
   } else if (e.type === 'camp') {
     const { owner } = e.camp;
-    if (owner === 0 && e.now === 'up') { hud.toast(tr('Acampamento pronto: as tropas se curam em volta dele', 'Camp ready: troops heal around it'), { x: e.x, y: e.y, color: '#f0c463' }); sound.play('levelup'); }
-    else if (owner === 0) { alertAtPlace(tr('Seu acampamento foi destruído', 'Your camp was destroyed'), e.x, e.y, '#ff5b45'); sound.play('lost'); }
-    else if (e.by === 0) { hud.toast(tr(`Acampamento do ${clanOf(owner).name} destruído`, `${clanOf(owner).name} camp destroyed`), { x: e.x, y: e.y, color: clanOf(owner).color }); sound.play('capture'); }
+    if (owner === 0 && e.now === 'up') { hud.toast(tr('Acampamento de guerra pronto: as tropas se curam em volta dele', 'War camp ready: troops heal around it'), { x: e.x, y: e.y, color: '#f0c463' }); sound.play('levelup'); }
+    else if (owner === 0) { alertAtPlace(tr('Seu acampamento de guerra foi destruído', 'Your war camp was destroyed'), e.x, e.y, '#ff5b45'); sound.play('lost'); }
+    else if (e.by === 0) { hud.toast(tr(`Acampamento de guerra do ${clanOf(owner).name} destruído`, `${clanOf(owner).name} war camp destroyed`), { x: e.x, y: e.y, color: clanOf(owner).color }); sound.play('capture'); }
     else local(e.now === 'up' ? 'build' : 'death', 0.7);
   } else if (e.type === 'razed') {
     if (e.tower.owner === 0 && e.by !== 0) alertAtPlace(e.altar ? tr(`Altar de ${e.tower.town.name} destruído: metade da Fé se foi`, `${e.tower.town.name} altar destroyed: half of your Faith is gone`) : tr(`Torre de ${e.tower.town.name} destruída`, `${e.tower.town.name} tower destroyed`), e.x, e.y, '#ff5b45');
