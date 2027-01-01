@@ -1,10 +1,11 @@
 import { visible } from './stealth.js';
 import { TILE, W, H, FOREST, ROCK, DEEP, SHALLOW, SAND, UNITS, RESOURCES, clanOf, spaceOf } from './config.js';
-import { hash2, idx } from './map.js';
+import { hash2, idx, deposits } from './map.js';
 import { maxHp, seats } from './sim.js';
 import { settings } from './settings.js';
 import { relation } from './diplomacy.js';
 import { statsOf, nextTower } from './towers.js';
+import { CAMP } from './camp.js';
 import { HALL } from './hall.js';
 import { clock } from './hud.js';
 import { FIRE } from './fire.js';
@@ -25,10 +26,10 @@ const PANEL = 70; // centraliza na área livre acima do painel
 const MINE = { iron: '#e0704a', timber: '#c98f4e', fertile: '#ffd84a', silver: '#dff4ff' };
 const VEIL = [255, 125, 0]; // opacidade da névoa: nunca visto, já visto, à vista
 const RISE = 2.4; // segundos de obra quando a cidade sobe de nível ou ganha uma casa
-const YARD = { town: [-26, 24, 4, 17], hall: [-35, 24, 5, 17], house: [0, 30, 3, 14], tower: [-17, 12, 3, 15] };
+const YARD = { town: [-26, 24, 4, 17], hall: [-35, 24, 5, 17], house: [0, 30, 3, 14], tower: [-17, 12, 3, 15], camp: [-22, 13, 3, 20] };
 const HIGH = [10, 74, 80, 84]; // altura da barra de vida em cada nível de torre // andaime: esquerda, chão, postes e vão entre eles
 // pés das labaredas em cada construção, da primeira a pegar fogo à última
-const FLAMES = { town: [[-12, 2], [11, -4], [-2, -12], [20, 8], [-22, 10]], tower: [[-5, 6], [5, -8], [0, -24]], altar: [[-8, 0], [8, 0], [0, -12]], house: [[0, 0]], man: [[0, -2]], tree: [[-2, -3], [3, -9], [-1, -15]] };
+const FLAMES = { town: [[-12, 2], [11, -4], [-2, -12], [20, 8], [-22, 10]], tower: [[-5, 6], [5, -8], [0, -24]], altar: [[-8, 0], [8, 0], [0, -12]], camp: [[-8, 2], [10, 0], [2, -10]], house: [[0, 0]], man: [[0, -2]], tree: [[-2, -3], [3, -9], [-1, -15]] };
 // convés, vela e pontas do drakkar, por alongada; simétricos, valem para os dois lados em que ele navega
 const DECKS = [];
 const deck = (long) => (DECKS[long] ??= [[0, -9], [0, -20], [-16 - art.STRETCH * long, -9], [16 + art.STRETCH * long, -9]]);
@@ -155,10 +156,11 @@ export function createRenderer(canvas, overlay) {
   const seen = (x, y, m = 2) => x * TILE > view.x - m * TILE && y * TILE > view.y - m * TILE && x * TILE < view.x + view.w + m * TILE && y * TILE < view.y + view.h + m * TILE;
 
   // com névoa, só entra na tela o que o jogador enxerga ou lembra
-  const isles = () => world.map.isles.filter((i) => i && (!fog || fog.known(i.site.x + 1, i.site.y + 1)));
+  const isles = () => world.map.isles.filter(Boolean).flatMap(deposits).filter(({ site }) => !fog || fog.known(site.x + 1, site.y + 1));
   const towns = () => (fog ? world.towns.map(fog.look).filter(Boolean) : world.towns);
   // a base aparece sempre; a torre, como o clã a conhece
   const towers = () => (fog ? world.towers.map((t) => fog.look(t) ?? { ...t, level: 0, hp: 0, work: 0, altar: false, real: t }) : world.towers);
+  const camps = () => (fog ? fog.camps() : world.camps);
   const units = () => world.units.filter(fog ? fog.shows : (u) => visible(0, u));
   const real = (t) => t.real ?? t;
 
@@ -194,7 +196,7 @@ export function createRenderer(canvas, overlay) {
     ice = null;
     scenery = Array.from({ length: H }, () => []);
     for (const m of art.buildMountains(w.map)) scenery[Math.floor(m.y / TILE)].push(m);
-    for (const { site, kind, rich } of w.map.isles.filter(Boolean)) scenery[site.y + 1].push({ s: art.resourceSprite(kind, rich), site: [kind, rich], x: site.x * TILE, y: site.y * TILE, z: (site.y + 2) * TILE - 2 });
+    for (const { site, kind, rich } of w.map.isles.filter(Boolean).flatMap(deposits)) scenery[site.y + 1].push({ s: art.resourceSprite(kind, rich), site: [kind, rich], x: site.x * TILE, y: site.y * TILE, z: (site.y + 2) * TILE - 2 });
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (w.map.tiles[idx(x, y)] !== FOREST) continue;
       const jx = Math.round((hash2(x, y, 11) - 0.5) * 7), jy = Math.round((hash2(x, y, 12) - 0.5) * 6);
@@ -226,11 +228,11 @@ export function createRenderer(canvas, overlay) {
       bits.push({ x: x * TILE, y: y * TILE - 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.5, g: gravity, t: 0, life: life * (0.6 + Math.random() * 0.6), c: colors[(Math.random() * colors.length) | 0], s: Math.random() < 0.3 ? 2 : 1 });
     }
   }
-  const solid = (e) => e.kind.startsWith('tow') || e.kind === 'hut';
+  const solid = (e) => e.kind.startsWith('tow') || e.kind === 'hut' || e.kind === 'camp';
   function onEvent(e) {
     if (fog && e.x !== undefined && !fog.sees(e.x, e.y)) return;
     const body = e.type === 'hit' ? e.target : e.type === 'death' ? e.unit : e.type === 'slain' ? e.folk : null;
-    if (body && body.kind !== 'town' && body.kind !== 'tower' && body.kind !== 'hut' && body.type !== 'ship') bleed(e, e.type !== 'hit');
+    if (body && !solid(body) && body.type !== 'ship') bleed(e, e.type !== 'hit');
     if (e.type === 'hit' && e.target.kind === 'town' && e.from.unit) {
       const t = e.target, u = e.from.unit;
       if (!scars.has(t)) scars.set(t, []);
@@ -253,6 +255,7 @@ export function createRenderer(canvas, overlay) {
       burst(e.x, e.y, 46, ['#ffe08a', '#fff6dc', clanOf(e.town.owner).color], 70, 1.1, 40);
     } else if (e.type === 'rank') burst(e.x, e.y - 0.8, 8, ['#ffd36b', '#fff6dc'], 26, 0.6);
     else if (e.type === 'tower') burst(e.x, e.y, 26, ['#ffe08a', '#fff6dc', clanOf(e.tower.owner).color], 60, 0.9, 40);
+    else if (e.type === 'camp') burst(e.x, e.y, e.now === 'up' ? 26 : 40, e.now === 'up' ? ['#ffe08a', '#fff6dc', clanOf(e.camp.owner).color] : ['#9a7046', '#50352f', '#e8e0cc', clanOf(e.camp.owner).color], 60, 0.9, 40);
     else if (e.type === 'panic') burst(e.x, e.y, 10, ['#ffc24d', '#f08a35', '#d4552f'], 36, 0.6, 20);
     else if (e.type === 'blaze') burst(e.x, e.y, 24, ['#ffc24d', '#f08a35', '#d4552f'], 50, 0.8, 30);
     else if (e.type === 'razed') {
@@ -478,7 +481,7 @@ export function createRenderer(canvas, overlay) {
     const beat = dt, held = bits.length;
     if (state.frozen) dt = 0;
     const { sel, drag, hover } = state;
-    const selected = new Set(sel), allTowns = towns(), allTowers = towers(), allUnits = units();
+    const selected = new Set(sel), allTowns = towns(), allTowers = towers(), allCamps = camps(), allUnits = units();
     // verde: seu; azul: pacto; creme: neutro; vermelho: inimigo
     const hp = (e) => (e.owner === 0 ? '#7ddc6a' : e.owner < 0 ? '#d8cfae' : { war: '#e8604a', pact: '#6fb4ff', neutral: '#d8cfae' }[relation(world, 0, e.owner).state]);
     if (shake > 0) shake -= dt;
@@ -548,7 +551,7 @@ export function createRenderer(canvas, overlay) {
         }
       }
     }
-    if (hover && hover.kind !== 'town' && hover.kind !== 'tower' && !selected.has(hover)) { const w = girth(hover); g.drawImage(ring(w, hp(hover)), Math.round(hover.x * TILE) - w, Math.round(hover.y * TILE) - Math.round(w * 0.55)); }
+    if (hover && hover.kind !== 'town' && hover.kind !== 'tower' && hover.kind !== 'camp' && !selected.has(hover)) { const w = girth(hover); g.drawImage(ring(w, hp(hover)), Math.round(hover.x * TILE) - w, Math.round(hover.y * TILE) - Math.round(w * 0.55)); }
     for (const t of allTowns) {
       if (real(t) !== hover && !selected.has(real(t))) continue;
       const [x, y] = [t.tx * TILE - 20, t.ty * TILE - 20];
@@ -557,11 +560,12 @@ export function createRenderer(canvas, overlay) {
       if (t.rally && selected.has(t)) { g.fillStyle = '#fff0b8'; g.fillRect(Math.round(t.rally.x * TILE), Math.round(t.rally.y * TILE) - 12, 1, 12); g.fillStyle = clanOf(0).color; g.fillRect(Math.round(t.rally.x * TILE) + 1, Math.round(t.rally.y * TILE) - 12, 7, 5); }
     }
 
+    const corners = (x, y, w, h) => { for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.fillRect(a > 0 ? x + w - 7 : x - w, y + b * h, 7, 1); g.fillRect(x + a * w - (a > 0 ? 1 : 0), b > 0 ? y + h - 6 : y - h, 1, 7); } };
     for (const t of allTowers) {
       if (real(t) !== hover && !selected.has(real(t))) continue;
       const [x, y] = [t.x * TILE, t.y * TILE], next = nextTower(t);
       g.fillStyle = selected.has(real(t)) || !t.hp ? '#fff0b8' : hp(t);
-      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.fillRect(a > 0 ? x + 12 : x - 19, y + b * 18, 7, 1); g.fillRect(x + a * 19 - (a > 0 ? 1 : 0), b > 0 ? y + 12 : y - 18, 1, 7); }
+      corners(x, y, 19, 18);
       if (!selected.has(t)) continue;
       // até onde ela atira: cheio agora, pontilhado depois da melhoria
       for (const [r, gapA] of [[statsOf(t)?.range, 0.02], [next?.range, 0.06]]) if (r) for (let a = 0; a < 6.28; a += gapA) g.fillRect(Math.round(x + Math.cos(a) * r * TILE), Math.round(y + Math.sin(a) * r * TILE), 1, 1);
@@ -576,6 +580,12 @@ export function createRenderer(canvas, overlay) {
         if (i % 12 < 3 + 7 * fill) g.fillRect(Math.round(x * TILE + Math.cos(a) * r * TILE), Math.round(y * TILE + Math.sin(a) * r * TILE), 2, 1);
       }
     };
+    for (const c of allCamps) {
+      if (real(c) !== hover && !selected.has(real(c))) continue;
+      g.fillStyle = selected.has(real(c)) ? '#fff0b8' : hp(c);
+      corners(c.x * TILE, c.y * TILE - 4, 30, 24);
+      if (selected.has(c) && c.owner === 0) circle(c.x, c.y, CAMP.reach, '#a9f08a', 0.4); // até onde ele cura
+    }
     for (const u of sel) if (u.type === 'jarl') circle(u.px + (u.x - u.px) * k, u.py + (u.y - u.py) * k, JARL.range, '#fff0b8', 0.6); // até onde ele lidera
     for (const m of world.rites) {
       if (!seen(m.x, m.y, 14) || (m.o !== 0 && fog && !fog.sees(m.x, m.y))) continue;
@@ -662,6 +672,13 @@ export function createRenderer(canvas, overlay) {
       items.push({ s: t.altar ? art.altarSprite(t.owner, beat) : art.towerSprite(t.work ? t.level + 1 : t.level, t.owner, beat), old: t.work && art.towerSprite(t.level, t.owner, beat), p: t.work && 1 - t.work / next.time, yard: YARD.tower, x: t.x * TILE, y: t.y * TILE, z: (t.y + (t.hp ? 0.8 : 0)) * TILE, flash: world.time - t.hurt < 0.07 });
       if (!t.real) flames(items, t, FLAMES[t.altar ? 'altar' : 'tower'], t.x * TILE, t.y * TILE, (t.y + 0.8) * TILE + 0.1, t.fire / FIRE.max, dt);
       if (t.hp && t.hp < maxHp(t) * 0.5 && !t.work && Math.random() < 0.2) bits.push({ x: t.x * TILE + (Math.random() - 0.5) * 18, y: t.y * TILE - 20 - Math.random() * 14, vx: 3, vy: -20, g: 0, t: 0, life: 0.8, c: Math.random() < 0.5 ? '#ff9a3d' : '#ffd36b', s: 2 });
+    }
+    for (const c of allCamps) {
+      if (!seen(c.x, c.y, 4)) continue;
+      const beat = calm.matches ? 0 : Math.floor(time * 6 + c.id * 1.37) % art.BEATS;
+      items.push({ s: art.campSprite(c.owner, beat), old: c.work && art.campSprite(c.owner, 0, false), p: 1 - c.work / CAMP.time, yard: YARD.camp, x: c.x * TILE, y: c.y * TILE, z: (c.y + 0.8) * TILE, flash: world.time - c.hurt < 0.07 });
+      if (!c.real) flames(items, c, FLAMES.camp, c.x * TILE, c.y * TILE, (c.y + 0.8) * TILE + 0.1, c.fire / FIRE.max, dt);
+      if (!c.work && Math.random() < 0.05) bits.push({ x: c.x * TILE - 6, y: c.y * TILE + 8, vx: 4, vy: -11, g: 0, t: 0, life: 2.2, c: '#c9ccd2', s: 2, smoke: true });
     }
     for (const u of allUnits) {
       if (!seen(u.x, u.y, 3)) continue;
@@ -750,12 +767,13 @@ export function createRenderer(canvas, overlay) {
         g.drawImage(glow, t.x * TILE - 32, t.y * TILE - 26);
         t.plots.forEach(([x, y], i) => { if (i < t.houses && !fallen(t, i)) g.drawImage(glow, 0, 0, 64, 64, (x + 1) * TILE - 18, (y + 1) * TILE - 12, 36, 36); });
       }
+      for (const c of allCamps) if (!c.work && seen(c.x, c.y, 4)) g.drawImage(glow, c.x * TILE - 32, c.y * TILE - 24);
       g.globalAlpha = 1;
     }
     // o fogo ilumina em volta, mais ainda de noite
     g.globalCompositeOperation = 'lighter';
     const shine = lr < 225 ? 1 : 0.5;
-    for (const t of [...allTowns, ...allTowers, ...allUnits]) {
+    for (const t of [...allTowns, ...allTowers, ...allCamps, ...allUnits]) {
       if (!ablaze(t) || !seen(t.x, t.y, 5)) continue;
       g.globalAlpha = shine * Math.min(1, 0.3 + t.fire / (t.type === 'ship' ? FIRE.ship.max : FIRE.max));
       g.drawImage(glow, t.x * TILE - 56, t.y * TILE - 64, 112, 112);
@@ -786,6 +804,7 @@ export function createRenderer(canvas, overlay) {
     for (const t of world.towns) if (seen(t.x, t.y, 9)) for (const h of t.huts) if (h.hp > 0 && h.hp < h.maxHp && (!fog || fog.sees(h.x, h.y))) bar(h.x * TILE, h.y * TILE - 24, 18, h.hp / h.maxHp, hp(h));
     plunder(state, allUnits, allTowns, dt, time);
     for (const t of allTowers) if (t.hp && seen(t.x, t.y, 6) && (t.hp < maxHp(t) - 1 || real(t) === hover || selected.has(real(t)))) bar(t.x * TILE, t.y * TILE - (t.altar ? 46 : HIGH[t.level]), 26, t.hp / maxHp(t), hp(t));
+    for (const c of allCamps) if (seen(c.x, c.y, 4) && (c.hp < c.maxHp - 1 || real(c) === hover || selected.has(real(c)))) bar(c.x * TILE, c.y * TILE - 36, 26, c.hp / c.maxHp, hp(c));
 
     for (const m of marks) {
       m.t += beat;
@@ -894,6 +913,8 @@ export function createRenderer(canvas, overlay) {
       m.fillRect(t.tx - 2, t.ty - 2, 5, 5);
     }
     for (const t of towers()) if (t.level) { m.fillStyle = '#10182a'; m.fillRect(t.tx - 1, t.ty - 1, 4, 4); m.fillStyle = clanOf(t.owner).color; m.fillRect(t.tx, t.ty, 2, 2); }
+    // acampamento: uma tenda na cor do clã
+    for (const c of camps()) for (const [color, top] of [['#10182a', 3], [clanOf(c.owner).color, 2]]) { m.fillStyle = color; for (let d = 0; d <= top; d++) m.fillRect(Math.round(c.x) - d, Math.round(c.y) - 2 + d + (top === 3 ? -1 : 0), d * 2 + 1, top === 3 && d === 3 ? 2 : 1); }
     // só o jarl do jogador; a bordo, a bandeira segue o drakkar
     const j = jarlOf(world, 0), at = j?.aboard || j;
     if (at) { const s = art.jarlFlag(0); m.drawImage(s.canvas, (at.x | 0) - s.ax, (at.y | 0) - s.ay); }

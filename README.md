@@ -21,7 +21,7 @@ Abra http://localhost:5173.
 
 ## Dicionário
 
-O botão **Dicionário**, no menu, explica tropas, construções, rituais, recursos com as pesquisas e mecânicas. Nomes e números vêm das tabelas do jogo (`src/dicionario.js`), então mudam junto com elas.
+O botão **Dicionário**, no menu, explica tropas, construções, rituais, recursos com as pesquisas e mecânicas. Nomes e números vêm das tabelas do jogo (`src/dicionario.js`), então mudam junto com elas. A aba **Ilhas** se preenche aos poucos: cada ilha especial avistada em uma partida fica registrada no aparelho, com o desenho e a história dela.
 
 ## Idiomas
 
@@ -126,6 +126,17 @@ Cada clã começa com um jarl, que não custa prata, não se recruta e não ocup
 - Se ele cai, ou afunda com o drakkar, todos os clãs ficam sabendo e o bônus acaba. Em 2 minutos o veterano com mais abates herda o posto; sem veterano, chega outro na cidade mais forte.
 - Os rivais seguem as mesmas regras e recuam o jarl deles, quando há cidade na ilha, ao perder 40% da vida.
 
+## Holmgang
+
+Duelo entre os jarls de dois clãs em guerra, até o primeiro sangue. Escolha um clã no topo e use **Holmgang**, ou responda ao desafio de um rival. A partida para enquanto o duelo acontece.
+
+- **Golpes:** cada jarl tem 3 escudos, o desafiado bate primeiro e os golpes se alternam, no alto ou embaixo. Escudo no lado certo segura; no errado, quebra. Sem escudos, o próximo erro é sangue. No teclado, as setas para cima e para baixo escolhem o lado.
+- **Ler o rival:** cada jarl rival dá 65% dos golpes no lado preferido, e guarda mais o lado que você repete. **Deixar com o jarl** resolve o resto na sorte.
+- **Resultado:** o perdedor entrega até 200 de prata e metade do ferro, da madeira e da comida, e o jarl dele fica com 30% da vida. O vencedor ganha 10 de honra. A trégua dura 1 minuto e meio, só entre os dois clãs, e rompê-la custa 40 de honra.
+- **Recusar:** custa 20 de honra, menos para o dono de um Grande Salão. Deixar o desafio passar é recusar. O mesmo clã só desafia o mesmo rival de novo depois de 5 minutos.
+- **No Ragnarök:** a guerra continua, o jarl que perde morre, e o clã dele perde 7 espaços do limite de tropas para sempre, a cada derrota, até sobrarem 10. Recusar também entrega um quarto do ferro, da madeira e da comida a quem desafiou.
+- **Os rivais** desafiam quando a guerra está equilibrada e se arrasta, ou quando lutam em duas frentes; no Ragnarök, quando estão perdendo. Recusam se têm 1,5 vez a força do desafiante, ou se a trégua ajudaria o dono do Grande Salão. Entre si, resolvem na sorte e você só recebe o aviso.
+
 ## Veteranos
 
 Cada tropa ganha experiência. O próprio desenho mostra o nível, e cada uma sai diferente: o formato dos chifres, os cortes e o enfeite da arma são sorteados.
@@ -198,6 +209,7 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Encadear ordens | `Shift` + botão direito |
 | Pausar o jogo e dar ordens, ou voltar | `P` |
 | Traçar a formação das tropas selecionadas | `D` e arrastar |
+| Acampar em ilha sem cidade sua | `K` |
 | Parar | `S` |
 | Ligar ou desligar as flechas incendiárias dos arqueiros e da Guarda Skadi selecionados | `I` |
 | Queimar a mata, com o Fogo ligado | `A` e clique em uma árvore |
@@ -269,11 +281,23 @@ A pasta `android/` é um projeto do Android Studio: abra essa pasta, espere a si
 
 O painel `T` divide um pedido entre todas as suas cidades: peso 3 para foco Militar, 2 para Defesa e 1 para Economia. O que não cabe na fila de uma cidade (10 tropas) passa para as outras, na mesma ordem.
 
+## Acampamento de guerra
+
+Tropas que somem 4 espaços, em uma ilha onde você não tem cidade, erguem um acampamento com `K` (ou **Acampar** no painel): 80 de prata, 20 de madeira e 12 s com elas paradas ao lado. Ele tem 200 de vida, enxerga 10 tiles na névoa e cura 2% da vida por segundo de quem está a até 8 tiles, 8 s depois do último golpe que a tropa levou.
+
+- Fica a 12 tiles ou mais de cidades e torres de outros clãs e a 8 de aldeias livres. Em ilha com cidade de clã, só se vocês estiverem em guerra.
+- Um por clã: erguer outro desmonta o antigo.
+- **Reunir aqui**, no painel dele, manda para lá os recrutas de todas as cidades, de drakkar se preciso. Eles partem juntos, com 12 espaços ou depois de 15 s. O botão direito nele, com uma cidade selecionada, vale só para ela.
+- Quase todo mapa tem duas **ilhotas** sem cidade, com um recurso de 1 estrela. Quem acampa fica com o recurso, e cada ilhota aceita um clã por vez.
+- Inimigos o derrubam, e flechas incendiárias o acendem. Os rivais também disputam as ilhotas e acampam perto do inimigo quando perdem força.
+
 ## Ilhas e recursos
 
-Cada ilha tem um recurso, com riqueza de 1 a 3 estrelas. Ter cidades nela dá o bônus ao clã inteiro, sozinho: Ferro (dano), Madeira (drakkars), Terra fértil (crescimento e tropas) ou Prata (renda). A maior ilha livre é a mais rica e a mais guardada.
+Cada ilha tem um recurso, com riqueza de 1 a 3 estrelas; a grande, com três cidades, tem dois. Ter cidades nela dá o bônus ao clã inteiro, sozinho: Ferro (dano), Madeira (drakkars), Terra fértil (crescimento e tropas) ou Prata (renda). A maior ilha livre é a mais rica e a mais guardada.
 
-O arquipélago muda a cada partida: de 6 a 9 ilhas, com tamanhos e posições diferentes. Os quatro clãs começam em ilhas do mesmo tamanho e riqueza, a distâncias parecidas dos rivais, da ilha livre mais próxima e da mais rica. Para repetir um mapa, abra o jogo com `?seed=5` (ou outro número) no endereço.
+O arquipélago muda a cada partida: de 6 a 9 ilhas com cidade e, quase sempre, duas ilhotas sem nenhuma, com formatos, tamanhos e posições diferentes: redondas, compridas, de cintura estreita, ferraduras, fiordes e, em alguns mapas, uma ilha grande. Os quatro clãs começam em ilhas da mesma forma, tamanho e riqueza, a distâncias parecidas dos rivais, da ilha livre mais próxima e da mais rica. Para repetir um mapa, abra o jogo com `?seed=5` (ou outro número) no endereço.
+
+Algumas partidas têm uma ilha especial, no máximo uma: lugares reais do mundo viking, símbolos e outras mais raras. Ela toma o lugar da ilha livre mais rica, e nenhum clã começa nela. O desenho completo fica no Dicionário; no mapa, costa, mata e pedras das que não existem de verdade variam a cada partida. Quem a encontrar descobre a história.
 
 Ferro, madeira e comida também enchem um estoque. As roças, os lenhadores e a mini mina em volta das cidades dão uma produção básica de cada um: 3 por minuto com a primeira cidade e mais 1,5 por cidade extra. A ilha do recurso soma a isso de 15 (1 estrela) a 45 por minuto quando é toda sua. No painel `X` você gasta esse estoque em sete pesquisas de três níveis (treinamento, dano, cidades, velocidade e tamanho dos drakkars, limite de tropas e crescimento) e em três que liberam tropas, e troca recursos com os outros clãs. O preço sobe quando falta estoque ao vendedor e quando ele não gosta de você. Não há comércio com quem está em guerra com você ou odeia você. Os rivais pesquisam, trocam entre si e às vezes propõem comprar de você.
 
@@ -289,6 +313,7 @@ Os clãs começam neutros. O painel `C` mostra todas as guerras e pactos. Clique
 - Atacar sem aviso (`A` e clique no alvo) custa 25 de honra; romper um pacto custa 40.
 - **Aliança** é um pacto em que cada um entra nas guerras do outro: quando um está em guerra, o aliado entra 20 segundos depois, com aviso a todos. Cada clã tem um aliado por vez. Quem tem pacto com o inimigo do outro não pode se aliar, e quem firmou pacto com os dois lados fica de fora. Romper custa o mesmo que um pacto, e o Ragnarök desfaz todas.
 - Quando um clã dispara na frente (35% acima da média dos outros), os rivais tendem a fazer as pazes entre si, buscar aliados e declarar guerra a ele. Vale também para você.
+- **[Holmgang](#holmgang)** é um duelo entre jarls que vale uma trégua curta e parte dos recursos.
 - **Danegeld** é prata por uma trégua de 3 minutos. O primeiro pagamento de um clã custa 200, e cada um encarece o próximo dele em 50%. Os rivais aceitam o seu, menos quando precisam derrubar o seu Grande Salão ou o do seu aliado. Só aceita ser cobrado quem está perdendo ou luta em duas frentes. Eles também oferecem e cobram. Romper a trégua custa 40 de honra, menos contra o dono de um Grande Salão. No Ragnarök não existe, então no Viking só dá para usá-lo depois de encerrar o primeiro.
 - Pactos rendem prata. Com honra baixa, ninguém aceita pacto e os clãs se voltam contra você.
 
@@ -331,7 +356,8 @@ Cada tema é um par de arquivos em `src/themes/`: o `.js` desenha as molduras e 
 |---|---|
 | `config.js` | Números do jogo: tropas, cidades, focos |
 | `map.js`, `path.js` | Ilhas e rotas |
-| `sim.js`, `formation.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `fire.js`, `rituals.js`, `ai.js` | Regras, formações, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres, fogo, rituais e clãs de IA, sem depender do navegador |
+| `especiais.js` | Ilhas especiais: desenho, história e sorteio |
+| `sim.js`, `formation.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `camp.js`, `fire.js`, `rituals.js`, `ai.js` | Regras, formações, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres, acampamento, fogo, rituais e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `mascote-viking.js` | Mascote da tela de vitória |
 | `fog.js` | O que o jogador enxerga com a névoa |

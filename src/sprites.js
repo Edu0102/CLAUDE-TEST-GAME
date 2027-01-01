@@ -1,5 +1,6 @@
 import { TILE, W, H, SAND, GRASS, FOREST, ROCK, clanOf } from './config.js';
 import { hash2, noise, idx, inside } from './map.js';
+import { RARE } from './especiais.js';
 import { flowField, nextStep } from './path.js';
 
 // ---------------------------------------------------------------- paleta (rampas do escuro ao claro)
@@ -30,6 +31,13 @@ const memo = (key, make) => {
   if (!s) memoAll.set(key, (s = make()));
   return s;
 };
+// inverno: dentro de winter(true, ...), construções, lotes, árvores e cais saem cobertos de neve, guardados à parte
+let cold = false;
+export function winter(on, draw) {
+  cold = on;
+  try { return draw(); } finally { cold = false; }
+}
+const frosty = (key, make) => memo(cold ? key + ' neve' : key, make);
 const colors = new Map();
 function rgba(c) {
   let v = colors.get(c);
@@ -189,7 +197,7 @@ function shield(b, cx, cy, r, ramp, alt = CREAM) {
 
 // casa de cumeeira horizontal; base = linha do chão
 function sideHouse(b, x, base, w, wallH, roofH, wall, roof, opt = {}) {
-  const { lift = 2, trim = WOOD, snow = 0 } = opt;
+  const { lift = 2, trim = WOOD } = opt, snow = cold ? 0.62 : opt.snow ?? 0;
   b.rect(x + 2, base - wallH, w - 4, wallH, wall);
   if (opt.foot) b.rect(x + 2, base - 3, w - 4, 3, opt.foot);
   for (const px of [x + 2, x + w - 3]) b.rect(px, base - wallH, 1, wallH, WOOD[1]);
@@ -214,7 +222,7 @@ function sideHouse(b, x, base, w, wallH, roofH, wall, roof, opt = {}) {
 
 // salão com a empena de frente; depth = quanto o telhado recua para cima
 function gableHouse(b, cx, base, hw, wallH, roofH, depth, wall, roof, opt = {}) {
-  const { trim = WOOD, snow = 0 } = opt;
+  const { trim = WOOD } = opt, snow = cold ? 0.72 : opt.snow ?? 0;
   const apex = base - wallH - roofH;
   const slope = (d) => Math.round(roofH * Math.pow(d / hw, 0.88));
   b.rect(cx - hw + 2, base - wallH, hw * 2 - 3, wallH, wall);
@@ -272,7 +280,7 @@ function tower(b, x, base, w, h, ramp, roofH, opt = {}) {
       }
     }
     b.rect(cx, top - 3, 1, 4, GOLD[3]);
-    if (opt.snow) for (let y = 0; y < 5; y++) for (let d = -y >> 1; d <= y >> 1; d++) if (rnd(d + 9, y, x) > 0.2) b.set(cx + d, top + y, SNOW[d < 0 ? 4 : 3]);
+    if (opt.snow || cold) for (let y = 0; y < (cold ? 9 : 5); y++) for (let d = -y >> 1; d <= y >> 1; d++) if (rnd(d + 9, y, x) > (y > 5 ? 0.45 : 0.2)) b.set(cx + d, top + y, SNOW[d < 0 ? 4 : 3]);
   }
 }
 
@@ -304,14 +312,34 @@ function logs(b, x, y, n = 3) {
   }
 }
 
+// Neve do inverno sobre um desenho já contornado: um dedo em cima de cada tora, pedra, muro e palha, e o chão do lote salpicado.
+// Pano, escudo, gente, fogo e ouro ficam limpos, para o clã continuar fácil de ler
+const catches = new Set([WOOD, THATCH, STONE, LEAF, BEACH, SCREE].flatMap((ramp) => ramp.map(rgba)));
+const grounds = new Set([EARTH, LEAF, SCREE].flatMap((ramp) => ramp.map(rgba)));
+function frost(b) {
+  if (!cold) return;
+  const src = b.d.slice(), ink = rgba(INK), { w } = b;
+  for (let y = 1; y < b.h; y++) for (let x = 0; x < w; x++) {
+    const p = y * w + x, above = src[p - w];
+    if (!catches.has(src[p]) || (above && above !== ink)) continue;
+    b.d[p] = rgba(SNOW[rnd(x >> 1, y, 21) > 0.3 ? 4 : 3]);
+    if (catches.has(src[p + w]) && rnd(x >> 1, y, 22) > 0.45) b.d[p + w] = rgba(SNOW[2]);
+  }
+}
+// chão do lote ou da mina: manchas de neve que deixam ver o que há embaixo
+const dust = (b, seed) => {
+  if (cold) b.d.forEach((v, p) => { const x = p % b.w, y = (p / b.w) | 0; if (v && (grounds.has(v) || seed < 0) && noise(x / 6, y / 4, 23) + bayer(x, y) * 0.2 > 0.36) b.d[p] = rgba(SNOW[noise(x / 9, y / 6, 24) > 0.5 ? 3 : 2]); });
+};
+
 // ---------------------------------------------------------------- cidades
 // wear: estrago à mostra, de 0 a 3
 export function townSprite(level, owner, frame = 0, wear = 0) {
-  return memo(`town${level},${owner},${frame},${wear}`, () => {
+  return frosty(`town${level},${owner},${frame},${wear}`, () => {
     const b = new Pix(80, 96), c = clanRamp(owner), X = 40, F = 87;
     [camp, village, hall, fortress, greatHall][level](b, c, X, F, frame);
     BREACH[level].slice(0, wear * 2).forEach(([x, y, r], i) => breach(b, X + x, F + y, r, i));
     b.outline();
+    frost(b);
     if (wear) rubble(b, X, F, wear);
     b.under(() => b.ell(X + 3, F - 4, level === 4 ? 36 : 31, 7, SHADOW));
     return b.sprite(X, F - 24);
@@ -492,10 +520,11 @@ function greatHall(b, c, X, F, f) {
 // ---------------------------------------------------------------- torres
 // level 0: só a base de pedra, à espera da obra
 export function towerSprite(level, owner, frame = 0) {
-  return memo(`tower${level},${level && owner},${level && frame}`, () => {
+  return frosty(`tower${level},${level && owner},${level && frame}`, () => {
     const b = new Pix(48, 92), X = 24, F = 82, c = clanRamp(owner);
     [footing, watchtower, logTower, stoneTower][level](b, c, X, F, frame);
-    if (level) { b.outline(); b.under(() => b.ell(X + 2, F - 3, 17, 5, SHADOW)); }
+    if (!level) frost(b);
+    if (level) { b.outline(); frost(b); b.under(() => b.ell(X + 2, F - 3, 17, 5, SHADOW)); }
     return b.sprite(X, F - 12);
   });
 }
@@ -540,7 +569,7 @@ function parapet(b, x, y, w, c) {
   b.stamp((t) => { t.rect(x, y - 6, w, 6, mat(WOOD, 'plank', 1)); t.rect(x, y - 6, w, 1, WOOD[4]); t.rect(x, y - 3, w, 2, (i) => c[(i - x) % 6 < 3 ? 2 : 3]); t.rect(x - 1, y, w + 2, 1, WOOD[1]); });
 }
 function canopy(b, X, top, hw, h, paint) {
-  b.stamp((t) => { for (let y = 0; y < h; y++) { const w = Math.round(((y + 1) / h) * hw); for (let d = -w; d <= w; d++) t.set(X + d, top + y, paint(d / (w || 1), X + d, top + y)); } });
+  b.stamp((t) => { for (let y = 0; y < h; y++) { const w = Math.round(((y + 1) / h) * hw); for (let d = -w; d <= w; d++) t.set(X + d, top + y, cold && y < h * (0.45 + rnd(d >> 1, 3, h) * 0.3) && Math.abs(d) < w ? SNOW[d < -1 ? 4 : d < w * 0.5 ? 3 : 2] : paint(d / (w || 1), X + d, top + y)); } });
 }
 const roofing = (ramp, tex) => (u, x, y) => ramp[clamp(TEX[tex](x, y) + (u < -0.35 ? 1 : u > 0.35 ? -1 : 0), 0, 4)];
 
@@ -588,7 +617,7 @@ function stoneTower(b, c, X, F, f) {
 // ---------------------------------------------------------------- altar
 const RUNES = [['#..', '##.', '#.#', '#..', '#..'], ['#.#', '#.#', '###', '#.#', '#.#'], ['.#.', '###', '#.#', '.#.', '.#.'], ['#..', '##.', '#.#', '##.', '#..']];
 export function altarSprite(owner, frame = 0) {
-  return memo(`altar${owner},${frame}`, () => {
+  return frosty(`altar${owner},${frame}`, () => {
     const b = new Pix(48, 60), X = 24, F = 50, c = clanRamp(owner);
     b.ell(X, F - 7, 17, 9, mat(STONE, 'brick', -1));
     b.ell(X, F - 9, 15, 7, mat(STONE, 'brick', 1));
@@ -601,14 +630,71 @@ export function altarSprite(owner, frame = 0) {
     b.stamp((t) => { t.rect(X - 7, F - 9, 15, 6, STONE[2]); t.rect(X - 8, F - 11, 17, 3, STONE[4]); t.rect(X - 4, F - 11, 9, 9, (x) => c[x < X ? 3 : x > X + 2 ? 1 : 2]); t.rect(X - 4, F - 2, 9, 1, GOLD[2]); });
     b.stamp((t) => t.art(X - 1, F - 18, BLAZE[frame], { y: FIRE[3], o: FIRE[2], r: FIRE[1], W: FIRE[4] }));
     b.outline();
+    frost(b);
     b.under(() => b.ell(X + 2, F - 4, 18, 6, SHADOW));
     return b.sprite(X, F - 12);
   });
 }
 
+// ---------------------------------------------------------------- acampamento de guerra
+// built false: o monte de varas e pano, de onde a tenda sobe
+export function campSprite(owner, frame = 0, built = true) {
+  return frosty(`camp${owner},${built && frame}`, () => {
+    const b = new Pix(64, 64), X = 32, F = 50, c = clanRamp(owner);
+    if (built) tentCamp(b, c, X, F, frame); else bundle(b, c, X, F);
+    b.outline();
+    frost(b);
+    b.under(() => { trodden(b, X, F); dust(b, 1); });
+    b.under(() => b.ell(X + 2, F - 1, 23, 7, SHADOW));
+    return b.sprite(X, F - 12);
+  });
+}
+// relva pisada em volta, mais escura na sombra da tenda
+const trodden = (b, X, F) => b.rect(X - 28, F - 16, 57, 28, (x, y) => {
+  const d = 1.1 - Math.hypot((x - X) / 27, (y - F + 2) / 12) - noise(x / 3, y / 3, 71) * 0.3 + bayer(x, y) * 0.12;
+  return d > 0 ? EARTH[(d < 0.1 ? 1 : noise(x / 5, y / 4, 73) > 0.6 ? 3 : 2) - (Math.hypot((x - X - 2) / 23, (y - F + 1) / 7) < 1 ? 1 : 0)] : null;
+});
+function bundle(b, c, X, F) {
+  for (const [x, y, n] of [[-17, -2, 30], [-15, -5, 27], [-12, -8, 22]]) { b.rect(X + x, F + y, n, 2, WOOD[3]); b.rect(X + x, F + y, n, 1, WOOD[4]); b.rect(X + x + n - 2, F + y, 2, 2, THATCH[4]); }
+  b.over((t) => { t.ell(X + 2, F - 11, 10, 5, (x, y) => (y > F - 9 ? CREAM[1] : x % 7 < 3 ? c[3] : CREAM[3])); t.rect(X - 3, F - 15, 2, 9, WOOD[2]); t.rect(X + 6, F - 15, 2, 9, WOOD[2]); });
+}
+// pano listrado entre a cumeeira e o chão: u de 0 a 1 ao longo da tenda, v de cima para baixo
+function cloth(b, [ax, ay], [bx, by], [cx, cy], [dx, dy], c, n) {
+  const steps = Math.ceil(Math.hypot(bx - ax, by - ay)) * 2;
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps, x0 = ax + (bx - ax) * u, y0 = ay + (by - ay) * u, x1 = dx + (cx - dx) * u, y1 = dy + (cy - dy) * u, m = Math.ceil(Math.hypot(x1 - x0, y1 - y0)) * 2;
+    const own = Math.floor(u * n) % 2 === 0, fold = (u * n) % 1;
+    for (let j = 0; j <= m; j++) {
+      const v = j / m, sag = Math.sin(v * Math.PI) * 1.4, k = clamp((v < 0.16 ? 4 : v < 0.62 ? 3 : 2) - (fold > 0.82 ? 1 : 0), 0, 4);
+      b.set(x0 + (x1 - x0) * v, y0 + (y1 - y0) * v + sag, (own ? c : CREAM)[own ? clamp(k - 1, 0, 4) : k]);
+    }
+  }
+}
+// par de varas cruzadas com cabeças de dragão, como nas tendas achadas no navio de Oseberg
+function gablePoles(b, [x0, y0], [x1, y1], [ax, ay], back = 0) {
+  b.over((t) => {
+    for (const [x, y, s] of [[x0, y0, 1], [x1, y1, -1]]) {
+      const ex = ax + (ax - x) * 0.3, ey = ay + (ay - y) * 0.3;
+      t.line(x, y, ex, ey, WOOD[4 - back]); t.line(x + 1, y, ex + 1, ey, WOOD[2 - back]);
+      t.art(Math.round(ex) - (s > 0 ? 1 : 3), Math.round(ey) - 3, s > 0 ? ['.ww..', 'wewww', 'ww.g.', 'ww...'] : ['..ww.', 'wwwew', '.g.ww', '...ww'], { w: WOOD[4 - back], e: INK, g: GOLD[3] });
+    }
+  });
+}
+function tentCamp(b, c, X, F, f) {
+  const front = [X - 11, F - 27], back = [X + 14, F - 30];
+  gablePoles(b, [X + 6, F - 8], [X + 23, F - 5], back, 1);
+  b.over((t) => { t.poly([front, [X - 1, F], [X - 21, F]], INK); t.poly([[X - 11, F - 24], [X - 4, F - 1], [X - 18, F - 1]], (x, y) => (y > F - 7 ? EARTH[1] : WOOD[0])); cloth(t, front, back, [X + 23, F - 5], [X - 1, F], c, 7); });
+  // abas do pano presas para os lados da entrada
+  b.over((t) => { t.poly([front, [X - 21, F], [X - 15, F]], (x) => CREAM[x < X - 17 ? 4 : 2]); });
+  gablePoles(b, [X - 22, F], [X, F + 1], front);
+  for (const [x, y] of [[X + 27, F - 3], [X + 4, F + 3]]) { b.line(x, y, x - 3, y - 5, CREAM[2]); b.rect(x, y - 2, 1, 3, WOOD[4]); }
+  shield(b, X + 11, F - 8, 4, c);
+  campfire(b, X - 11, F + 7, f);
+}
+
 // ---------------------------------------------------------------- casas e lotes
 export function houseSprite(variant, level) {
-  return memo(`house${variant},${level}`, () => {
+  return frosty(`house${variant},${level}`, () => {
     const b = new Pix(40, 48), x0 = 4, y0 = 14, F = y0 + 30, cx = x0 + 16;
     const wall = level < 2 ? mat(CREAM, 'daub', variant % 2 ? -1 : 0) : mat(WOOD, level < 3 ? 'log' : 'plank', 1);
     const ramp = level < 2 ? THATCH : level < 3 ? WOOD : SLATE, tex = level < 2 ? 'thatch' : 'shingle';
@@ -643,6 +729,7 @@ export function houseSprite(variant, level) {
       b.rect(hx, hy, 4, 7, mat(STONE, 'brick', 1)); b.rect(hx, hy, 4, 1, STONE[4]); b.rect(hx + 1, hy, 2, 1, INK);
     }
     b.outline();
+    frost(b);
     b.under(() => b.ell(cx + 2, F - 2, 16, 4, SHADOW));
     return b.sprite(x0, y0);
   });
@@ -650,7 +737,7 @@ export function houseSprite(variant, level) {
 
 // casa derrubada: vigas queimadas sobre o chão batido, no mesmo lote
 export function ruinSprite(look) {
-  return memo('ruin' + look, () => {
+  return frosty('ruin' + look, () => {
     const b = new Pix(40, 48), F = 44;
     b.rect(8, F - 6, 24, 4, mat(STONE, 'brick', -1));
     for (const [x, h] of look ? [[9, 13], [20, 7], [29, 10]] : [[10, 8], [17, 12], [30, 6]]) { b.rect(x, F - 4 - h, 3, h, WOOD[1]); b.rect(x, F - 4 - h, 1, h, WOOD[2]); b.rect(x, F - 5 - h, 3, 2, WOOD[0]); }
@@ -658,6 +745,7 @@ export function ruinSprite(look) {
     b.line(16, F - 9, 31, F - 3, WOOD[3]); b.line(16, F - 8, 31, F - 2, WOOD[1]);
     for (let i = 0; i < 14; i++) b.rect(8 + rnd(i, look) * 23, F - 3 + rnd(look, i) * 3, 2, 1, i % 3 ? THATCH[1] : STONE[1]);
     b.outline();
+    frost(b);
     b.under(() => b.ell(20, F - 2, 17, 5, (x, y) => (rnd(x, y) > 0.35 ? EARTH[0] : EARTH[1])));
     return b.sprite(4, 14);
   });
@@ -723,7 +811,7 @@ function garden(b, x, y) {
 }
 export function plotSprite(variant, frame = 0) {
   if (variant < 2) frame = 0;
-  return memo(`plot${variant},${frame}`, () => {
+  return frosty(`plot${variant},${frame}`, () => {
     const b = new Pix(36, 38), x0 = 2, y0 = 4;
     const soil = (r) => (x, y) => { // borda irregular, sem cara de quadrado
       const d = Math.min(x - x0, y - y0, x0 + 31 - x, y0 + 31 - y) - noise(x / 4, y / 4, variant) * 4;
@@ -928,7 +1016,7 @@ const SITES = {
   },
 };
 export function resourceSprite(kind, richness, frame = 0) {
-  return memo(`site${kind},${richness},${frame}`, () => {
+  return frosty(`site${kind},${richness},${frame}`, () => {
     const b = new Pix(64, 72), x0 = 8, y0 = 38, F = y0 + 31;
     SITES[kind](b, richness, x0, F, frame);
     const [ramp, k] = { iron: [RUST, 0.45], silver: [SCREE, 0], timber: [EARTH, 0], fertile: [LEAF, 0.75] }[kind];
@@ -946,7 +1034,7 @@ export function resourceSprite(kind, richness, frame = 0) {
 // lean: quantos pixels a copa pende para o lado do vento
 // grow: tamanho da muda que rebrota no chão queimado, ao lado do toco; 1 é a árvore inteira
 export function treeSprite(variant, lean = 0, grow = 1) {
-  return memo(`tree${variant} ${lean} ${grow}`, () => {
+  return frosty(`tree${variant} ${lean} ${grow}`, () => {
     const b = new Pix(24, 34), cx = 11, F = 30;
     const [h, hw, tiers, snow] = [[25, 8, 4, 0], [20, 8, 3, 0], [26, 8, 4, 1], [18, 7, 3, 1]][variant].map((v, i) => (i < 2 ? v * grow : i > 2 && grow < 1 ? 0 : v));
     b.rect(cx, F - 4, 2, 4, WOOD[2]); b.rect(cx + 1, F - 4, 1, 4, WOOD[1]);
@@ -964,7 +1052,8 @@ export function treeSprite(variant, lean = 0, grow = 1) {
           if (rnd(d + 20, y, variant) > 0.8) i++;
           let c = PINE[clamp(i, 0, 4)];
           if (edge && d < 0 && v < 0.8) c = PINE[4];
-          if (snow && v < 0.3 + rnd(d + 20, t, 3) * 0.4 && d < w * 0.6) c = SNOW[d < -1 ? 3 : d < 1 ? 2 : 0];
+          if (cold && v < 0.42 + rnd(d + 20, t, 3) * 0.4 && d < w * 0.75) c = SNOW[d < -1 ? 4 : d < 2 ? 3 : 1];
+          else if (snow && v < 0.3 + rnd(d + 20, t, 3) * 0.4 && d < w * 0.6) c = SNOW[d < -1 ? 3 : d < 1 ? 2 : 0];
           b.set(cx + d + Math.round(lean * ((F - y) / 26) ** 1.5), y, c);
         }
       }
@@ -989,7 +1078,7 @@ const SNAGS = [ // topo quebrado em relação ao pé e galhos [altura, dx, dy]
   { top: 13, tilt: 1, arms: [[6, -5, 3], [9, 5, 4]] },
 ];
 export function charredSprite(variant, hot) {
-  return memo(`charred${variant} ${hot}`, () => {
+  return frosty(`charred${variant} ${hot}`, () => {
     const b = new Pix(24, 34), cx = 11, F = 30, { top, tilt, arms } = SNAGS[variant];
     const lean = (h) => Math.round((tilt * h) / 12);
     for (const [h, dx, dy] of arms) { b.line(cx + lean(h), F - h, cx + lean(h) + dx, F - h - dy, WOOD[dx < 0 ? 1 : 0]); b.set(cx + lean(h) + dx, F - h - dy - 1, WOOD[0]); }
@@ -1000,6 +1089,7 @@ export function charredSprite(variant, hot) {
     }
     b.set(cx + lean(top), F - top - 1, WOOD[0]); // lasca do topo
     b.outline('#13212b');
+    frost(b);
     b.under(() => {
       ashes(b, cx, F, variant);
       if (hot) for (let i = 0; i < 7; i++) b.set(cx - 6 + rnd(i, variant, 2) * 15, F - 3 + rnd(i, variant, 3) * 4, FIRE[i % 3 + 1]);
@@ -1019,7 +1109,7 @@ function rowboat(b, x, y, f) {
   });
 }
 export function dockSprite(dx, dy, frame = 0) {
-  return memo(`dock${dx},${dy},${frame}`, () => {
+  return frosty(`dock${dx},${dy},${frame}`, () => {
     const b = new Pix(80, 88), X = 40, Y = 44, L = 34;
     const post = (x, y) => { b.rect(x, y - 5, 2, 8, WOOD[3]); b.rect(x + 1, y - 5, 1, 8, WOOD[1]); b.rect(x, y - 6, 2, 1, SNOW[3]); };
     if (dx) {
@@ -1039,6 +1129,7 @@ export function dockSprite(dx, dy, frame = 0) {
       torch(b, X - 4, Y + dy * 31 + 2, 9, frame);
     }
     b.outline();
+    frost(b);
     b.under(() => (dx ? b.rect(X + (dx > 0 ? 6 : -L), Y + 8, L - 5, 3, SHADOW) : b.rect(X + 7, Y + (dy > 0 ? 6 : -L + 3), 3, L - 5, SHADOW)));
     if (dx) rowboat(b, X + dx * 26, Y + 16, frame); else rowboat(b, X + 19, Y + dy * 26, frame);
     return b.sprite(X, Y);
@@ -1089,6 +1180,100 @@ export function unitSprite(type, owner, frame, flip, rank = 0, look = 0) {
     return b.sprite(flip ? b.w - 1 - ax : ax, ay);
   });
 }
+
+// ---------- holmgang ----------
+// O jarl de perto, com escudo. pose: 'ready', 'high' e 'low' (golpe), 'up' e 'down' (escudo), 'won', 'hurt'. armed: ainda tem escudo
+export const duelist = (owner, pose, armed, flip) => memo(`duelo,${owner},${pose},${armed},${flip}`, () => {
+  const c = clanRamp(owner), b = new Pix(56, 44), ax = 24, F = 39, hit = pose === 'high' || pose === 'low', down = pose === 'hurt';
+  const lean = hit ? 2 : pose === 'up' || pose === 'down' ? -1 : down ? -2 : 0, y = F - 16 + (down ? 1 : 0), x = ax - 7 + lean;
+  const key = {
+    h: STEEL[2], H: STEEL[4], k: STEEL[1], G: GOLD[3], g: GOLD[1], S: SKIN[2], e: INK, B: BEARD.jarl[2], b: BEARD.jarl[1], F: '#a58a6c', f: '#735a4b',
+    C: c[2], c: c[1], L: c[3], W: WOOD[1], w: WOOD[0], M: STEEL[2], m: STEEL[1], P: '#5c5468', p: '#423c51', O: WOOD[2], o: WOOD[1],
+  };
+  for (let j = y + 11; j < F - 1; j++) b.rect(x - (hit ? 1 : 0), j, 11, 1, (i) => c[i < x + 1 ? 3 : i < x + 3 ? 2 : i > x + 9 ? 0 : 1]); // manto
+  if (!down) b.art(ax - 5, F - 3, hit ? ['...PPPPPp...', '..PP...Ppp..', '.OOO....OOo.'] : ['..PP..Pp..', '.PP...Ppp.', '.OOo..OOo.'], key);
+  if (down) { // cabeça baixa, um joelho no chão, o outro pé à frente e o manto caído para trás
+    b.art(x, y + 7, BODY.jarl.slice(7), key);
+    b.over((t) => t.art(x + 1, y + 1, BODY.jarl.slice(0, 7), key));
+    b.over((t) => t.art(x - 3, F - 7, ['...LC............', '..LCCc...........', '..LCCc...........', '.LCCCc......PPPp.', '.LCCCc.....PPPPp.', 'LCCCcPPPp.....Pp.', 'LCCcOOPPp....OOOo'], key));
+  } else b.art(x, y, BODY.jarl, key);
+  const sword = (x0, y0, x1, y1) => b.over((t) => { // lâmina larga, guarda e pomo de ouro
+    const n = Math.hypot(x1 - x0, y1 - y0), u = (x1 - x0) / n, v = (y1 - y0) / n, steep = Math.abs(v) > Math.abs(u);
+    t.line(x0, y0, x1, y1, STEEL[4]);
+    t.line(x0 + (steep ? 1 : 0), y0 + (steep ? 0 : 1), x1 - u * 2 + (steep ? 1 : 0), y1 - v * 2 + (steep ? 0 : 1), STEEL[2]);
+    t.line(x0 - v * 2, y0 + u * 2, x0 + v * 2, y0 - u * 2, GOLD[3]);
+    t.line(x0 - u, y0 - v, x0 - u * 2, y0 - v * 2, WOOD[3]); t.set(x0 - u * 3, y0 - v * 3, GOLD[2]);
+    t.rect(Math.round(x0 - u * 2), Math.round(y0 - v * 2), 2, 2, SKIN[2]);
+  });
+  const guard = (cx, cy) => armed && b.over((t) => {
+    shield(t, cx, cy, 5.2, c);
+    for (let a = 0; a < 6.2; a += 0.785) t.set(cx + Math.cos(a) * 5, cy + Math.sin(a) * 5, STEEL[3]); // rebites do aro
+  });
+  if (pose === 'high') { guard(x + 1, y + 10); sword(x + 12, y + 3, x + 26, y + 2); }
+  else if (pose === 'low') { guard(x + 1, y + 7); sword(x + 12, y + 11, x + 25, y + 13); }
+  else if (pose === 'up') { sword(x, y + 10, x - 9, y + 13); guard(x + 11, y + 2); }
+  else if (pose === 'down') { sword(x, y + 7, x - 7, y - 2); guard(x + 11, y + 12); }
+  else if (pose === 'won') { guard(x + 1, y + 10); sword(x + 12, y + 3, x + 13, y - 12); }
+  else if (down) { // apoiado na espada
+    sword(x + 15, y + 9, x + 15, F);
+    b.over((t) => t.art(x + 9, y + 7, ['....cS', '.CCCc.', 'CCcc..', 'cc....'], key)); b.set(x + 15, y + 7, SKIN[2]); // o braço liga o ombro à mão
+  }
+  else if (armed) { sword(x, y + 8, x - 4, y - 6); guard(x + 11, y + 8); }
+  else sword(x + 10, y + 9, x + 15, y - 5); // sem escudo, a espada vai à frente do corpo
+  b.outline();
+  if (hit) b.under(() => { // rastro do golpe: de cima para baixo ou rente ao chão
+    const [cx, cy, from, to] = pose === 'high' ? [x + 8, y + 8, -1.9, -0.35] : [x + 8, y + 7, 1.35, 0.4];
+    const n = 40; for (let i = 0; i <= n; i++) for (const r of [17, 18, 19]) { const a = from + ((to - from) * i) / n; if (i > (r - 17) * 9) b.set(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.9, r === 18 ? 0xddf2f6f2 : 0x88f2f6f2); }
+  });
+  b.under(() => b.ell(ax + 0.5, F, hit ? 10 : 8, 2, SHADOW));
+  if (flip) b.flip();
+  return b.sprite(flip ? b.w - 1 - ax : ax, F);
+});
+
+// escudo solto, para contar os que restam; split: quebrado ao meio
+export const duelShield = (owner, split) => memo(`escudo,${owner},${split}`, () => {
+  const b = new Pix(15, 14), c = clanRamp(owner);
+  shield(b, 7, 7, 5.2, split ? [WOOD[1], WOOD[1], WOOD[1], WOOD[2]] : c, split ? [WOOD[0], WOOD[0], WOOD[1], WOOD[2]] : CREAM);
+  if (split) { // rachado de cima a baixo
+    const half = new Pix(15, 14);
+    for (let y = 0; y < 14; y++) for (let x = 0; x < 15; x++) { const v = b.get(x, y), r = x > 7 + [0, 1, 0, -1][y & 3]; if (v) half.set(x + (r ? 1 : -1), y + (r ? 1 : 0), v); }
+    b.d = half.d;
+  }
+  b.outline();
+  return b.sprite(7, 7);
+});
+
+// O lugar do duelo: um manto preso ao chão, três sulcos em volta, varas de aveleira nos cantos e corda entre elas
+export const ARENA = { w: 142, h: 64, left: 27, right: 115, top: 33, base: 57 };
+export const arenaSprite = (doom) => memo('arena' + doom, () => {
+  const { w, h, left: l, right: r, top: t, base: g } = ARENA, b = new Pix(w, h), cloth = CREAM;
+  b.rect(0, 0, w, h, (x, y) => { const n = noise(x / 11, y / 8, 31) * 0.6 + noise(x / 4, y / 3, 32) * 0.4 + bayer(x, y) * 0.22; return LEAF[n < 0.36 ? 1 : n < 0.58 ? 2 : 3]; });
+  for (let i = 0; i < 70; i++) { // tufos e flores
+    const x = (hash2(i, 1, 33) * w) | 0, y = (hash2(i, 2, 33) * h) | 0;
+    b.set(x, y, LEAF[4]); b.set(x + 1, y + 1, LEAF[0]); if (i % 9 === 0) b.set(x, y - 1, i % 2 ? CREAM[4] : GOLD[3]);
+  }
+  for (const k of [10, 6.5, 3]) { // sulcos cavados à mão, com a terra virada na beira
+    const [x0, x1, y0, y1] = [l - k * 1.5, r + k * 1.5, t - k, g + k * 0.6], dig = (x, y) => { const j = noise(x / 3, y / 3, 35) > 0.55 ? 1 : 0; b.set(x + j, y + j, EARTH[0]); b.set(x + j, y + j + 1, EARTH[hash2(x | 0, y | 0, 36) > 0.5 ? 1 : 2]); };
+    for (let x = x0; x <= x1; x++) { dig(x, y0); dig(x, y1); }
+    for (let y = y0; y <= y1; y++) { dig(x0, y); dig(x1, y); }
+  }
+  b.rect(l, t, r - l, g - t, (x, y) => { const n = noise(x / 9, y / 4, 34) + bayer(x, y) * 0.3; return cloth[n < 0.3 ? 1 : n < 0.72 ? 2 : 3]; });
+  b.rect(l, t, r - l, 1, cloth[4]); b.rect(l, g - 1, r - l, 1, cloth[0]);
+  for (let x = l + 2; x < r - 2; x++) for (const y of [t + 2, g - 4]) b.set(x, y, FIRE[x % 4 < 2 ? 0 : 1]), x % 4 === 1 && b.set(x, y + 1, FIRE[0]); // barra tecida
+  for (let y = t + 3; y < g - 4; y++) for (const x of [l + 2, r - 3]) b.set(x, y, FIRE[y % 4 < 2 ? 0 : 1]);
+  for (const [x, y] of [[l, t], [r - 1, t], [l, g - 1], [r - 1, g - 1]]) b.stamp((s) => s.rect(x - 1, y - 1, 2, 2, WOOD[4])); // estacas que prendem o pano
+  if (doom) b.d.forEach((v, i) => { const s = (k) => (v >> k) & 255; b.d[i] = (0xff000000 | (s(16) * 0.5) << 16 | (s(8) * 0.6) << 8 | Math.min(255, s(0) * 0.78 + 8)) >>> 0; });
+  return b.sprite(0, 0);
+});
+// vara de aveleira, com a ponta cortada e uma fita
+export const poleSprite = () => memo('aveleira', () => {
+  const b = new Pix(9, 26);
+  b.rect(4, 3, 1, 21, WOOD[4]); b.rect(5, 3, 1, 21, WOOD[2]); b.rect(4, 2, 2, 1, CREAM[3]);
+  for (const [x, y, k] of [[6, 7, 4], [7, 6, 4], [3, 12, 4], [2, 11, 3]]) b.set(x, y, LEAF[k]);
+  b.outline();
+  b.under(() => b.ell(4.5, 24, 3, 1, SHADOW));
+  return b.sprite(4, 24);
+});
 
 // cidadão: roupa de linho com faixa na cor do clã; look 0 enxada, 1 cesto, 2 picareta
 const FOLK = [
@@ -1321,7 +1506,20 @@ const speaker = (b) => { b.rect(2, 6, 3, 5, STEEL[2]); b.poly([[5, 6], [9, 2], [
 const blade = (b, x0, y0, x1, y1) => { b.line(x0, y0, x1, y1, STEEL[4]); b.line(x0 + 1, y0, x1 + 1, y1, STEEL[2]); };
 // machado de meia-lua, com o punho enrolado em couro vermelho
 const AXE = ['..........wd.ee.', '..........wdmle.', '.........kkkmle.', '.........kkkmle.', '........wdkkmle.', '.......wd...mle.', '.......wd....ee.', '......wd........', '.....wd.........', '....rR..........', '....rR..........', '...rR...........', '..wd............', '..wd............'];
+// o mesmo, menor, para caber no escudo da aliança
+const HATCHET = ['.......w.ee.', '.......wkmle', '......kkkmle', '......wd.mle', '.....wd..ee.', '....wd......', '...wd.......', '..rR........', '..rR........', '.wd.........'];
+// dois machados cruzados; o de trás é o espelho, um tom mais escuro
+const crossed = (b, axe, x, y) => {
+  for (const n of [1, 0]) b.over((t) => {
+    t.art(x, y, axe, { w: WOOD[4 - n], d: WOOD[2 - n], k: STEEL[1 - n], m: STEEL[2 - n], l: STEEL[3 - n], e: STEEL[4 - n], r: FIRE[1], R: FIRE[0] });
+    if (n) t.flip();
+  });
+};
 const ICONS = {
+  chart(b) { // mapa enrolado com uma ilha e a rota
+    b.rect(2, 3, 12, 10, (x, y) => CREAM[y === 3 ? 4 : 3]); for (const x of [1, 13]) { b.rect(x, 2, 2, 12, CREAM[2]); b.rect(x, 2, 1, 12, CREAM[4]); }
+    b.ell(6.5, 8.5, 2.6, 2.2, LEAF[3]); b.set(5, 8, LEAF[4]); for (const [x, y] of [[9, 7], [10, 6], [11, 5], [12, 5], [11, 9], [12, 10], [12, 8], [11, 10]]) b.set(x, y, FIRE[1]);
+  },
   silver(b) {
     b.ell(7.5, 8.5, 6.4, 6.4, STEEL[0]); b.ell(7.5, 7.5, 6.4, 6.4, STEEL[1]); b.ell(7.5, 7.5, 5.4, 5.4, (x, y) => STEEL[x + y < 13 ? 4 : 3]);
     b.rect(7, 4, 1, 8, STEEL[0]); b.line(8, 4, 10, 6, STEEL[0]); b.line(8, 7, 10, 9, STEEL[0]);
@@ -1351,19 +1549,15 @@ const ICONS = {
   timber(b) { for (const [x, y] of [[4, 11], [11, 11], [7.5, 5]]) b.stamp((t) => { t.ell(x, y, 3.2, 3.2, WOOD[2]); t.ell(x, y, 2.3, 2.3, THATCH[4]); t.ell(x, y, 1.2, 1.2, THATCH[2]); t.set(x, y, WOOD[1]); }); },
   fertile(b) { b.poly([[1, 11], [15, 11], [15, 15], [1, 15]], (x, y) => EARTH[y % 2 ? 3 : 1]); for (const [x, h] of [[3, 7], [12, 7], [7, 10]]) { b.rect(x, 11 - h, 1, h, LEAF[4]); b.rect(x - 1, 11 - h, 3, 4, GOLD[3]); b.set(x, 10 - h, GOLD[4]); b.set(x + 1, 12 - h, GOLD[1]); b.set(x - 1, 14 - h, GOLD[1]); b.set(x + 1, 9, LEAF[4]); b.set(x - 1, 8, LEAF[4]); } },
   mine(b) { b.stamp((t) => t.ell(7.5, 12, 6.5, 2.5, STONE[1])); for (const [x, h] of [[3, 7], [11, 8], [7, 12]]) gems(b, x, 13, h, ORE); },
-  war(b) { // dois machados cruzados; o de trás é o espelho, um tom mais escuro
-    const key = (n) => ({ w: WOOD[4 - n], d: WOOD[2 - n], k: STEEL[1 - n], m: STEEL[2 - n], l: STEEL[3 - n], e: STEEL[4 - n], r: FIRE[1], R: FIRE[0] });
-    b.over((t) => { t.art(0, 1, AXE, key(1)); t.flip(); });
-    b.over((t) => t.art(0, 1, AXE, key(0)));
-  },
+  war(b) { crossed(b, AXE, 0, 1); },
   neutral(b) { b.ell(7.5, 7.5, 6.8, 6.8, WOOD[1]); b.ell(7.5, 7.5, 5.6, 5.6, (x, y) => CREAM[x % 4 === 3 ? 1 : x + y < 14 ? 3 : 2]); b.ell(7.5, 7.5, 2.2, 2.2, STEEL[1]); b.rect(7, 6, 2, 2, STEEL[4]); },
   pact(b) { // dois aros de juramento entrelaçados
     const aro = (cx, ramp, a0, a1) => b.stamp((t) => { for (let a = a0; a < a1; a += 0.08) for (const r of [3.4, 4.3]) t.set(cx + Math.cos(a) * r, 7.5 + Math.sin(a) * r * 1.15, ramp[a % 6.28 > 3.1 || r < 4 ? 3 : 2]); });
     aro(5, GOLD, 0, 6.3); aro(10, STEEL, 0, 6.3); aro(5, GOLD, -1.1, 0);
   },
-  ally(b) { // dois machados cruzados sobre o escudo dourado
-    b.ell(7.5, 7.5, 7, 7, GOLD[1]); b.ell(7.5, 7.5, 5.8, 5.8, '#3f78c4');
-    b.stamp((t) => { for (const s of [1, -1]) { const X = (v) => (s > 0 ? v : 15 - v); t.line(X(3), 13, X(12), 4, WOOD[4]); t.poly([[X(9), 3], [X(12), 1], [X(14), 4], [X(12), 7]], GOLD[s > 0 ? 4 : 3]); } });
+  ally(b) { // os machados da guerra, juntos sobre o escudo dourado
+    b.ell(7.5, 7.5, 7.3, 7.3, (x, y) => GOLD[x + y < 14 ? 3 : 1]); b.ell(7.5, 7.5, 6.1, 6.1, '#3f78c4');
+    crossed(b, HATCHET, 2, 3);
   },
   honor(b) {
     for (const s of [1, -1]) for (let i = 0; i < 7; i++) { const a = 1.35 - i * 0.42, x = 7.5 + s * Math.cos(a) * 6, y = 7.5 + Math.sin(a) * 6; b.rect(x - 0.5, y - 0.5, 2, 2, GOLD[s < 0 ? 3 : 2]); b.set(x + s, y - 1, GOLD[4]); }
@@ -1376,17 +1570,42 @@ const ICONS = {
   danegeld(b) { // balança de pesar prata; o prato cheio desce
     b.art(1, 1, ['......gG......', '......GG...GGG', '...GGGGGGGGGg.', 'GGGgggGgggg.c.', '.c....Gg...c.c', '.c....Gg...c.c', 'c.c...Gg..GGGG', 'c.c...Gg...gg.', '.lS...Gg......', 'llsS..Gg......', 'GGGGG.Gg......', '.ggg..Gg......', '....GGGGGG....', '....gggggg....'], { G: GOLD[3], g: GOLD[1], c: CREAM[2], l: STEEL[4], s: STEEL[3], S: STEEL[2] });
   },
+  truce(b) { // espada na bainha, com a guarda atada por uma tira para ninguém sacar
+    b.art(1, 1, ['...........GGG', '...........GGg', '....GG....ltg.', '....gGG..llt..', '......GGllt...', '......rGGt....', '.....rRRGGg...', '....WWRRRGGg..', '...rwWWWRdgg..', '..rRRRwWWW....', '.rRRRRd.wWW...', 'GGRRRd...wWw..', 'GGGRd.....Ww..', 'gGGg......w...'], { G: GOLD[3], g: GOLD[1], l: WOOD[4], t: WOOD[2], r: RUST[3], R: RUST[2], d: RUST[1], W: CREAM[4], w: CREAM[2] });
+  },
+  holmgang(b) { // duas espadas que se cruzam
+    for (const f of [true, false]) { // a de trás é o espelho, um tom mais escura
+      const n = f ? 1 : 0;
+      b.over((t) => {
+        t.line(4, 11, 14, 1, STEEL[4 - n]); t.line(4, 10, 13, 1, STEEL[3 - n]); t.line(5, 11, 14, 2, STEEL[2 - n]);
+        t.line(1, 8, 7, 14, GOLD[3 - n]); t.line(2, 8, 7, 13, GOLD[4 - n]); t.line(1, 14, 3, 12, WOOD[3]); t.rect(0, 14, 2, 2, GOLD[2]);
+        if (f) t.flip();
+      });
+    }
+  },
   rally(b) { // estandarte fincado num monte, com o pano ao vento
     b.ell(6, 13, 5, 1.8, (x, y) => EARTH[y < 13 ? 4 : 1]); b.rect(5, 2, 1, 11, WOOD[4]); b.rect(6, 2, 1, 11, WOOD[2]); b.rect(5, 1, 2, 1, GOLD[4]);
     b.poly([[7, 2], [14, 2], [12, 5], [14, 9], [7, 9]], (x, y) => FIRE[y < 3 ? 2 : y > 7 ? 0 : 1]); b.rect(8, 4, 3, 3, CREAM[4]);
   },
   home(b) { for (let i = 0; i < 6; i++) b.rect(7 - i, 2 + i, 2 + i * 2, 1, CREAM[1]); b.rect(4, 8, 8, 6, CREAM[3]); b.rect(7, 10, 2, 4, CREAM[0]); },
   fire(b) { b.line(1, 14, 9, 6, WOOD[4]); b.line(2, 14, 10, 6, WOOD[2]); b.poly([[7, 8], [6, 4], [9, 5], [10, 0], [13, 4], [15, 3], [14, 9], [10, 11]], FIRE[1]); b.poly([[9, 8], [9, 6], [11, 3], [13, 6], [12, 9]], FIRE[3]); b.rect(10, 6, 2, 3, FIRE[4]); },
+  woodfire(b) { // pinheiro com o fogo subindo por um lado
+    b.art(1, 1, ['......o.......', '.....oyo......', '.....gyo..o...', '....lgwyo.o...', '....gGywo.oo..', '...lgGgyyooyo.', '...GGgGowyoyo.', '....lgGoywyyo.', '...lgGgoywwyor', '..lgGgGroywyor', '.lgGgGGgroyyr.', '.GGGgGGGGrrr..', '......tT......', '.....ttTT.....'], { l: PINE[4], g: PINE[3], G: PINE[2], r: FIRE[0], o: FIRE[1], y: FIRE[3], w: FIRE[4], t: WOOD[3], T: WOOD[1] });
+  },
+  shipfire(b) { // drakkar com o fogo comendo a vela listrada
+    b.art(1, 1, ['........o.....', '......o.oo....', '..CCrroyyo.o..', '..CCrrCoywyoo.', '..CCrrCCoywyo.', 'd.CCrrCCoywwyo', 'dd.CrrCCroywyo', 'd..ccrrccroyo.', 'd.....m...oo.d', 'dd....m.....dd', 'dlllllllllllld', '.dkdrdkdrdkdd.', '..DDDDDDDDDD..', 'sssSssssSssSss'], { C: CREAM[4], c: CREAM[2], r: FIRE[0], o: FIRE[1], y: FIRE[3], w: FIRE[4], m: WOOD[3], l: WOOD[4], d: WOOD[3], D: WOOD[1], k: GOLD[3], s: SEA[4], S: SEA[5] });
+  },
+  panic(b) { // homem correndo de braços erguidos, com as costas em chamas
+    b.art(1, 1, ['......hhh...s.', '.....hhkkk..s.', '.o...hksek.ss.', '.oos..kss..c..', 'oyoss..sscCc..', 'oyyoccccCCc...', '.oywoyccCC....', 'oyywyycCC.....', '.oywyobbb.....', '..ooo.cCCC....', '.....ppppPP...', '...ppp...PP...', '.LLp......PL..', '.L........LL..'], { h: STEEL[3], k: STEEL[1], s: SKIN[2], e: INK, c: SLATE[3], C: SLATE[2], b: WOOD[1], p: EARTH[3], P: EARTH[1], L: WOOD[3], o: FIRE[1], y: FIRE[3], w: FIRE[4] });
+  },
   sun(b) { for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; b.line(7.5 + Math.cos(a) * 5, 7.5 + Math.sin(a) * 5, 7.5 + Math.cos(a) * 6.6, 7.5 + Math.sin(a) * 6.6, GOLD[3]); } b.ell(7.5, 7.5, 3.6, 3.6, (x, y) => GOLD[x + y < 15 ? 4 : 3]); },
   rain(b) { b.ell(5, 6, 4, 3, STEEL[3]); b.ell(9.5, 5, 4.5, 4, (x, y) => STEEL[y < 5 ? 4 : 3]); b.rect(2, 7, 12, 2, STEEL[2]); for (const [x, y] of [[4, 11], [8, 12], [12, 11]]) b.line(x, y, x - 1, y + 2, '#7fc3e8'); },
   wind(b) { for (const [y, n] of [[4, 9], [8, 12], [12, 7]]) b.rect(1, y, n, 1, STEEL[4]); b.line(10, 4, 11, 3, STEEL[4]); b.line(11, 3, 10, 1, STEEL[4]); b.line(13, 8, 14, 7, STEEL[4]); b.line(14, 7, 13, 5, STEEL[4]); b.line(8, 12, 9, 13, STEEL[4]); },
   tower(b) { b.rect(4, 6, 8, 9, (x, y) => STONE[(x + ((y / 3) | 0)) % 4 === 0 ? 1 : x < 8 ? 3 : 2]); b.rect(2, 3, 12, 4, STONE[3]); for (const x of [2, 7, 12]) b.rect(x, 1, 2, 2, STONE[4]); b.rect(3, 6, 10, 1, STONE[0]); b.rect(7, 9, 2, 6, WOOD[0]); },
   hall(b) { gableHouse(b, 7, 14, 7, 5, 6, 3, mat(WOOD, 'flat', 1), roofOf(GOLD, 'flat'), { trim: GOLD }); b.rect(5, 9, 5, 5, WOOD[0]); b.rect(6, 10, 3, 4, FIRE[3]); },
+  camp(b) { // tenda listrada com as varas cruzadas
+    b.art(1, 1, ['....w....w....', '.....w..w.....', '......ww......', '......cC......', '.....ccCC.....', '.....crCR.....', '....ccrRCC....', '....crkkRC....', '...ccrkkRCC...', '...crkkkkRC...', '..ccrkkkkRCC..', '..crkkkkkkRC..', '.ccrkkkkkkRCC.', 'tttttttttttttt'], { w: WOOD[4], c: CREAM[4], C: CREAM[2], r: FIRE[1], R: FIRE[0], k: WOOD[0], t: EARTH[2] });
+  },
   altar(b) { b.poly([[5, 3], [8, 1], [11, 3], [11, 12], [5, 12]], (x) => STONE[x < 8 ? 4 : 2]); b.rect(2, 12, 12, 3, STONE[2]); b.rect(2, 12, 12, 1, STONE[4]); b.art(7, 4, RUNES[2], { '#': FIRE[1] }); },
   odin(b) { for (let x = 1; x < 15; x++) { const h = Math.round(Math.sin(((x - 0.5) / 14) * Math.PI) * 4.6); b.rect(x, 8 - h, 1, h * 2 + 1, CREAM[4]); } b.ell(7.5, 8, 3.4, 3.4, '#4d8fc4'); b.ell(7.5, 8, 1.4, 1.4, INK); b.set(6, 6, '#ffffff'); },
   freyr(b) { b.poly([[3, 13], [3, 6], [8, 2], [13, 2], [13, 7], [9, 12]], (x, y) => LEAF[x + y < 15 ? 4 : 2]); b.line(2, 14, 11, 4, CREAM[3]); },
@@ -1439,6 +1658,26 @@ export const jarlFlag = (o) => memo('jarl flag' + o, () => {
   b.art(1, 1, ['G.......', 'PLLLLLLL', 'PCCCCCC.', 'PCCCCC..', 'PCCCCCC.', 'PGGGGGGG', 'P.......', 'P.......', 'P.......', 'P.......'], { G: GOLD[3], P: CREAM[4], L: c[3], C: c[2] });
   b.outline();
   return b.sprite(1, 10);
+});
+// a ilha especial no dicionário: o desenho dela em miniatura, com o raso em volta
+export const isleSprite = (id) => memo('ilha ' + id, () => {
+  const { art, towns } = RARE[id], Z = 4, wide = Math.max(...art.map((r) => r.length)), n = Math.max(wide, art.length) + 6, b = new Pix(n * Z, n * Z);
+  const ox = (n - wide) >> 1, oy = (n - art.length) >> 1, at = (x, y) => art[y - oy]?.[x - ox] ?? '.', ground = { '#': LEAF, g: LEAF, t: LEAF, s: BEACH, r: STEEL };
+  const wet = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r && at(x + i, y + j) !== '.') return true; return false; };
+  b.rect(0, 0, n * Z, n * Z, '#152542');
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const c = at(x, y), edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => at(x + i, y + j) === '.');
+    if (c === '.') { if (wet(x, y, 2)) b.rect(x * Z, y * Z, Z, Z, wet(x, y, 1) ? '#3f8a98' : '#235a78'); }
+    else b.rect(x * Z, y * Z, Z, Z, (px, py) => { const v = hash2(px, py, 3); return edge || c === 's' ? BEACH[v < 0.2 ? 2 : 3] : ground[c][v < 0.25 ? 1 : 2]; });
+  }
+  // mata e pedra saem do tile, como no mapa; a terra livre ganha árvores esparsas
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const c = at(x, y), X = x * Z, Y = y * Z;
+    if (c === 't' || (c === '#' && hash2(x >> 2, y >> 2, 8) < 0.16 && [-1, 0, 1].every((i) => [-1, 0, 1].every((j) => at(x + i, y + j) === '#')))) b.poly([[X + 1, Y - 3], [X + 3, Y + 3], [X - 1, Y + 3]], (px) => LEAF[px > X + 1 ? 0 : 1]);
+    if (c === 'r') b.poly([[X + 2, Y - 3], [X + 4, Y + 3], [X, Y + 3]], (px) => STEEL[px > X + 2 ? 2 : 4]);
+  }
+  for (const [x, y] of towns) { const X = (x + ox) * Z, Y = (y + oy) * Z; b.rect(X - 5, Y, 13, 7, WOOD[2]); b.poly([[X + 1, Y - 7], [X + 8, Y], [X - 6, Y]], (px) => THATCH[px > X + 1 ? 2 : 4]); }
+  return b.sprite(0, 0).canvas;
 });
 export function iconSprite(name) {
   return memo('icon ' + name, () => {

@@ -2,6 +2,7 @@ import { W, H, UNITS, spaceOf } from './config.js';
 import { visible } from './stealth.js';
 import { statsOf } from './towers.js';
 import { HALL } from './hall.js';
+import { CAMP } from './camp.js';
 
 // Alcance de visão em tiles
 export const SIGHT = { town: 13, ship: 11, unit: 9 };
@@ -27,7 +28,9 @@ export function createFog(w, o = 0, saved = null) {
   const guards = (t) => spaceOf(w.units.filter((u) => u.owner === t.owner && u.type !== 'ship' && visible(o, u) && Math.hypot(u.x - t.x, u.y - t.y) < 12));
   const remember = () => {
     for (const t of w.towns) if (spots(t)) memory.set(t, { ...t, real: t, guards: guards(t), seenAt: w.time });
-    for (const t of w.towers) if (spots(t)) memory.set(t, { ...t, real: t });
+    for (const t of [...w.towers, ...w.camps]) if (spots(t)) memory.set(t, { ...t, real: t });
+    // o acampamento que sumiu só é esquecido quando alguém volta ao lugar e não o encontra
+    for (const t of memory.keys()) if (t.kind === 'camp' && t.hp <= 0 && spots(t)) memory.delete(t);
   };
 
   function update() {
@@ -36,6 +39,7 @@ export function createFog(w, o = 0, saved = null) {
     for (let i = 0; i < state.length; i++) if (state[i] === 2) state[i] = 1;
     for (const t of w.towns) if (t.owner === o || t.hall) stamp(t.x, t.y, t.owner === o ? SIGHT.town : HALL.sight);
     for (const t of w.towers) if (t.owner === o && t.level) stamp(t.x, t.y, statsOf(t).sight);
+    for (const c of w.camps) if (c.owner === o) stamp(c.x, c.y, CAMP.sight);
     for (const e of w.eyes) if (e.o === o) stamp(e.x, e.y, e.radius);
     for (const u of w.units) if (u.owner === o && u.hp > 0) stamp(u.x, u.y, u.type === 'ship' ? SIGHT.ship : UNITS[u.type].sight ?? SIGHT.unit);
     remember();
@@ -48,6 +52,8 @@ export function createFog(w, o = 0, saved = null) {
     known: (x, y) => at(x, y) > 0,
     // a cidade ou torre como o clã a conhece, ou null se nunca a viu
     look: (t) => (t.owner === o || spots(t) ? t : memory.get(t) ?? null),
+    // acampamentos à vista e os lembrados, que podem já ter caído
+    camps: () => [...w.camps.filter((c) => c.owner === o || spots(c)), ...[...memory].filter(([c]) => c.kind === 'camp' && c.owner !== o && !spots(c)).map(([, seen]) => seen)],
     shows: (u) => u.owner === o || (sees(u.x, u.y) && visible(o, u)),
   };
 }

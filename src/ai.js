@@ -1,12 +1,16 @@
 import { CLANS, W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES, spaceOf, fitting } from './config.js';
-import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, orderStop, alive, costOf, gap, seats, lengthen, afoot } from './sim.js';
+import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, orderStop, alive, costOf, gap, seats, lengthen, maxHp, afoot, give, unloadOrder } from './sim.js';
 import { foe, others, wars, pacts, allyOf, leader, relation, declareWar, propose, willing, sealed, truced, geld, DISHONOR } from './diplomacy.js';
 import { visible } from './stealth.js';
 import { manage, missing, refuses, priceToBuy, buy, have, locked } from './economy.js';
 import { topHall, hallOf, menace, raiseHall } from './hall.js';
+import { seekDuel } from './holmgang.js';
+import { ICE, stuck } from './ice.js';
+import { iced, idx, joined } from './map.js';
 import { build, nextTower, towersOf, ALTAR } from './towers.js';
 import { FIRE, wooded, orderBurn } from './fire.js';
 import { orderRaid, flee, standing, housesOf, PLUNDER } from './plunder.js';
+import { CAMP, campOf, campPlan, campSpot, closed, islet, pitch } from './camp.js';
 import { RITES, FAITH, altarOf, barred, cast, offerFood } from './rituals.js';
 
 // ecoUntil: nível até o qual a cidade fica em economia
@@ -46,7 +50,9 @@ export function think(w, me) {
   const seat = !topHall(w) && spaceOf(troops) >= HALL_ARMY && towns.filter((t) => t.level === 3 && !raids.some(([r]) => r === t)).sort((a, b) => b.hp - a.hp)[0];
   if (seat) raiseHall(w, seat);
   const hoard = seat && !seat.hall;
-  if (!hoard && !fortify(w, me, towns)) manage(w, me, w.clans[me].style);
+  // com o bando a caminho de uma ilhota, a prata e a madeira do acampamento ficam guardadas
+  const packing = w.time < (w.clans[me].tentAt ?? 0) && !campOf(w, me);
+  if (!hoard && !packing && !fortify(w, me, towns)) manage(w, me, w.clans[me].style);
   for (const t of towns) {
     const want = raids.some(([r]) => r === t) ? 'def' : t.level < st.ecoUntil ? 'eco' : st.focus;
     if (t.focus !== want) setFocus(t, want);
@@ -61,11 +67,12 @@ export function think(w, me) {
     for (const u of guard) if (u.order) u.order.defend = true;
   }
 
-  // jarl ferido ou tropa experiente muito ferida volta para se curar, se há cidade do clã na ilha
+  // jarl ferido ou tropa experiente muito ferida volta para se curar, se há cidade ou acampamento do clã na ilha
+  const camp = campOf(w, me), beds = camp && !camp.work ? [...towns, camp] : towns;
   for (const u of troops) {
     if ((!u.rank && u.type !== 'jarl') || u.hp > u.maxHp * (u.type === 'jarl' ? GUARDED : WEARY) || u.order?.rest || u.order?.type === 'board' || u.order?.type === 'raid') continue;
-    const home = towns.filter((t) => t.region === u.region && !raids.some(([r]) => r === t)).sort((a, b) => dist(a, u) - dist(b, u))[0];
-    if (!home || dist(home, u) < 9) continue;
+    const home = beds.filter((t) => t.region === u.region && !raids.some(([r]) => r === t)).sort((a, b) => dist(a, u) - dist(b, u))[0];
+    if (!home || dist(home, u) < (home === camp ? CAMP.reach - 1 : 9)) continue;
     orderMove(w, [u], home.x, home.y + 3);
     if (u.order) u.order.rest = true;
   }
@@ -79,9 +86,11 @@ export function think(w, me) {
   smokeOut(w, me, troops, foes, fog);
   burnShips(w, me, troops, foes);
 
+  icecraft(w, me, towns, mine, troops, foes);
   seafare(w, me, st, towns, mine, foes, fog);
   keepHall(w, me, troops);
-  const plan = chooseTarget(w, me, st, towns, troops, foes, raids);
+  const held = encamp(w, me, st, towns, troops, foes, raids);
+  const plan = chooseTarget(w, me, st, towns, troops.filter((u) => !held.has(u)), foes, raids);
   const ships = mine.filter((u) => u.type === 'ship' && !u.scout && !u.loot);
   const eyeing = fog && explore(w, me, fog, towns, grunts, ships);
   lengthen(w, ships.filter((s) => !s.order));
@@ -95,7 +104,7 @@ export function think(w, me) {
     const port = towns.filter((t) => t.region === plan.region)[0] ?? towns[0];
     recruit(w, port, 'ship');
   }
-  const buying = w.time < (w.clans[me].saving ?? 0);
+  const buying = packing || w.time < (w.clans[me].saving ?? 0);
   if ((!hoard && ((!saving && !eyeing && !buying) || w.clans[me].silver > UNITS.ship.cost * 2)) || raids.length) enlist(w, me, towns, foes);
 
   worship(w, me, towns, troops, foes, raids, plan);
@@ -112,7 +121,7 @@ export function think(w, me) {
     return;
   }
   orderAttack(w, plan.group, plan.target);
-  w.events.push({ type: 'warn', clan: me, town: plan.target });
+  if (plan.target.kind === 'town') w.events.push({ type: 'warn', clan: me, town: plan.target });
 }
 
 // Manda até quatro das tropas livres mais próximas para junto da construção em chamas e as devolve
@@ -177,6 +186,36 @@ function keepHall(w, me, troops) {
   if (!pack.length) return;
   orderMove(w, pack, t.x, t.y + 4, { attack: true });
   for (const u of pack) if (u.order) u.order.guard = true;
+}
+
+// O gelo: quebra a placa com inimigos, tira os drakkars do canal, solta os presos e ataca os presos dos outros.
+// reach: até onde um drakkar ou as tropas vão por isso; prey: espaços de tropas que valem uma placa
+const FLOES = { reach: 26, help: 16, prey: 4 };
+function icecraft(w, me, towns, mine, troops, foes) {
+  const { ice, map } = w, tile = (u) => idx(u.x | 0, u.y | 0), ships = mine.filter((u) => u.type === 'ship'), { wx, wy } = towns[0].dock;
+  if (ice.now !== 'coming' && ice.now !== 'shut') return;
+  // canal que vai congelar, ou buraco que vai fechar: quem está parado sai
+  const risky = new Set(ice.now === 'coming' ? ice.tiles : ice.holes.flatMap((h) => h.tiles));
+  orderMove(w, ships.filter((s) => !s.order && !stuck(s) && risky.has(tile(s))), wx, wy);
+  if (ice.now !== 'shut') return;
+  for (const s of ships.filter(stuck)) {
+    if (s.cargo.length && !s.order) give(s, unloadOrder(w, towns[0].region, s.x, s.y, null));
+    const near = troops.filter((u) => joined(map, u.region, s.region) && dist(u, s) < FLOES.help && !u.target && (!u.order || u.order.dig || u.order.defend)).sort((a, b) => dist(a, s) - dist(b, s)).slice(0, ICE.crew);
+    for (const u of near) {
+      const at = { type: 'move', attack: true, dig: true, x: s.x, y: s.y, fx: s.x | 0, fy: s.y | 0 };
+      if (gap(u, s) > 1 && !u.order?.dig) give(u, at);
+    }
+  }
+  for (const s of foes.filter(stuck)) orderAttack(w, troops.filter((u) => !u.order && u.type !== 'skadi' && joined(map, u.region, s.region) && dist(u, s) < FLOES.help), s);
+  const plate = (u) => idx((u.x | 0) & ~1, (u.y | 0) & ~1), onIce = w.units.filter((u) => u.type !== 'ship' && iced(map, tile(u)));
+  const spared = new Set(onIce.filter((u) => !foe(w, me, u.owner)).map(plate));
+  const prey = [...Map.groupBy(foes.filter((u) => onIce.includes(u)), plate)].filter(([p, men]) => !spared.has(p) && spaceOf(men) >= FLOES.prey).map(([, men]) => men[0]);
+  for (const s of ships) {
+    if (stuck(s) || s.cargo.length || s.loot || s.order?.gentle || (s.order && s.order.type !== 'ram')) continue;
+    const goal = s.hp > s.maxHp / 2 && prey.filter((u) => dist(u, s) < FLOES.reach).sort((a, b) => dist(a, s) - dist(b, s))[0];
+    if (goal) give(s, { type: 'ram', x: (goal.x | 0) + 0.5, y: (goal.y | 0) + 0.5, next: s.order?.next });
+    else if (s.order) orderMove(w, [s], wx, wy);
+  }
 }
 
 const HUNT = 45; // até onde, em tiles, um drakkar sai atrás de um ladrão ou de um baú
@@ -336,6 +375,7 @@ function politics(w, me, st) {
     return r.state === 'war' && w.time - r.since > 90 && mine > power(c) * 1.5 && mine < power(c) * 3 && w.clans[c].silver >= geld(w, c);
   }) : undefined;
   if (debtor !== undefined) deal(debtor, 'levy');
+  seekDuel(w, me, at, power);
 
   if (allyOf(w, me) === undefined && (threat || at.length)) {
     const wish = (c) => willing(w, me, c, 'ally');
@@ -430,10 +470,91 @@ function enlist(w, me, towns, foes) {
   }
 }
 
-function chooseTarget(w, me, st, towns, troops, foes, raids) {
+// Acampamentos como o clã os conhece
+const tents = (w, me) => (w.fog ? w.fog[me].camps() : w.camps);
+// Espaços de tropas para tomar a cidade ou derrubar o acampamento
+function needFor(w, me, t, foes) {
+  const near = foes.filter((f) => f.owner === t.owner && f.region === t.region && dist(f, t) < 12);
+  if (t.kind === 'camp') return 3 + spaceOf(near) * 1.1;
   const fog = w.fog?.[me];
+  // guarnição lembrada perde peso com o tempo, senão um susto antigo paralisa o clã
+  const guards = t.real ? t.guards * Math.max(0, 1 - (w.time - t.seenAt) / 180) : spaceOf(near);
+  return 3 + (LEVELS[t.level].hp * FOCUS[t.focus].hp) / (160 * siege(w)) + guards * 1.1
+    + w.towers.reduce((s, o) => s + (o.town === (t.real ?? t) ? 1.5 * ((fog ? fog.look(o) : o)?.level ?? 0) * (o.altar ? 0 : 1) : 0), 0);
+}
+
+// at: quando o clã começa a pensar nas ilhotas; rest: segundos entre uma tentativa e outra; trip: segundos em que guarda o preço enquanto o bando viaja; crew: espaços que vão;
+// spare: prata que precisa sobrar; worn e whole: fração da vida em que o bando acampa e em que volta a atacar;
+// lost: fração da força necessária abaixo da qual o ataque vira acampamento; front: espaços que fazem valer trocar a ilhota por um acampamento na frente
+const OUTPOST = { at: 240, rest: 40, trip: 75, crew: 5, spare: 60, worn: 0.6, whole: 0.85, lost: 0.7, front: 6 };
+// Derruba acampamentos nas ilhas do clã, acampa onde desembarcou sem força e disputa as ilhotas.
+// Devolve as tropas que ficam onde estão: obra, cura e guarda da ilhota
+function encamp(w, me, st, towns, troops, foes, raids) {
+  const clan = w.clans[me], held = new Set(), fog = w.fog?.[me];
+  const idle = troops.filter((u) => !u.order && !u.scout);
+  for (const c of tents(w, me)) {
+    if (!foe(w, me, c.owner) || !towns.some((t) => t.region === c.region)) continue;
+    const pack = idle.filter((u) => u.region === c.region);
+    if (spaceOf(pack) >= needFor(w, me, c, foes)) orderAttack(w, pack, c.real ?? c);
+  }
+  // ataque que perdeu a força longe de casa: o bando larga a cidade e recua para acampar
+  const broken = troops.filter((u) => u.order?.type === 'attack' && u.order.target.kind === 'town' && !towns.some((t) => t.region === u.region));
+  for (const [region, all] of Map.groupBy(broken, (u) => u.region)) {
+    const { target } = all[0].order, size = spaceOf(all);
+    if (size >= needFor(w, me, target, foes) * OUTPOST.lost || size < CAMP.crew || target.hp < maxHp(target) * 0.4) continue;
+    if ((campOf(w, me) && !islet(w, campOf(w, me).region)) || closed(w, me, region) || missing(w, me, CAMP.cost).length) continue;
+    const at = campSpot(w, me, region, all[0].x, all[0].y, 24);
+    if (at) orderMove(w, all, at[0], at[1]);
+  }
+  for (const [region, all] of Map.groupBy(idle.filter((u) => !u.order), (u) => u.region)) {
+    if (region <= 0 || towns.some((t) => t.region === region)) continue;
+    const camp = campOf(w, me), here = camp?.region === region, bare = islet(w, region), hold = () => all.forEach((u) => held.add(u));
+    if (here) {
+      const far = all.filter((u) => dist(u, camp) > CAMP.near + 1 && !u.target);
+      const hurt = all.reduce((s, u) => s + u.hp / u.maxHp, 0) / all.length < OUTPOST.whole;
+      if (!camp.work && !bare && !hurt) continue;
+      if (camp.work || hurt) orderMove(w, far, camp.x, camp.y + 1);
+      hold();
+      continue;
+    }
+    if (bare) {
+      const rival = tents(w, me).find((c) => c.region === region && c.owner !== me);
+      if (rival && foe(w, me, rival.owner) && spaceOf(all) >= needFor(w, me, rival, foes)) { orderAttack(w, all, rival.real ?? rival); continue; }
+      if (camp || (pitch(w, all) && (spaceOf(all) < CAMP.crew || closed(w, me, region)))) orderMove(w, all, towns[0].x, towns[0].y + 3);
+      hold();
+      continue;
+    }
+    // em terra inimiga, ferido ou sem força para a cidade mais fraca. Só um bando grande vale trocar a ilhota pela frente
+    const weak = all.reduce((s, u) => s + u.hp / u.maxHp, 0) / all.length < OUTPOST.worn || spaceOf(all) < Math.min(...known(w, me).filter((t) => t.region === region && foe(w, me, t.owner)).map((t) => needFor(w, me, t, foes)));
+    if (!weak || spaceOf(all) < (camp ? OUTPOST.front : CAMP.crew) || (camp && !islet(w, camp.region)) || closed(w, me, region) || missing(w, me, CAMP.cost).length || all.some((u) => u.target)) continue;
+    if (!campPlan(w, all).no) pitch(w, all);
+    else {
+      const at = campSpot(w, me, region, all[0].x, all[0].y, 24);
+      if (!at) continue;
+      orderMove(w, all, at[0], at[1]);
+    }
+    hold();
+  }
+  if (campOf(w, me) || raids.length || w.time < Math.max(OUTPOST.at * MODES[w.mode].rush, clan.campAt ?? 0) || missing(w, me, { ...CAMP.cost, silver: CAMP.cost.silver + OUTPOST.spare }).length) return held;
+  const ships = w.units.filter((s) => s.owner === me && s.type === 'ship' && !s.order && !s.cargo.length && !s.loot && !s.scout);
+  if (!ships.length) return held;
+  const [band] = [...Map.groupBy(idle.filter((u) => !u.order && u.type !== 'jarl' && towns.some((t) => t.region === u.region)), (u) => u.region).values()]
+    .map((all) => all.toSorted((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(st.home)).sort((a, b) => spaceOf(b) - spaceOf(a));
+  if (!band || spaceOf(band) < OUTPOST.crew) return held;
+  const [goal] = w.map.isles.filter((is) => is && islet(w, is.region) && (!fog || fog.known(is.site.x + 1, is.site.y + 1)) && !tents(w, me).some((c) => c.region === is.region)
+    && !foes.some((f) => f.region === is.region)).sort((a, b) => dist(a.site, band[0]) - dist(b.site, band[0]));
+  if (!goal) return held;
+  clan.campAt = w.time + OUTPOST.rest;
+  clan.tentAt = w.time + OUTPOST.trip;
+  const crew = fitting(band.toReversed(), OUTPOST.crew);
+  orderMove(w, crew, goal.site.x + 1, goal.site.y + 3);
+  for (const u of crew) held.add(u);
+  return held;
+}
+
+function chooseTarget(w, me, st, towns, troops, foes, raids) {
   const full = popUsed(w, me) >= Math.min(POP_MAX, popCap(w, me)) - 1;
-  const map = known(w, me);
+  const map = known(w, me), camps = tents(w, me).filter((c) => c.owner !== me && foe(w, me, c.owner) && islet(w, c.region));
   let best = null;
   for (const [region, all] of Map.groupBy(troops.filter((u) => !u.order && !u.scout), (u) => u.region)) {
     if (raids.some(([t]) => t.region === region)) continue;
@@ -442,16 +563,13 @@ function chooseTarget(w, me, st, towns, troops, foes, raids) {
     const group = homeland ? all.toSorted((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(st.home) : all;
     if (!spaceOf(group)) continue; // o jarl não ataca sozinho
     const size = spaceOf(group);
-    for (const t of map) {
+    for (const t of [...map, ...camps]) {
       if (t.owner === me) continue;
       const rival = t.owner !== NEUTRAL;
       // no começo cada clã respeita a ilha natal dos outros, aldeia livre inclusive
       if (rival && !foe(w, me, t.owner) && w.clans[me].ambush !== t.owner) continue;
       if (w.time < GRACE * MODES[w.mode].rush && (map.some((h) => h.region === t.region && h.owner !== me && h.owner !== NEUTRAL && !foe(w, me, h.owner)))) continue;
-      // guarnição lembrada perde peso com o tempo, senão um susto antigo paralisa o clã
-      const guards = t.real ? t.guards * Math.max(0, 1 - (w.time - t.seenAt) / 180) : spaceOf(foes.filter((f) => f.owner === t.owner && f.region === t.region && dist(f, t) < 12));
-      const need = 3 + (LEVELS[t.level].hp * FOCUS[t.focus].hp) / (160 * siege(w)) + guards * 1.1
-        + w.towers.reduce((s, o) => s + (o.town === (t.real ?? t) ? 1.5 * ((fog ? fog.look(o) : o)?.level ?? 0) * (o.altar ? 0 : 1) : 0), 0);
+      const need = needFor(w, me, t, foes);
       const sea = !afoot(w, group[0], t.region, t.x, t.y);
       // acabar com um clã quase caído vale a viagem
       const finish = rival ? Math.max(0, 4 - map.filter((v) => v.owner === t.owner).length) * 12 : 0;

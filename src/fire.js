@@ -29,7 +29,8 @@ export function kindleTree(w, i, by) {
 }
 
 // a favor do vento, que sopra para a direita do mapa
-const lee = (a, b) => b.x > a.x && b.x - a.x <= FIRE.tree.leap + (a.kind === 'tower' ? 1 : 0) + (b.kind === 'tower' ? 1 : 0) && Math.abs(b.y - a.y) <= 1.5;
+const wide = (t) => (t.kind === 'tower' || t.kind === 'camp' ? 1 : 0);
+const lee = (a, b) => b.x > a.x && b.x - a.x <= FIRE.tree.leap + wide(a) + wide(b) && Math.abs(b.y - a.y) <= 1.5;
 function leap(w, from) {
   const x = Math.floor(from.x), y = Math.floor(from.y);
   for (let dy = -2; dy <= 2; dy++) for (let dx = 1; dx <= FIRE.tree.leap + 1; dx++) {
@@ -47,8 +48,8 @@ function tickWoods(w) {
     for (const i of [t.i - 1, t.i + 1, t.i - W, t.i + W]) kindleTree(w, i, t.arson);
     if (type !== 'wind') continue;
     leap(w, t);
-    // torre de quem não está em guerra fica de fora: seria um ataque sem custo de honra
-    for (const o of w.towers) if (o.hp > 0 && !o.fire && (o.owner === t.arson || foe(w, t.arson, o.owner)) && lee(t, o)) ignite(w, o, t.arson, FIRE.jump);
+    // torre ou acampamento de quem não está em guerra fica de fora: seria um ataque sem custo de honra
+    for (const o of [...w.towers, ...w.camps]) if (o.hp > 0 && !o.fire && (o.owner === t.arson || foe(w, t.arson, o.owner)) && lee(t, o)) ignite(w, o, t.arson, FIRE.jump);
   }
   w.trees = w.trees.filter((t) => t.fire > 0);
 }
@@ -126,7 +127,7 @@ export function tickFire(w) {
   tickWoods(w);
   tickShips(w);
   const wind = w.weather.type === 'wind', rain = w.weather.type === 'rain', turn = Math.round(w.time / DT);
-  for (const t of [...w.towns, ...w.towers].filter((b) => b.fire > 0)) {
+  for (const t of [...w.towns, ...w.towers, ...w.camps].filter((b) => b.fire > 0)) {
     // quem está lutando ou em pânico não apaga
     const crew = w.units.filter((u) => u.owner === t.owner && u.type !== 'ship' && !u.target && !(u.blaze > 0) && alive(u) && gap(u, t) <= FIRE.near).length;
     t.fire = Math.max(0, t.fire - DT * ((wind ? 0 : 1) + crew * FIRE.crew + (rain ? FIRE.rain : 0)));
@@ -135,9 +136,9 @@ export function tickFire(w) {
     if (wind && turn % (FIRE.spread / DT) === 0) {
       const town = t.town ?? t, next = [town, ...towersOf(w, town)].find((b) => b.hp > 0 && !b.fire);
       if (next) ignite(w, next, t.arson, FIRE.jump);
-      if (t.kind === 'tower') leap(w, t);
+      if (t.kind !== 'town') leap(w, t);
     }
-    // o fogo derruba torre, mas não toma cidade: isso é das tropas
-    if (turn % (1 / DT) === 0 && (t.kind === 'tower' || t.hp - FIRE.dmg * siege(w) > maxHp(t) * FIRE.floor)) damage(w, t, FIRE.dmg, { owner: t.arson, fire: true });
+    // o fogo derruba torre e acampamento, mas não toma cidade: isso é das tropas
+    if (turn % (1 / DT) === 0 && (t.kind !== 'town' || t.hp - FIRE.dmg * siege(w) > maxHp(t) * FIRE.floor)) damage(w, t, FIRE.dmg, { owner: t.arson, fire: true });
   }
 }

@@ -163,6 +163,22 @@ button:disabled { opacity: .45; cursor: default; }
 .box { color: inherit; background: var(--slate); border: 2px solid var(--ink); box-shadow: inset 0 2px 0 var(--edge), inset 0 -4px 0 var(--timber); padding: 16px 24px 22px; width: min(520px, 94vw / var(--ui)); max-height: calc(96vh / var(--ui)); overflow: auto; }
 .box::backdrop { background: rgba(13, 20, 36, .62); }
 .box h1 { margin: 0 0 12px; font-size: 24px; }
+/* holmgang: o desenho tem 142x64 pontos, ampliado 4 vezes; em tela baixa encolhe com a altura */
+#duel { width: fit-content; max-width: calc(94vw / var(--ui)); outline: 0; --k: 4; --rest: 260px; }
+#duel canvas { display: block; width: calc(142px * var(--k)); max-width: min(100%, (100vh / var(--ui) - var(--rest)) * 2.22); aspect-ratio: 142 / 64; margin: 8px auto; border: 2px solid var(--ink); image-rendering: pixelated; }
+#duel h1 { margin: 0; font-size: 20px; }
+#duel .sides { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+#duel .sides > span { flex: 1 0 auto; display: flex; align-items: center; gap: 8px; }
+#duel .sides > span:last-child { justify-content: flex-end; text-align: right; }
+#duel .sides b { white-space: nowrap; color: var(--bone); border-bottom: 3px solid var(--c); }
+#duel .sides [role] { display: flex; }
+#duel .sides img { width: 30px; image-rendering: pixelated; }
+#duel p { margin: 0; text-align: center; }
+#duel .ask { font-size: 16px; }
+#duel .past { min-height: 1.5em; color: var(--dim); font-size: 13px; }
+#duel .acts { margin-top: 6px; flex-wrap: nowrap; }
+#duel .acts button { flex: 1; justify-content: center; min-height: 46px; }
+#duel [data-auto] { flex: 0 1 auto !important; font-size: 13px; }
 #dict { width: min(760px, 94vw / var(--ui)); height: min(640px, 94vh / var(--ui)); }
 #dict[open] { display: flex; flex-direction: column; }
 #dict .tabs { margin-bottom: 8px; }
@@ -172,6 +188,8 @@ button:disabled { opacity: .45; cursor: default; }
 .entries article > div { justify-self: stretch; }
 .entries i[data-icon] { width: 48px; height: 48px; }
 .entries img { image-rendering: pixelated; max-width: 80px; }
+.entries .chart, .unseen { width: 76px; height: 76px; border: 2px solid var(--edge); box-sizing: border-box; }
+.unseen { display: grid; place-items: center; background: #152542; color: #6f7d96; font-size: 32px; }
 .entries h2 { margin: 0; font-size: 17px; color: var(--gold); }
 .entries p { margin: 2px 0 0; font-weight: 500; }
 .entries dl { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 5px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -303,8 +321,17 @@ body:not(.touch) #nav .only-touch, .touch kbd { display: none; }
   #card h1 { font-size: 20px; }
   .box { padding: 8px 16px 12px; }
   .box h1 { margin-bottom: 6px; font-size: 18px; }
-  #dict .tabs { margin-bottom: 4px; flex-wrap: nowrap; }
-  #dict .tabs .cmd { padding: 2px 7px; gap: 4px; }
+  #duel { --k: 3; --rest: 196px; }
+  #duel h1 { font-size: 16px; }
+  #duel .sides { gap: 8px; font-size: 13px; }
+  #duel .sides > span { gap: 5px; }
+  #duel .sides img { width: 24px; }
+  #duel canvas { margin-block: 4px; }
+  #duel .past { min-height: 1.4em; font-size: 12px; }
+  #duel .acts { margin-top: 3px; }
+  #duel .acts button { min-height: 40px; }
+  #dict .tabs { margin-bottom: 4px; }
+  #dict .tabs .cmd { padding: 2px 5px; gap: 3px; white-space: nowrap; }
   .entries article { padding-block: 6px; }
   #config p { margin-bottom: 6px; }
   #config .check { margin: 0 0 8px; }

@@ -9,7 +9,7 @@ export const PANIC = { near: 1.5, hold: 8, chance: 0.2, lasts: 6, dmg: 4, speed:
 
 const UNDER = 0.75; // tiles do tronco em que a tropa está debaixo da copa
 
-export const burning = (w) => [...[...w.towns, ...w.towers].filter((t) => t.fire > 0), ...w.trees];
+export const burning = (w) => [...[...w.towns, ...w.towers, ...w.camps].filter((t) => t.fire > 0), ...w.trees];
 
 function calmDown(u) {
   u.blaze = u.heat = 0;

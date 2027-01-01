@@ -2,6 +2,7 @@
 import { makeRng } from './map.js';
 import { createFog } from './fog.js';
 import { ofTown } from './towers.js';
+import { ICE, initIce } from './ice.js';
 
 // Cópia que preserva as referências. Estado novo do jogo entra sozinho; só `field` fica de fora:
 // são os caminhos já calculados, pesados e refeitos quando faltam
@@ -24,14 +25,22 @@ export function unpack(saved) {
   const { w } = saved;
   w.rng = makeRng(w.rng);
   w.towers.forEach(ofTown);
+  w.camps ??= []; // partida de antes dos acampamentos
+  if (!w.ice) { // e de antes do gelo: o inverno chega na hora dele, ou logo, se ela já passou
+    initIce(w);
+    Object.assign(w.map, { walk: w.map.region.slice(), root: w.map.coast.map((_, r) => r), era: 0 });
+    w.ice.at = Math.max(w.time + 2 * ICE.warn, w.doom ? ICE.viking : w.doomAt - ICE.early);
+  }
   w.fog = w.fog?.map((f, o) => createFog(w, o, f)) ?? null;
   return saved;
 }
 
 // Quais campos um mundo recém-criado tem. Se uma versão nova do jogo muda isso, a partida antiga
-// não serve mais: faltariam valores no meio da conta
+// não serve mais: faltariam valores no meio da conta. Os acampamentos e o gelo ficam de fora porque unpack completa a partida sem eles
+const LATE = ['camps', 'ice', 'walk', 'root', 'era'];
+const early = (o) => Object.keys(o).filter((k) => !LATE.includes(k));
 export const shapeOf = (w) => JSON.stringify([w, w.units[0], w.towns[0], w.towers[0], w.folk[0], w.clans[0]]
-  .map((o) => Object.entries(o).map(([k, v]) => (v?.constructor === Object ? [k, Object.keys(v)] : k))));
+  .map((o) => early(o).map((k) => (o[k]?.constructor === Object ? [k, early(o[k])] : k))));
 
 // ---------- armazenamento ----------
 const wait = (req) => new Promise((ok, no) => { req.onsuccess = () => ok(req.result); req.onerror = () => no(req.error); });

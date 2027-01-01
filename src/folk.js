@@ -2,6 +2,8 @@ import { DT, NEUTRAL } from './config.js';
 import { flowField, nextStep, spots } from './path.js';
 import { foe } from './diplomacy.js';
 import { visible } from './stealth.js';
+import { deposits } from './map.js';
+import { held } from './camp.js';
 
 const SPEED = 1.3, HP = 24;
 const BIRTH = 12; // segundos até a cidade repor um cidadão
@@ -12,7 +14,12 @@ export const jobs = (t) => 3 + t.level;
 // t.folk: quantos estão trabalhando agora; escondido ou em fuga não conta
 export const staff = (t) => IDLE + (1 - IDLE) * Math.min(1, t.folk / jobs(t));
 // riqueza das ilhas do clã em um recurso, na medida de quem está trabalhando
-export const worked = (w, o, kind) => w.towns.reduce((s, t) => (t.owner === o && t.goods === kind ? s + t.share * staff(t) : s), 0);
+export const worked = (w, o, kind) => w.towns.reduce((s, t) => (t.owner === o ? s + shareOf(w, t, kind) * staff(t) : s), held(w, o, kind));
+// t.share é a parte do recurso principal; a do segundo, na ilha grande, sai da mesma divisão
+function shareOf(w, t, kind) {
+  const { more = [], rich } = w.map.isles[t.region];
+  return more.reduce((s, d) => (d.kind === kind ? s + (t.share * d.rich) / rich : s), t.goods === kind ? t.share : 0);
+}
 
 export function initFolk(w) {
   w.folk = [];
@@ -22,7 +29,7 @@ export function initFolk(w) {
     Object.assign(t, {
       goods: isle.kind, share: isle.rich / w.towns.filter((v) => v.region === t.region).length, folk: 0, birth: 0,
       // o primeiro é a porta da cidade; os outros, onde se trabalha
-      ways: [near(t.tx, t.ty + 2), ...t.plots.map(([x, y]) => near(x, y + 2)), near(isle.site.x + 1, isle.site.y + 2), near(t.dock.lx, t.dock.ly)],
+      ways: [near(t.tx, t.ty + 2), ...t.plots.map(([x, y]) => near(x, y + 2)), ...deposits(isle).map(({ site }) => near(site.x + 1, site.y + 2)), near(t.dock.lx, t.dock.ly)],
     });
     if (t.owner !== NEUTRAL) for (let i = 0; i < jobs(t); i++) { born(w, t); t.folk++; }
   }

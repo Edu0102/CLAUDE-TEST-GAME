@@ -3,7 +3,7 @@
 import { uri } from './paint.js';
 import { logoSprite, tintRails } from '../sprites.js';
 
-const PANELS = { card: '#card', config: '#config', dict: '#dict', panel: '#panel', sheet: '#sheet', stats: '.stats', clans: '#clans', tools: '.tools', map: '#map', nav: '#nav' };
+const PANELS = { card: '#card', config: '#config', dict: '#dict', duel: '#duel', panel: '#panel', sheet: '#sheet', stats: '.stats', clans: '#clans', tools: '.tools', map: '#map', nav: '#nav' };
 const KEPT = 24; // tamanhos guardados por painel, para não redesenhar a cada seleção
 const drawn = new Map(), panels = new Map();
 const skins = document.head.appendChild(document.createElement('style'));
@@ -13,7 +13,7 @@ const doomed = () => +document.body.classList.contains('ragnarok');
 function dress(el) {
   const W = el.offsetWidth, H = el.offsetHeight, rag = doomed(), name = panels.get(el);
   if (!theme || !W || !H) return;
-  const spec = theme.frames[name], w = (W + 1) >> 1, h = (H + 1) >> 1, key = `${w},${h},${rag}`, had = drawn.get(name) ?? drawn.set(name, new Map()).get(name);
+  const spec = theme.frames[name] ?? theme.frames.config, w = (W + 1) >> 1, h = (H + 1) >> 1, key = `${w},${h},${rag}`, had = drawn.get(name) ?? drawn.set(name, new Map()).get(name);
   if (!had.has(key)) {
     if (had.size >= KEPT) had.delete(had.keys().next().value);
     had.set(key, uri(theme.frame(w, h, rag, spec)));

@@ -7,7 +7,7 @@ import { tr } from './lang.js';
 // ally: o pacto é uma aliança, e cada um entra nas guerras do outro
 export const WARN = 20, TRIBUTE = 100, OFFER_TIME = 30, SURPRISE = 25, BETRAY = 40, DISHONOR = 25;
 // Danegeld: prata por uma trégua. Cada pagamento encarece o próximo do mesmo clã. No Ragnarök não existe.
-// clan.paid conta os pagamentos e rel.truce guarda até quando a trégua vale. Os dois só nascem no primeiro, e as partidas salvas antigas seguem valendo
+// clan.paid conta os pagamentos e rel.truce guarda até quando a trégua vale. Os dois só nascem no primeiro uso, e as partidas salvas antigas seguem valendo
 export const GELD = { cost: 200, grow: 1.5, truce: 180 };
 export const geld = (w, o) => Math.round((GELD.cost * GELD.grow ** (w.clans[o].paid ?? 0)) / 10) * 10;
 const CLANS4 = [0, 1, 2, 3];
@@ -49,7 +49,7 @@ export const addHonor = (w, o, by) => { w.clans[o].honor = clamp(w.clans[o].hono
 const say = (w, type, data) => w.events.push({ type, ...data });
 
 // força de um clã: espaços de tropas e cidades
-const might = (w, o) => w.units.reduce((s, u) => s + (u.owner === o ? spaceOf(u.cargo ?? [u]) || 1 : 0), 0) + w.towns.filter((t) => t.owner === o).length * 4;
+export const might = (w, o) => w.units.reduce((s, u) => s + (u.owner === o ? spaceOf(u.cargo ?? [u]) || 1 : 0), 0) + w.towns.filter((t) => t.owner === o).length * 4;
 
 // Quem está para vencer pelo Grande Salão ou disparou na frente dos outros vivos, ou undefined. A fama corre: vale mesmo com névoa
 const LEAD = 1.35;
@@ -93,7 +93,7 @@ function startWar(w, a, b) {
   for (const [x, y] of [[a, b], [b, a]]) { const ally = allyOf(w, x); if (ally !== undefined) join(w, ally, x, y); }
 }
 
-// vale também para a trégua do Danegeld
+// vale também para a trégua do Danegeld e a do holmgang
 function breakPact(w, a, b) {
   const truce = truced(w, a, b);
   if (w.rel[a][b].state !== 'pact' && !truce) return false;
@@ -214,12 +214,16 @@ export function propose(w, from, to, human = false, want) {
   return null;
 }
 
+export function callTruce(w, a, b, secs) {
+  set(w, a, b, 'neutral');
+  w.rel[a][b].truce = w.time + secs;
+}
+
 function payGeld(w, a, b, m) {
   w.clans[a].silver -= m;
   w.clans[b].silver += m;
   w.clans[a].paid = (w.clans[a].paid ?? 0) + 1;
-  set(w, a, b, 'neutral');
-  w.rel[a][b].truce = w.time + GELD.truce;
+  callTruce(w, a, b, GELD.truce);
   say(w, 'geld', { a, b, m });
 }
 

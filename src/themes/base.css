@@ -3,7 +3,7 @@
 body, body.ragnarok { color: var(--bone); background: var(--ink); }
 [data-frame], button, .plate, .offer, #hint, .modes span, kbd { image-rendering: pixelated; }
 [data-frame]:not(#_#_) { background: none; border-color: transparent; box-shadow: none; border-image: var(--art) 8 fill / 8px / var(--outer) stretch; }
-#card :is(h1, legend, .big, .modes b), #config :is(h1, .big), #dict h1, .entries h2, #panel h2, #sheet h2, #sheet h3 { font-family: var(--title); font-weight: 400; }
+#card :is(h1, legend, .big, .modes b), #config :is(h1, .big), #dict h1, #duel h1, .entries h2, #panel h2, #sheet h2, #sheet h3 { font-family: var(--title); font-weight: 400; }
 
 /* 9 fatias: canto de 10 px (5 pixels de desenho) */
 button:not(.toast), .plate:not([data-frame]), .offer, #hint, .modes span, kbd { background: none; box-shadow: none; border-color: transparent; border-image: var(--b) 10 fill / 10px / 0 repeat; }

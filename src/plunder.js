@@ -1,6 +1,6 @@
 import { DT, UNITS, LEVELS, NEUTRAL, PORT, fitting } from './config.js';
 import { foe, like } from './diplomacy.js';
-import { joined, shores } from './map.js';
+import { idx, iced, joined, shores } from './map.js';
 import { statsOf } from './towers.js';
 import { tr } from './lang.js';
 import { townsOf, freeShips, sendCrew, unloadOrder, give, goTo, fight, finish, hostile, nearestEnemy, orderMove, gap, alive, seats, later } from './sim.js';
@@ -184,7 +184,8 @@ export function tickPlunder(w) {
     const ship = u.type === 'ship';
     // o porto de destino caiu no caminho: procura outro
     if (ship && u.order?.home && u.order.home.owner !== u.owner) flee(w, u);
-    if (ship) for (const c of w.chests) if (Math.hypot(c.x - u.x, c.y - u.y) < 2.5) {
+    // baú sobre o gelo: quem chegar a pé também leva
+    for (const c of w.chests) if ((ship || iced(w.map, idx(c.x | 0, c.y | 0))) && Math.hypot(c.x - u.x, c.y - u.y) < 2.5) {
       u.loot += c.silver;
       u.robbed = c.robbed;
       w.events.push({ type: 'stow', x: u.x, y: u.y, owner: u.owner, ship: u, n: c.silver, from: c });

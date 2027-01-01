@@ -4,8 +4,8 @@ import { idx, inside } from './map.js';
 const N8 = [[1, 0, 10], [-1, 0, 10], [0, 1, 10], [0, -1, 10], [1, 1, 14], [1, -1, 14], [-1, 1, 14], [-1, -1, 14]];
 export const FAR = 65535;
 
-// Campo de fluxo: custo de cada tile até o alvo. Um campo serve o grupo inteiro.
-export function flowField(map, region, seeds) {
+// Campo de fluxo: custo de cada tile até o alvo. Um campo serve o grupo inteiro. toll: quanto custa pisar em cada tile
+export function flowField(map, region, seeds, toll = (m) => (map.tiles[m] === FOREST ? 1.6 : 1)) {
   const cost = new Uint16Array(W * H).fill(FAR);
   const buckets = [];
   const push = (n, c) => { cost[n] = c; (buckets[c] ??= []).push(n); };
@@ -19,7 +19,7 @@ export function flowField(map, region, seeds) {
         const nx = x + dx, ny = y + dy;
         if (!canStep(map, region, x, y, dx, dy)) continue;
         const m = idx(nx, ny);
-        const nc = c + (map.tiles[m] === FOREST ? w * 1.6 | 0 : w);
+        const nc = c + (w * toll(m) | 0);
         if (nc < cost[m]) push(m, nc);
       }
     }
@@ -51,6 +51,15 @@ export function lineClear(map, region, x0, y0, x1, y1) {
     if (!inside(x, y) || map.walk[idx(x, y)] !== map.root[region]) return false;
   }
   return true;
+}
+
+// Há um braço de mar entre os dois? Em baía e fiorde, quem está na outra margem é perto em linha reta e
+// longe a pé. Um canto de praia, de até 2 tiles de água, não conta
+export function overWater(map, a, b) {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 2);
+  let wet = 0;
+  for (let i = 1; i < n; i++) if (map.walk[idx((a.x + ((b.x - a.x) * i) / n) | 0, (a.y + ((b.y - a.y) * i) / n) | 0)] === 0 && ++wet > 4) return true;
+  return false;
 }
 
 // Tiles da região em torno de um ponto, do mais perto ao mais longe
