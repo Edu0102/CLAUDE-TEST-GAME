@@ -9,7 +9,7 @@ import { pack, unpack } from '../src/partida.js';
 
 // mapa sem árvores, salvo as pedidas na ilha da cidade 1: cada par é a distância à direita e abaixo de um canto livre
 function world(type, trees) {
-  const w = createWorld(1);
+  const w = createWorld(2);
   for (const c of w.clans) c.style = undefined;
   w.units = [];
   w.folk = [];

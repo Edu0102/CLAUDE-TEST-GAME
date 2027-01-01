@@ -173,7 +173,7 @@ test('proposta de aliança que ficou impossível avisa em vez de valer', () => {
 });
 
 test('quem dispara na frente vira alvo: os rivais param de brigar entre si e vão contra ele', () => {
-  const w = createWorld(9);
+  const w = createWorld(6);
   w.time = 500;
   w.clans[0].style = null;
   w.units = w.units.filter((u) => u.owner !== 2);

@@ -15,7 +15,7 @@
 <script type="module">
   import * as S from '../src/sprites.js';
   import { makeFlames, burn } from '../src/flames.js';
-  import { makeMap, hash2, idx } from '../src/map.js';
+  import { makeMap, hash2, idx, deposits, SHAPES } from '../src/map.js';
   import { TILE, W, H, FOREST, ROCK } from '../src/config.js';
 
   // ?v=mapa&seed=7&x=30&y=20&z=2 abre direto uma seção; x e y em tiles
@@ -54,7 +54,8 @@
     icones: () => ['silver', 'pop', 'town', 'eco', 'mil', 'def', 'axe', 'spear', 'bow', 'dane', 'shield', 'skadi', 'jarl', 'ship', 'attack', 'stop', 'unload', 'time', 'sound', 'mute', 'pause', 'menu', 'iron', 'timber', 'fertile', 'mine', 'war', 'salao', 'runas', 'tapecaria', 'legacy', 'neutral', 'truce', 'pact', 'honor', 'tribute', 'danegeld', 'holmgang', 'hall', 'rally', 'chain', 'map'].flatMap((n) => [big(6, S.iconSprite(n)), big(1, S.iconSprite(n))]),
     barras: () => range(4).flatMap((l) => ['life', 'grow', 'train'].flatMap((k) => [0.2, 0.7, 1].map((f) => big(3, S.cityBarSprite(k, l, f))))),
     logo: () => [big(3, S.logoSprite())],
-    mapa: scene,
+    mapa: () => scene(),
+    ilhas: () => Object.keys(SHAPES).filter((f) => f !== 'grande').flatMap((f) => scene(f, true)),
     montanhas: ridges,
     recursos: () => ['iron', 'timber', 'fertile', 'silver'].flatMap((k) => [1, 2, 3].flatMap((r) => [big(4, S.resourceSprite(k, r)), big(2, S.resourceSprite(k, r))])),
   };
@@ -87,8 +88,9 @@
     });
   }
 
-  function scene() {
-    const map = makeMap(+(q.get('seed') ?? 7)), z = +(q.get('z') ?? 2);
+  // ?forma=fiorde desenha todas as ilhas comuns com um formato só; ?tudo mostra o mapa inteiro
+  function scene(form = q.get('forma') ?? undefined, whole = q.has('tudo')) {
+    const map = makeMap(+(q.get('seed') ?? 7), form), z = +(q.get('z') ?? 2);
     let t = performance.now();
     const ground = S.buildTerrain(map);
     info.textContent = `buildTerrain ${(performance.now() - t).toFixed(0)} ms`;
@@ -97,7 +99,6 @@
     info.textContent += `, buildMountains ${(performance.now() - t).toFixed(0)} ms (${mountains.length} peças)`;
     const c = Object.assign(document.createElement('canvas'), { width: 700, height: 450 });
     c.style.width = 700 * z + 'px';
-    if (q.has('tudo')) { c.width = W * TILE / 2; c.height = H * TILE / 2; c.style.width = ''; c.getContext('2d').drawImage(ground, 0, 0, c.width, c.height); return [c]; }
     const t0 = map.towns[+(q.get('t') ?? 0)];
     const view = { x: (+(q.get('x') ?? t0.x - 21)) * TILE, y: (+(q.get('y') ?? t0.y - 13)) * TILE, w: 700, h: 450 };
     const things = mountains.map((m) => ({ ...m, z: m.y }));
@@ -106,7 +107,7 @@
       const k = map.tiles[idx(x, y)], v = (hash2(x, y, 5) * 4) | 0;
       if (k === FOREST) add(S.treeSprite(v), x * TILE + 8 + hash2(x, y, 6) * 6 - 3, y * TILE + 14);
     }
-    for (const { site, kind, rich } of map.isles.filter(Boolean)) add(S.resourceSprite(kind, rich), site.x * TILE, site.y * TILE, site.y * TILE + 30);
+    for (const { site, kind, rich } of map.isles.filter(Boolean).flatMap(deposits)) add(S.resourceSprite(kind, rich), site.x * TILE, site.y * TILE, site.y * TILE + 30);
     map.towns.forEach((t, i) => {
       const level = i % 2 ? (i >> 1) % 4 : 3 - (i >> 1) % 4, X = t.x * TILE + 8, Y = t.y * TILE + 8;
       add(S.townSprite(level, t.owner), X, Y, Y + 24);
@@ -118,6 +119,13 @@
     });
     things.sort((a, b) => a.z - b.z);
     const g = c.getContext('2d');
+    if (whole) {
+      c.width = W * TILE / 2; c.height = H * TILE / 2; c.style.width = '';
+      g.scale(0.5, 0.5);
+      g.drawImage(ground, 0, 0);
+      for (const { s, x, y } of things) g.drawImage(s.canvas, Math.round(x - s.ax), Math.round(y - s.ay));
+      return [c];
+    }
     const spent = [];
     const draw = (now) => {
       g.setTransform(1, 0, 0, 1, -view.x, -view.y);
