@@ -23,6 +23,7 @@ import { pitch, campOf, gather, gatherFrom } from './camp.js';
 import { RITES, barred, cast, altarOf } from './rituals.js';
 import { STEPS, advance } from './guide.js';
 import { ICE } from './ice.js';
+import { testar } from './testar.js';
 import { JARL, jarlOf, heirIn, enthrone } from './jarl.js';
 import { nameOf } from './veterans.js';
 import { write, readAll, unpack, forget, shapeOf } from './partida.js';
@@ -269,7 +270,7 @@ function command(x, y, queue, attack) {
   }
   if (t && t.owner !== 0 && t.hp > 0) { err = orderAttack(w, units, t, queue); color = '#ff7a5c'; }
   else if (t?.type === 'ship' && units.some((u) => u.type !== 'ship')) err = orderBoard(w, units, t, null, queue);
-  else { err = orderMove(w, units, x, y, { attack, queue }); if (attack) color = '#ff7a5c'; }
+  else { err = orderMove(w, units, ...(t?.type === 'ship' ? [t.x, t.y] : [x, y]), { attack, queue }); if (attack) color = '#ff7a5c'; }
   r.mark(t ? t.x : x, t ? t.y : y, color);
   if (err) hud.say(err); else sound.play('order');
 }
@@ -829,3 +830,4 @@ shape = shapeOf(game.w);
 await wear(settings.theme).catch((err) => { console.error(err); return wear('legacy'); });
 title();
 requestAnimationFrame(frame);
+testar(game, actions, hud); // só para testar: não vai para a main
