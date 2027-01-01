@@ -1470,6 +1470,9 @@ const ICONS = {
   danegeld(b) { // balança de pesar prata; o prato cheio desce
     b.art(1, 1, ['......gG......', '......GG...GGG', '...GGGGGGGGGg.', 'GGGgggGgggg.c.', '.c....Gg...c.c', '.c....Gg...c.c', 'c.c...Gg..GGGG', 'c.c...Gg...gg.', '.lS...Gg......', 'llsS..Gg......', 'GGGGG.Gg......', '.ggg..Gg......', '....GGGGGG....', '....gggggg....'], { G: GOLD[3], g: GOLD[1], c: CREAM[2], l: STEEL[4], s: STEEL[3], S: STEEL[2] });
   },
+  truce(b) { // espada na bainha, atada com um laço para ninguém sacar
+    b.art(1, 1, ['.....GGGg.....', '......lt......', '......lt......', '..GGGGGGGGgg..', '.....rRRd.....', '.WWW.rRRd.WWw.', 'W..WWrRRdWw..w', 'W...WWWWWw...w', '.WWWWwWWwWWww.', '....WrRRdw....', '...W.rRRd.w...', '..Ww.rRRd.Ww..', '.....GGgg.....', '......Gg......'], { G: GOLD[3], g: GOLD[1], l: WOOD[4], t: WOOD[2], r: RUST[3], R: RUST[2], d: RUST[1], W: CREAM[4], w: CREAM[2] });
+  },
   holmgang(b) { // duas espadas que se cruzam
     for (const f of [true, false]) { // a de trás é o espelho, um tom mais escura
       const n = f ? 1 : 0;
