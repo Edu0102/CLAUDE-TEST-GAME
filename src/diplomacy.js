@@ -1,5 +1,5 @@
 import { NEUTRAL, RAGNAROK, spaceOf } from './config.js';
-import { topHall, hallOf, menace } from './hall.js';
+import { topHall, hallOf } from './hall.js';
 import { tr } from './lang.js';
 
 // Relação entre dois clãs: 'neutral' | 'war' | 'pact'. warAt marca guerra declarada que ainda vai começar.
@@ -96,8 +96,6 @@ function startWar(w, a, b) {
 function breakPact(w, a, b) {
   const truce = truced(w, a, b);
   if (w.rel[a][b].state !== 'pact' && !truce) return false;
-  // ninguém é obrigado a assistir à vitória do outro: contra o dono de um Grande Salão, romper o pacto não custa honra
-  if (hallOf(w, b) && !w.rel[a][b].ally) { set(w, a, b, 'neutral'); return false; }
   addHonor(w, a, -BETRAY);
   like(w, b, a, -60);
   for (const c of others(w, a)) if (c !== b) like(w, c, a, -20);
@@ -115,6 +113,17 @@ export function declareWar(w, a, b) {
   r.by = a;
   say(w, 'declare', { a, b });
   return null;
+}
+
+// Quem ergue o Grande Salão desafia todos: guerra na hora, e cada acordo rompido custa a honra de sempre
+export function defy(w, a) {
+  for (const b of others(w, a)) if (w.rel[a][b].state !== 'war') {
+    breakPact(w, a, b);
+    set(w, a, b, 'war');
+    like(w, b, a, -45);
+  }
+  // o holmgang no Ragnarök não para a guerra, então o desafio continua de pé
+  w.offers = w.offers.filter((f) => (f.from !== a && f.to !== a) || (w.doom && f.kind === 'holmgang'));
 }
 
 // Ataque sem aviso: guerra na hora, e todos ficam sabendo
@@ -140,48 +149,42 @@ export function sendTribute(w, a, b) {
   return null;
 }
 
-// O Grande Salão pesa em todo acordo. Quem é ameaçado por ele junta forças com os outros ameaçados e não dá trégua ao dono nem ao aliado dele;
-// o dono aceita qualquer sossego
+// O Grande Salão pesa em todo acordo: os ameaçados por ele juntam forças
 const RALLY = { peace: 100, pact: 40 };
-const rally = (w, me, from) => {
-  const rival = menace(w, me);
-  return rival === undefined ? (topHall(w)?.owner === me ? 0.4 : 0) : rival === from || allyOf(w, from) === rival ? -1 : 1;
-};
+const rally = (w) => (topHall(w) ? 1 : 0);
 
 // Vontade do clã `me` de aceitar a proposta de `from`; positivo aceita
 export function willing(w, me, from, kind) {
+  if (hallOf(w, me) || hallOf(w, from)) return -100;
   const op = w.opinion[me][from], honor = w.clans[from].honor;
   const size = (o) => w.towns.filter((t) => t.owner === o).length;
   const shared = wars(w, me).some((c) => c !== from && wars(w, from).includes(c));
   if (kind === 'peace') {
     const tired = (w.time - w.rel[me][from].since) / 6;
     // no Ragnarök o cansaço pouco pesa: a paz custa tributo e fica mais cara conforme a honra cai
-    return op * 0.5 + (w.doom ? Math.min(tired, 10) - 40 : tired) - 25 + (honor - 50) * 0.4 + (size(from) - size(me)) * 9 + (wars(w, me).length - 1) * 18 + rally(w, me, from) * RALLY.peace;
+    return op * 0.5 + (w.doom ? Math.min(tired, 10) - 40 : tired) - 25 + (honor - 50) * 0.4 + (size(from) - size(me)) * 9 + (wars(w, me).length - 1) * 18 + rally(w) * RALLY.peace;
   }
-  // quem precisa derrubar o Grande Salão não vende trégua ao dono dele nem a compra
-  if (kind === 'geld') return rally(w, me, from) < 0 ? -1 : 1;
+  if (kind === 'geld') return 1;
   if (kind === 'levy') {
-    if (rally(w, me, from) < 0) return -1;
-    // paga quem está perdendo, quem luta em duas frentes e o dono do Salão, que só quer sossego
-    return topHall(w)?.owner === me ? 1 : might(w, from) * (wars(w, me).length > 1 ? 1.5 : 1) - might(w, me) * 1.2;
+    // paga quem está perdendo ou luta em duas frentes
+    return might(w, from) * (wars(w, me).length > 1 ? 1.5 : 1) - might(w, me) * 1.2;
   }
   if (kind === 'ally') {
-    // contra ou a favor de um Grande Salão, até um desonrado serve
-    const hall = topHall(w)?.owner;
-    if ((honor < DISHONOR + 5 && hall === undefined) || clash(w, me, from)) return -100;
-    // aliar-se ao dono do Salão é vencer com ele
-    const top = leader(w), threat = top !== undefined && top !== me && (top !== from || hall === from);
+    // contra um Grande Salão, até um desonrado serve
+    if ((honor < DISHONOR + 5 && !topHall(w)) || clash(w, me, from)) return -100;
+    const top = leader(w), threat = top !== undefined && top !== me && top !== from;
     // cada guerra nova pesa, menos a que é contra quem ameaça todo mundo
     const burden = wars(w, from).filter((c) => c !== top && !wars(w, me).includes(c)).length;
     return op + (honor - 50) * 0.6 - 30 + (shared ? 30 : 0) + (threat ? 35 : 0) - burden * 15;
   }
-  return honor < DISHONOR + 5 ? -100 : op + (honor - 50) * 0.6 - 18 + (shared ? 30 : 0) + rally(w, me, from) * RALLY.pact;
+  return honor < DISHONOR + 5 ? -100 : op + (honor - 50) * 0.6 - 18 + (shared ? 30 : 0) + rally(w) * RALLY.pact;
 }
 
 // want: 'ally' pede aliança; 'geld' paga Danegeld e 'levy' cobra; sem ele, paz para quem está em guerra e pacto para os outros
 export function propose(w, from, to, human = false, want) {
   const r = relation(w, from, to);
   if (sealed(w)) return tr('No Ragnarök não há acordos', 'No deals during Ragnarök');
+  if (hallOf(w, from) || hallOf(w, to)) return tr('Quem ergue o Grande Salão não faz acordos', 'Whoever raises the Great Hall makes no deals');
   if (want === 'geld' || want === 'levy') {
     const payer = want === 'geld' ? from : to, m = geld(w, payer);
     if (r.state !== 'war') return tr('Danegeld só se paga em guerra', 'Danegeld is only paid during war');

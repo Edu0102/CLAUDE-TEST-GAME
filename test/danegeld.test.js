@@ -85,14 +85,10 @@ test('proposta ao jogador: a cobrança espera a prata, a oferta sem fundos avisa
   assert.ok(foe(v, 0, 1));
 });
 
-test('Grande Salão: ninguém vende trégua ao dono, e rompê-la com ele não custa honra', () => {
+test('Grande Salão: não há Danegeld com o dono, nem pago nem cobrado', () => {
   const w = war();
-  propose(w, 0, 1, false, 'geld');
   townsOf(w, 0)[0].hall = { work: 0, hold: HALL.hold };
-  declareWar(w, 1, 0);
-  assert.equal(w.clans[1].honor, 50);
-  run(w, WARN + 1);
-  assert.equal(propose(w, 0, 1, false, 'geld'), null);
+  for (const kind of ['geld', 'levy']) assert.match(propose(w, 0, 1, false, kind), /não faz acordos/);
   assert.ok(foe(w, 0, 1));
 });
 

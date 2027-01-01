@@ -16,7 +16,8 @@ import { onTouch } from './touch.js';
 import { wooded, orderBurn, torches } from './fire.js';
 import { idx, inside, rareOf } from './map.js';
 import { RARE, draw, discover, found } from './especiais.js';
-import { HALL, victors } from './hall.js';
+import { testar } from './testar.js';
+import { HALL } from './hall.js';
 import { visible } from './stealth.js';
 import { foe, relation, sealed, GELD } from './diplomacy.js';
 import { pitch, campOf, gather, gatherFrom } from './camp.js';
@@ -618,7 +619,7 @@ function onEvent(e) {
   } else if (e.type === 'hall') {
     const mine = e.owner === 0, whose = mine ? tr('Seu Grande Salão', 'Your Great Hall') : tr(`O Grande Salão do ${clanOf(e.owner).name}`, `The ${clanOf(e.owner).name} Great Hall`), at = { x: e.x, y: e.y, color: clanOf(e.owner).color, life: 12000 };
     hud.toast({
-      work: mine ? tr('Você ergue o Grande Salão: todos os clãs já sabem onde ele fica', 'You are raising the Great Hall: every clan now knows where it is') : tr(`${clanOf(e.owner).name} ergue um Grande Salão em ${e.town.name}. Pactos e pazes contra ele ficam mais fáceis`, `${clanOf(e.owner).name} is raising a Great Hall in ${e.town.name}. Pacts and peace against it become easier`),
+      work: mine ? tr('Você ergue o Grande Salão: todos os clãs estão em guerra com você e sabem onde ele fica', 'You are raising the Great Hall: every clan is at war with you and knows where it is') : tr(`${clanOf(e.owner).name} ergue um Grande Salão em ${e.town.name} e está em guerra com todos. Pactos e pazes contra ele ficam mais fáceis`, `${clanOf(e.owner).name} is raising a Great Hall in ${e.town.name} and is at war with everyone. Pacts and peace against it become easier`),
       done: tr(`${whose} está pronto: de pé por ${HALL.hold / 60} minutos, ${mine ? 'ele dá a vitória a você' : 'ele dá a vitória ao dono'}`, `${whose} is finished: if it stands for ${HALL.hold / 60} minutes, ${mine ? 'you win' : 'its owner wins'}`),
       fell: tr(`${whose} caiu${sealed(w) ? '. O Ragnarök volta a pôr todos em guerra' : ''}`, `${whose} has fallen${sealed(w) ? '. Ragnarök puts everyone back at war' : ''}`),
     }[e.now], at);
@@ -665,6 +666,7 @@ function enter(w) {
   const home = townsOf(game.w, 0)[0];
   r.center(home.x, home.y);
 }
+testar(game, (w, mode) => { const fog = !!game.fog; enter(w); start(mode, fog); }, actions.look); // só para o teste: sai antes da main
 // veste o jogador com as cores do clã; true se mudou
 function dress(house) {
   if (house === CLANS[0].id) return false;
@@ -760,7 +762,7 @@ function frame(now) {
     while (acc >= DT && !game.over) {
       acc -= DT;
       step();
-      if (!game.w.clans[0].alive) finish(false); else if (game.w.winner !== null) finish(victors(game.w).includes(0));
+      if (!game.w.clans[0].alive) finish(false); else if (game.w.winner !== null) finish(game.w.winner === 0);
     }
     if (now - savedAt > SAVE_EVERY) save();
     // tropa embarcada: a seleção passa para o navio dela
