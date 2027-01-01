@@ -22,7 +22,7 @@ const land = (w, o, region, x, y, n = 4, type = 'axe') => Array.from({ length: n
 function camped(w, o, region, x, y) {
   const at = campSpot(w, o, region, x, y, 30), men = land(w, o, region, at[0] + 0.5, at[1] + 0.5);
   assert.equal(pitch(w, men), null);
-  run(w, CAMP.time + 3);
+  run(w, CAMP.time + 6);
   return { camp: campOf(w, o), men };
 }
 
@@ -40,7 +40,7 @@ test('quatro espaços de tropas paradas erguem o acampamento e ficam com o recur
   const { work } = camp;
   run(w, 3);
   assert.equal(camp.work, work);
-  land(w, 0, isle.region, camp.x, camp.y + 1.2);
+  land(w, 0, isle.region, camp.x - 0.5, camp.y - 0.5);
   run(w, CAMP.time);
   assert.equal(camp.work, 0);
   assert.ok(camp.hp > CAMP.hp * 0.95);

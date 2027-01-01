@@ -608,8 +608,9 @@ export function altarSprite(owner, frame = 0) {
 
 // ---------------------------------------------------------------- acampamento de guerra
 // built false: o monte de varas e pano, de onde a tenda sobe
+export const campLook = { now: 'tenda' }; // só para o teste: troca o desenho no botão rosa
 export const CAMPS = { tenda: tentCamp, bando: bandCamp, casco: hullCamp };
-export function campSprite(owner, frame = 0, built = true, look = 'tenda') {
+export function campSprite(owner, frame = 0, built = true, look = campLook.now) {
   return memo(`camp${owner},${built && frame},${built && look}`, () => {
     const b = new Pix(64, 64), X = 32, F = 50, c = clanRamp(owner);
     if (built) CAMPS[look](b, c, X, F, frame); else bundle(b, c, X, F);

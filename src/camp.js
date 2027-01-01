@@ -69,7 +69,8 @@ export function pitch(w, units) {
   const camp = { id: w.nextId++, kind: 'camp', type: 'camp', owner, region, tx: x, ty: y, x: x + 1, y: y + 1, hp: CAMP.hp * FRAIL, maxHp: CAMP.hp, work: CAMP.time, hurt: -9, lastHit: -99, fire: 0 };
   w.camps.push(camp);
   orderStop(men);
-  orderMove(w, men.filter((u) => gap(u, camp) > CAMP.near - 1), camp.x, camp.y + 1);
+  // quem está longe chega perto, e quem está em cima sai da frente da tenda
+  orderMove(w, men.filter((u) => gap(u, camp) > CAMP.near - 1 || gap(u, camp) < 0.5), camp.x, camp.y + 1.5);
   return null;
 }
 

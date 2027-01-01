@@ -81,6 +81,7 @@ function toLine(x, y, [ax, ay], [bx, by]) {
 
 // ---------- posição das ilhas ----------
 const CHANNEL = 4;
+const STALE = 200; // passos sem melhora até recomeçar de outras posições
 const FAIR = 10, FAIR_ISLET = 15; // diferença aceita entre os clãs, em tiles, e a aceita até a ilhota mais próxima
 const span = (list) => Math.max(...list) - Math.min(...list);
 // tiles de mar entre duas ilhas
@@ -92,14 +93,13 @@ function between(a, b) {
 const gapsOf = (list) => list.map((a) => list.map((b) => (a === b ? Infinity : between(a, b))));
 
 // Diferenças, em tiles, entre o clã mais bem e o mais mal colocado: até a ilha livre mais
-// próxima, até a mais rica, até a ilhota mais próxima, até o rival mais próximo e na média dos rivais.
+// próxima, até a mais rica, até o rival mais próximo e na média dos rivais. As ilhotas têm a própria conta, em scatter.
 export function unfairness(islands, gaps = gapsOf(islands)) {
-  const at = islands.map((_, i) => i), homes = at.filter((i) => islands[i].owner !== NEUTRAL), isle = (small) => at.filter((i) => islands[i].owner === NEUTRAL && (islands[i].form === 'ilhota') === small), free = isle(false), islets = isle(true);
+  const at = islands.map((_, i) => i), homes = at.filter((i) => islands[i].owner !== NEUTRAL), free = at.filter((i) => islands[i].owner === NEUTRAL && islands[i].form !== 'ilhota');
   const best = free.find((i) => islands[i].rich === 3), rivals = homes.map((h) => homes.filter((o) => o !== h).map((o) => gaps[h][o]));
   return [
     span(homes.map((h) => Math.min(...free.map((f) => gaps[h][f])))),
     span(homes.map((h) => gaps[h][best])),
-    islets.length ? span(homes.map((h) => Math.min(...islets.map((f) => gaps[h][f])))) : 0,
     span(rivals.map((d) => Math.min(...d))),
     span(rivals.map((d) => (d[0] + d[1] + d[2]) / 3)),
   ];
@@ -129,22 +129,24 @@ function layout(rng, only) {
     isles.push(r > 14 ? make(pick(COMMON), r, NEUTRAL, 2, 2) : make(only && SINGLE.includes(only) ? only : SINGLE[(rng() * SINGLE.length) | 0], r, NEUTRAL, r < 12 ? 1 : 2, 1));
   }
   const put = (is) => pose({ ...is, shape: SHAPES[is.form], a: rng() * Math.PI * 2, x: int(is.r + 5, W - is.r - 6), y: int(is.r + 4, H - is.r - 5) });
-  const cost = (list, gaps) => {
+  // pior que limit já basta: o aperto entre ilhas é barato de medir, e a justiça, cara
+  const cost = (list, gaps, limit = Infinity) => {
     let crowd = 0;
     for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) crowd += Math.max(0, CHANNEL - gaps[i][j]);
-    return crowd * 5 + unfairness(list, gaps).reduce((s, d) => s + Math.max(0, d - FAIR), 0);
+    return crowd * 5 > limit ? Infinity : crowd * 5 + unfairness(list, gaps).reduce((s, d) => s + Math.max(0, d - FAIR), 0);
   };
   let tight = 0;
   for (let round = 0; round < 24; round++) {
     // não coube: tira uma ilha livre e tenta de novo
     if (round && round % 4 === 0 && isles.length > 6) isles.pop();
     let now = isles.map(put), gaps = gapsOf(now), c = cost(now, gaps);
-    for (let i = 0; i < 1200 && c > 0; i++) {
+    for (let i = 0, stale = 0; i < 1200 && c > 0 && stale < STALE; i++) {
       // às vezes pula para longe, em geral só dá um passo curto
       const k = (rng() * now.length) | 0, is = now[k];
       const q = rng() > 0.15 ? pose({ ...is, a: is.a + rng() - 0.5, x: is.x + int(-6, 6), y: is.y + int(-6, 6) }) : put(is);
       const row = now.map((o, j) => (j === k ? Infinity : between(q, o))), next = now.with(k, q);
-      const moved = gaps.map((g, j) => (j === k ? row : g.with(k, row[j]))), d = cost(next, moved);
+      const moved = gaps.map((g, j) => { if (j === k) return row; const o = g.slice(); o[k] = row[j]; return o; }), d = cost(next, moved, c);
+      stale = d < c ? 0 : stale + 1;
       if (d <= c) { now = next; gaps = moved; c = d; }
     }
     if (c) continue;

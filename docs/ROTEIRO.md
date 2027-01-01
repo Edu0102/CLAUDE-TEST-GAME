@@ -4,7 +4,7 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-- **Formatos das ilhas** (01/01/2027): compridas, cintura, ferradura, fiorde, pequenas e uma grande com três cidades e dois recursos. Formatos aprovados por Eduardo; o botão rosa de teste já saiu.
+- **Acampamento de guerra e ilhotas** (01/01/2027): cura, recrutas e o recurso de ilhotas sem cidade. Três desenhos para escolher. Botão rosa "Testar acampamento", em `src/testar.js`, sai antes da main.
 
 ## Ideias para depois
 
