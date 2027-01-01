@@ -135,7 +135,7 @@ Duelo entre os jarls de dois clãs em guerra, até o primeiro sangue. Escolha um
 - **Resultado:** o perdedor entrega até 200 de prata e metade do ferro, da madeira e da comida, e o jarl dele fica com 30% da vida. O vencedor ganha 10 de honra. A trégua dura 1 minuto e meio, só entre os dois clãs, e rompê-la custa 40 de honra.
 - **Recusar:** custa 20 de honra, menos para o dono de um Grande Salão. Deixar o desafio passar é recusar. O mesmo clã só desafia o mesmo rival de novo depois de 5 minutos.
 - **No Ragnarök:** a guerra continua, o jarl que perde morre, e o clã dele perde 7 espaços do limite de tropas para sempre, a cada derrota, até sobrarem 10. Recusar também entrega um quarto do ferro, da madeira e da comida a quem desafiou.
-- **Os rivais** desafiam quando a guerra está equilibrada e se arrasta, ou quando lutam em duas frentes; no Ragnarök, quando estão perdendo. Recusam se têm 1,5 vez a força do desafiante, ou se a trégua ajudaria o dono do Grande Salão. Entre si, resolvem na sorte e você só recebe o aviso.
+- **Os rivais** desafiam quando a guerra está equilibrada e se arrasta, ou quando lutam em duas frentes; no Ragnarök, quando estão perdendo. Recusam se têm 1,5 vez a força do desafiante, e fora do Ragnarök não há duelo com o dono de um Grande Salão. Entre si, resolvem na sorte e você só recebe o aviso.
 
 ## Veteranos
 
@@ -159,13 +159,14 @@ Dentro da floresta e logo atrás dos picos, uma tropa fica escondida: os outros 
 
 ## Grande Salão
 
-Uma Fortaleza pode erguer o **Grande Salão** (1.200 de prata, 60 s), um por clã. Todos veem onde ele está, mesmo com névoa. Pronto e de pé por 5 minutos, ele dá a vitória ao dono e ao aliado dele. Se a cidade cair, a obra se perde.
+Uma Fortaleza pode erguer o **Grande Salão** (1.200 de prata, 60 s), um por clã. Todos veem onde ele está, mesmo com névoa. Pronto e de pé por 5 minutos, ele dá a vitória ao dono, e só a ele. Se a cidade cair, a obra se perde.
+
+**É tudo ou nada.** Quem começa a obra entra em guerra na hora com todos os outros clãs, aliados inclusive, e não faz paz, pacto, aliança, trégua nem holmgang que pare a guerra enquanto o Salão existir. Cada pacto, aliança ou trégua que isso rompe custa 40 de honra; no celular, o primeiro toque no botão mostra esse aviso e o segundo ergue. Se o Salão cai, as guerras continuam até alguém fazer as pazes.
 
 - O fogo na cidade pausa a contagem, que depois segue de onde parou. O fogo nas torres não pausa, e a obra de 1 minuto segue mesmo em chamas.
-- Os clãs ameaçados aceitam muito melhor a paz, os pactos e as alianças entre si, também quando a proposta é sua. Com o dono, só a aliança.
-- Romper um pacto com o dono não custa honra. Trair a aliança e atacar sem aviso continuam custando.
+- Os clãs ameaçados aceitam muito melhor a paz, os pactos e as alianças entre si, também quando a proposta é sua.
 - No Ragnarök definitivo, ainda há acordos enquanto existir um Grande Salão. Quando o último cai, todos voltam à guerra.
-- Os rivais também constroem o deles e atacam juntos o dos outros.
+- Os rivais também constroem o deles, quando têm pelo menos 70% da força somada de todos os outros, e atacam juntos o dos outros.
 
 ## Rituais
 
@@ -322,7 +323,7 @@ Os clãs começam neutros. O painel `C` mostra todas as guerras e pactos. Clique
 - **Aliança** é um pacto em que cada um entra nas guerras do outro: quando um está em guerra, o aliado entra 20 segundos depois, com aviso a todos. Cada clã tem um aliado por vez. Quem tem pacto com o inimigo do outro não pode se aliar, e quem firmou pacto com os dois lados fica de fora. Romper custa o mesmo que um pacto, e o Ragnarök desfaz todas.
 - Quando um clã dispara na frente (35% acima da média dos outros), os rivais tendem a fazer as pazes entre si, buscar aliados e declarar guerra a ele. Vale também para você.
 - **[Holmgang](#holmgang)** é um duelo entre jarls que vale uma trégua curta e parte dos recursos.
-- **Danegeld** é prata por uma trégua de 3 minutos. O primeiro pagamento de um clã custa 200, e cada um encarece o próximo dele em 50%. Os rivais aceitam o seu, menos quando precisam derrubar o seu Grande Salão ou o do seu aliado. Só aceita ser cobrado quem está perdendo ou luta em duas frentes. Eles também oferecem e cobram. Romper a trégua custa 40 de honra, menos contra o dono de um Grande Salão. No Ragnarök não existe, então no Viking só dá para usá-lo depois de encerrar o primeiro.
+- **Danegeld** é prata por uma trégua de 3 minutos. O primeiro pagamento de um clã custa 200, e cada um encarece o próximo dele em 50%. Os rivais aceitam o seu. Com o dono de um Grande Salão não existe. Só aceita ser cobrado quem está perdendo ou luta em duas frentes. Eles também oferecem e cobram. Romper a trégua custa 40 de honra. No Ragnarök não existe, então no Viking só dá para usá-lo depois de encerrar o primeiro.
 - Pactos rendem prata. Com honra baixa, ninguém aceita pacto e os clãs se voltam contra você.
 
 ## Travessia e fim de jogo
