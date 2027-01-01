@@ -63,6 +63,8 @@ export function createHud(game, actions) {
     const b = e.target.closest('button');
     if (!b) return;
     const t = game.sel[0], d = b.dataset;
+    // no toque não se vê o balão antes de apertar: o primeiro toque mostra o que o Grande Salão custa, o segundo o ergue
+    if (d.raise && game.touch && !d.sure && !b.classList.contains('off')) { d.sure = '1'; b.blur(); hint(b); return; }
     if (d.deal) say({ war: declareWar, talk: propose, ally: (w, a, b) => propose(w, a, b, false, 'ally'), geld: (w, a, b) => propose(w, a, b, false, 'geld'), levy: (w, a, b) => propose(w, a, b, false, 'levy'), duel: challenge, gift: sendTribute }[d.deal](game.w, 0, game.clan));
     if (d.hire) hire(d.hire);
     if (d.focus) { setFocus(t, d.focus); game.sound.play('build'); }
@@ -87,7 +89,7 @@ export function createHud(game, actions) {
     el.hidden = !b?.isConnected;
     hinting = el.hidden ? null : b;
     if (el.hidden) return;
-    el.innerHTML = `<b>${b.ariaLabel}</b>${b.dataset.hint && `<span>${b.dataset.hint}</span>`}`;
+    el.innerHTML = `<b>${b.ariaLabel}</b>${b.dataset.hint && `<span>${b.dataset.hint}</span>`}${b.dataset.sure ? `<b>${tr('Toque de novo para erguer', 'Tap again to raise it')}</b>` : ''}`;
     const r = b.getBoundingClientRect(), { width, height } = el.getBoundingClientRect();
     const aside = b.closest('#nav'); // na barra lateral, o balão abre ao lado para não cobrir os vizinhos
     el.style.left = `${(aside ? r.right + 6 : Math.max(4, Math.min(innerWidth - width - 4, r.left + r.width / 2 - width / 2))) / game.ui}px`;
@@ -100,8 +102,11 @@ export function createHud(game, actions) {
   document.addEventListener('focusout', () => hint());
   document.addEventListener('pointerdown', (e) => {
     held = false;
-    const b = e.pointerType === 'touch' && hinted(e);
-    if (b) holding = setTimeout(() => { held = true; hint(b); }, HOLD);
+    const b = e.pointerType === 'touch' && hinted(e), sure = $('panel').querySelector('[data-sure]');
+    const unsure = () => { if (sure) delete sure.dataset.sure; };
+    if (b !== sure) unsure(); // tocou em outro lugar: desistiu
+    if (b) hint(); // um balão já aberto cancelaria a espera do toque longo
+    if (b) holding = setTimeout(() => { held = true; unsure(); hint(b); }, HOLD);
   });
   for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, (e) => { if (e.pointerType === 'touch') hint(); });
   document.addEventListener('contextmenu', (e) => { if (hinted(e)) e.preventDefault(); });

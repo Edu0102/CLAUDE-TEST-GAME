@@ -161,7 +161,7 @@ Dentro da floresta e logo atrás dos picos, uma tropa fica escondida: os outros 
 
 Uma Fortaleza pode erguer o **Grande Salão** (1.200 de prata, 60 s), um por clã. Todos veem onde ele está, mesmo com névoa. Pronto e de pé por 5 minutos, ele dá a vitória ao dono, e só a ele. Se a cidade cair, a obra se perde.
 
-**É tudo ou nada.** Quem começa a obra entra em guerra na hora com todos os outros clãs, aliados inclusive, e não faz paz, pacto, aliança, trégua nem holmgang que pare a guerra enquanto o Salão existir. Cada pacto, aliança ou trégua que isso rompe custa 40 de honra. Se o Salão cai, as guerras continuam até alguém fazer as pazes.
+**É tudo ou nada.** Quem começa a obra entra em guerra na hora com todos os outros clãs, aliados inclusive, e não faz paz, pacto, aliança, trégua nem holmgang que pare a guerra enquanto o Salão existir. Cada pacto, aliança ou trégua que isso rompe custa 40 de honra; no celular, o primeiro toque no botão mostra esse aviso e o segundo ergue. Se o Salão cai, as guerras continuam até alguém fazer as pazes.
 
 - O fogo na cidade pausa a contagem, que depois segue de onde parou. O fogo nas torres não pausa, e a obra de 1 minuto segue mesmo em chamas.
 - Os clãs ameaçados aceitam muito melhor a paz, os pactos e as alianças entre si, também quando a proposta é sua.
