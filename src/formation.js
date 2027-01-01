@@ -29,7 +29,7 @@ export function lineup(map, region, units, path) {
     ranks.push(Array.from({ length: m }, (_, i) => {
       const p = along(path, len / 2 + (i - (m - 1) / 2) * step), off = r * GAP * side;
       let x = p.x - p.ty * off, y = p.y + p.tx * off;
-      if (!inside(x | 0, y | 0) || map.region[idx(x | 0, y | 0)] !== region) {
+      if (!inside(x | 0, y | 0) || map.walk[idx(x | 0, y | 0)] !== map.root[region]) {
         const free = spots(map, region, x | 0, y | 0, n + 1).find(([a, b]) => !taken.has(idx(a, b)));
         if (!free) return { x: cx, y: cy };
         [x, y] = [free[0] + 0.5, free[1] + 0.5];

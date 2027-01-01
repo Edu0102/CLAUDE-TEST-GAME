@@ -1,5 +1,5 @@
 import { CLANS, W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES, spaceOf, fitting } from './config.js';
-import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, orderStop, alive, costOf, gap, seats, lengthen } from './sim.js';
+import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, orderStop, alive, costOf, gap, seats, lengthen, afoot } from './sim.js';
 import { foe, others, wars, pacts, allyOf, leader, relation, declareWar, propose, willing, sealed, truced, geld, DISHONOR } from './diplomacy.js';
 import { visible } from './stealth.js';
 import { manage, missing, refuses, priceToBuy, buy, have, locked } from './economy.js';
@@ -452,7 +452,7 @@ function chooseTarget(w, me, st, towns, troops, foes, raids) {
       const guards = t.real ? t.guards * Math.max(0, 1 - (w.time - t.seenAt) / 180) : spaceOf(foes.filter((f) => f.owner === t.owner && f.region === t.region && dist(f, t) < 12));
       const need = 3 + (LEVELS[t.level].hp * FOCUS[t.focus].hp) / (160 * siege(w)) + guards * 1.1
         + w.towers.reduce((s, o) => s + (o.town === (t.real ?? t) ? 1.5 * ((fog ? fog.look(o) : o)?.level ?? 0) * (o.altar ? 0 : 1) : 0), 0);
-      const sea = t.region !== region;
+      const sea = !afoot(w, group[0], t.region, t.x, t.y);
       // acabar com um clã quase caído vale a viagem
       const finish = rival ? Math.max(0, 4 - map.filter((v) => v.owner === t.owner).length) * 12 : 0;
       // contra o Grande Salão os clãs esperam a mesma maré e chegam juntos: aos poucos, morreriam nas torres

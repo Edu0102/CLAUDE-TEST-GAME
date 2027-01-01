@@ -19,6 +19,7 @@ import { visible } from './stealth.js';
 import { foe, relation, sealed, GELD } from './diplomacy.js';
 import { RITES, barred, cast, altarOf } from './rituals.js';
 import { STEPS, advance } from './guide.js';
+import { ICE } from './ice.js';
 import { JARL, jarlOf, heirIn, enthrone } from './jarl.js';
 import { nameOf } from './veterans.js';
 import { write, readAll, unpack, forget, shapeOf } from './partida.js';
@@ -88,7 +89,7 @@ const actions = {
   },
   // o próximo arrastar no mapa vira a formação das tropas selecionadas
   draw() {
-    if (!drawable(troopsSel())[1].length) return hud.say(tr('Selecione tropas que estejam em terra', 'Select troops that are on land'));
+    if (!drawable(game.w, troopsSel())[1].length) return hud.say(tr('Selecione tropas que estejam em terra', 'Select troops that are on land'));
     actions.dropRite();
     Object.assign(game, { attack: false, drawing: true, view: null });
     canvas.classList.add('attack');
@@ -604,6 +605,13 @@ function onEvent(e) {
     if (owner) hud.toast(dead ? tr(`O jarl do ${clanOf(owner).name} caiu`, `The jarl of the ${clanOf(owner).name} has fallen`) : tr(`O ${clanOf(owner).name} tem um novo jarl`, `The ${clanOf(owner).name} has a new jarl`), { color: clanOf(owner).color });
     else if (dead) { alertAtPlace(tr(`Seu jarl, ${name}, caiu: o herdeiro assume em ${JARL.heir / 60} minutos`, `Your jarl, ${name}, has fallen: an heir takes over in ${JARL.heir / 60} minutes`), e.x, e.y, '#ff5b45'); sound.play('lost'); }
     else { hud.toast(tr(`${name} é o seu novo jarl`, `${name} is your new jarl`), { x: e.x, y: e.y, color: '#f0c463' }); sound.play('levelup'); }
+  } else if (e.type === 'ice') {
+    const text = {
+      coming: tr('O grande inverno chegou: em 1 minuto os canais estreitos congelam', 'The great winter is here: in 1 minute the narrow channels freeze over'),
+      shut: tr('Os canais congelaram: dá para atravessar a pé', 'The channels have frozen: you can cross on foot'),
+      cracking: tr(`O gelo está rachando: saia dele em ${ICE.thaw} segundos`, `The ice is cracking: get off it within ${ICE.thaw} seconds`),
+    }[e.now];
+    if (text) { hud.toast(text, { color: '#cfe6f0', life: 10000 }); sound.play('horn'); }
   } else if (e.type === 'weather') {
     hud.toast(e.now === 'clear' ? tr('O tempo abriu', 'The skies have cleared') : `${WEATHER[e.now].name}: ${WEATHER[e.now].hint}`, { color: '#9cc7e6' });
   } else if (e.type === 'truce') {
@@ -756,7 +764,7 @@ function frame(now) {
   }
   const at = game.rite && mouse.in && mouse.over ? r.toTile(mouse.x, mouse.y) : null;
   const aim = game.rite === 'corvo' ? crewAt() : at && { x: at[0], y: at[1] };
-  const [land, men] = game.path ? drawable(troopsSel()) : [0, []];
+  const [land, men] = game.path ? drawable(game.w, troopsSel()) : [0, []];
   r.draw({ ...game, aim, slots: men.length && game.path.length > 1 ? lineup(game.w.map, land, men, game.path).flat() : [], showOrders: game.showOrders || game.chain || game.frozen, drag: game.drag?.live ? game.drag : null }, playing ? acc / DT : 1, dt, scene);
   hudT -= dt;
   if (hudT <= 0 && game.started) {

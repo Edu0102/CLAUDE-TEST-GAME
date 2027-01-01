@@ -11,6 +11,7 @@ import { FIRE } from './fire.js';
 import { housesOf, fallen, PLUNDER } from './plunder.js';
 import { makeFlames, burn, still, strength } from './flames.js';
 import { RITES, WARN } from './rituals.js';
+import { ICE } from './ice.js';
 import { JARL, jarlOf } from './jarl.js';
 import { wear, stick, stuck } from './scars.js';
 import { lookOf } from './veterans.js';
@@ -82,6 +83,7 @@ export function createRenderer(canvas, overlay) {
   let world, terrain, scenery, mini, shake = 0, fog = null, veil, haze, mist;
   let wet = 0, gust = 0, soak = 0, damp; // 0 a 1: quanto aparece agora de chuva, vento e chão molhado
   let bits = [], ghosts = [], marks = [], stains = [], sacks = []; // sacks: prata voando de um lugar a outro
+  let ice = null; // desenho do mar congelado, feito quando o aviso chega
   let scars = new Map(); // cidade -> flechas cravadas nela
   const RED = ['#8f1f28', '#b52a2c', '#d8413a'];
   let works = new Map(); // cidade ou lote -> obra em andamento { level, at }
@@ -189,6 +191,7 @@ export function createRenderer(canvas, overlay) {
     terrain = art.buildTerrain(w.map);
     damp = art.buildWet(w.map);
     wet = gust = soak = 0;
+    ice = null;
     scenery = Array.from({ length: H }, () => []);
     for (const m of art.buildMountains(w.map)) scenery[Math.floor(m.y / TILE)].push(m);
     for (const { site, kind, rich } of w.map.isles.filter(Boolean)) scenery[site.y + 1].push({ s: art.resourceSprite(kind, rich), site: [kind, rich], x: site.x * TILE, y: site.y * TILE, z: (site.y + 2) * TILE - 2 });
@@ -202,6 +205,9 @@ export function createRenderer(canvas, overlay) {
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { c.fillStyle = colors[w.map.tiles[idx(x, y)]] ?? '#5d8350'; c.fillRect(x, y, 1, 1); }
     });
   }
+
+  // de 0 a 1: quanto dos canais o gelo já cobriu
+  const icy = () => (world.ice.now === 'coming' ? Math.max(0, 1 - (world.ice.at - world.time) / ICE.warn) : world.ice.now === 'open' ? 0 : 1);
 
   // ---------- partículas ----------
   // sangue de tropas e cidadãos; drakkars e cidades não sangram
@@ -487,6 +493,8 @@ export function createRenderer(canvas, overlay) {
     g.translate(-vx, -vy);
     g.drawImage(terrain, 0, 0);
     art.drawWater(g, world.map, box, time);
+    if (world.ice.now === 'open') ice = null;
+    else (ice ??= art.buildIce(world.map, world.ice.tiles)).draw(g, icy(), world.ice.now === 'cracking' ? 1 - (world.ice.thawAt - world.time) / ICE.thaw : 0);
     // a chuva e o vento chegam e vão embora aos poucos
     const ease = (v, on) => Math.max(0, Math.min(1, v + (on ? dt : -dt) / 2));
     wet = ease(wet, world.weather.type === 'rain');
@@ -862,6 +870,9 @@ export function createRenderer(canvas, overlay) {
 
   function drawMini(m, pings, time) {
     m.drawImage(mini, 0, 0);
+    const { tiles } = world.ice;
+    m.fillStyle = '#dcebf0';
+    for (let i = 0; i < tiles.length * icy(); i++) m.fillRect(tiles[i] % W, (tiles[i] / W) | 0, 1, 1);
     if (fog) m.drawImage(veil, 0, 0);
     // um losango por ilha, na cor do recurso, com um ponto por riqueza
     for (const { site, kind, rich } of isles()) {

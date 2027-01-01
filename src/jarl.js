@@ -1,5 +1,6 @@
 // O jarl: um por clã, sem custo e fora do limite de tropas. Sua força é a de quem está por perto
 import { UNITS, AGGRO } from './config.js';
+import { joined } from './map.js';
 import { spots } from './path.js';
 import { gap, nearestEnemy, orderStop, spawn, strike, townsOf, walk } from './sim.js';
 
@@ -51,7 +52,7 @@ export function tickJarls(w) {
 export function holdBack(w, u) {
   const o = u.order;
   if (u.region <= 0 || (o && !['later', 'attack'].includes(o.type) && !o.attack)) return false;
-  const band = w.units.filter((v) => v !== u && v.owner === u.owner && v.type !== 'ship' && v.region === u.region && dist(v, u) < POST.near);
+  const band = w.units.filter((v) => v !== u && v.owner === u.owner && v.type !== 'ship' && joined(w.map, v.region, u.region) && dist(v, u) < POST.near);
   if (band.length < 2 || (o?.type === 'attack' && !band.some((v) => v.order?.target === o.target))) return false;
   // sem ordem, só outras tropas o tiram do lugar
   const e = nearestEnemy(w, u, o ? POST.watch : AGGRO, (t) => o || t.kind === 'unit');

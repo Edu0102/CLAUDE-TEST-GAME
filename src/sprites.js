@@ -2085,5 +2085,40 @@ export function drawWater(ctx, map, view, time) {
   }
 }
 
+// Mar congelado. tiles é o gelo de w.ice. grow(k) estende a camada da praia para o meio do canal até a fração k;
+// crack(k) abre as rachaduras de quando ele vai derreter
+export function buildIce(map, tiles) {
+  const { land, dist } = shoreOf(map), set = new Set(tiles), { seed } = map;
+  const mask = raster((x, y) => set.has(idx(x, y)) || map.tiles[idx(x, y)] >= SAND, 0.5, seed + 110);
+  const ramp = [mix(SEA[4], SNOW[1], 0.6), SNOW[1], mix(SNOW[1], SNOW[2], 0.6), SNOW[2], SNOW[3], SNOW[4]];
+  // uma volta de tiles a mais: a borda do gelo balança e passa do tile
+  const near = new Set(tiles.flatMap((t) => [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => t + dy * W + dx))));
+  const frozen = (p) => mask[p] && !land[p];
+  const px = [], cracks = [];
+  let far = 1;
+  for (const t of tiles) far = Math.max(far, dist[(((t / W) | 0) * TILE + 8) * PW + (t % W) * TILE + 8]);
+  for (const t of near) for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) {
+    const x = (t % W) * TILE + i, y = ((t / W) | 0) * TILE + j, p = y * PW + x;
+    if (x < 2 || y < 2 || x >= PW - 2 || y >= PH - 2 || !frozen(p)) continue;
+    // placas: a emenda é onde o ruído largo cruza o meio; a luz vem de cima, à esquerda
+    const seam = noise(x / 19, y / 13, seed + 111) - 0.5, slab = noise(x / 27 + 40, y / 18, seed + 112), dt = bayer(x, y);
+    const line = Math.abs(seam) < 0.018;
+    let c = clamp(Math.floor(1.9 + slab * 3.1 + (noise(x / 7, y / 4, seed + 113) - 0.5) * 1.6 + dt * 0.9), 2, 5);
+    if (line) c = 1; else if (Math.abs(noise(x / 19, (y - 1) / 13, seed + 111) - 0.5) < 0.018) c = 5;
+    if (!frozen(p - PW) && !land[p - PW]) c = 5;
+    if (!frozen(p + PW) && !land[p + PW]) c = 0; else if (!frozen(p + 2 * PW) && !land[p + 2 * PW]) c = 1;
+    px.push({ x, y, c: ramp[c], at: clamp(dist[p] / far, 0, 1) * 0.85 + noise(x / 6, y / 6, seed + 114) * 0.15 });
+    if (Math.abs(noise(x / 9, y / 9, seed + 115) - 0.5) < 0.022 || line) cracks.push({ x, y, c: SEA[3], at: noise(x / 30, y / 30, seed + 116) });
+  }
+  const layer = (list) => {
+    list.sort((a, b) => a.at - b.at);
+    const canvas = newCanvas(PW, PH), ctx = canvas.getContext('2d');
+    let n = 0;
+    return { canvas, to: (k) => { for (; n < list.length && list[n].at <= k; n++) { ctx.fillStyle = list[n].c; ctx.fillRect(list[n].x, list[n].y, 1, 1); } } };
+  };
+  const sheet = layer(px), rifts = layer(cracks);
+  return { draw(ctx, k, crack) { sheet.to(k); ctx.drawImage(sheet.canvas, 0, 0); if (crack > 0) { rifts.to(crack); ctx.drawImage(rifts.canvas, 0, 0); } } };
+}
+
 // ferramentas de desenho, para os temas da interface
 export { Pix, rgba, clamp, bayer, rnd, GLYPH };
