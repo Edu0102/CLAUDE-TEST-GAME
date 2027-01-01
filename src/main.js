@@ -55,7 +55,6 @@ const actions = {
     canvas.classList.add('attack');
     hud.toast(tr(`Pilhar: ${game.touch ? 'toque' : 'clique'} na cidade inimiga${game.touch ? '' : '. Botão direito cancela'}`, `Plunder: ${game.touch ? 'tap' : 'click'} the enemy town${game.touch ? '' : '. Right-click cancels'}`), { life: 4000 });
   },
-  // com uma cidade selecionada, o próximo toque marca o ponto de encontro
   camp() {
     const no = pitch(game.w, troopsSel());
     if (no) return hud.say(no);
@@ -65,6 +64,7 @@ const actions = {
     hud.update();
   },
   gather() { game.sound.play(gather(game.w, 0) ? 'order' : 'select'); hud.update(); },
+  // com uma cidade selecionada, o próximo toque marca o ponto de encontro
   rally() { game.attack = true; canvas.classList.add('attack'); },
   chain() { game.chain = !game.chain; hud.update(); },
   clear() { actions.select([]); },

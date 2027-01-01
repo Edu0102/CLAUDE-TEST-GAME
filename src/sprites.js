@@ -615,15 +615,15 @@ export function campSprite(owner, frame = 0, built = true, look = campLook.now) 
     const b = new Pix(64, 64), X = 32, F = 50, c = clanRamp(owner);
     if (built) CAMPS[look](b, c, X, F, frame); else bundle(b, c, X, F);
     b.outline();
-    b.under(() => { b.ell(X + 2, F - 1, 23, 7, SHADOW); });
     b.under(() => trodden(b, X, F));
+    b.under(() => b.ell(X + 2, F - 1, 23, 7, SHADOW));
     return b.sprite(X, F - 12);
   });
 }
-// relva pisada em volta
+// relva pisada em volta, mais escura na sombra da tenda
 const trodden = (b, X, F) => b.rect(X - 28, F - 16, 57, 28, (x, y) => {
   const d = 1.1 - Math.hypot((x - X) / 27, (y - F + 2) / 12) - noise(x / 3, y / 3, 71) * 0.3 + bayer(x, y) * 0.12;
-  return d > 0 ? EARTH[d < 0.1 ? 1 : noise(x / 5, y / 4, 73) > 0.6 ? 3 : 2] : null;
+  return d > 0 ? EARTH[(d < 0.1 ? 1 : noise(x / 5, y / 4, 73) > 0.6 ? 3 : 2) - (Math.hypot((x - X - 2) / 23, (y - F + 1) / 7) < 1 ? 1 : 0)] : null;
 });
 function bundle(b, c, X, F) {
   for (const [x, y, n] of [[-17, -2, 30], [-15, -5, 27], [-12, -8, 22]]) { b.rect(X + x, F + y, n, 2, WOOD[3]); b.rect(X + x, F + y, n, 1, WOOD[4]); b.rect(X + x + n - 2, F + y, 2, 2, THATCH[4]); }

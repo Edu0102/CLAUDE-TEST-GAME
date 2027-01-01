@@ -31,19 +31,20 @@ export function closed(w, o, region) {
   return islet(w, region) && w.camps.some((c) => c.region === region && c.owner !== o) ? tr('Derrube antes o acampamento que já está aqui', 'First destroy the camp that is already here') : null;
 }
 
-// Canto do lugar 2x2 mais perto de x, y, ou null. Aceita relva e areia, longe de quem atira
+// Canto do lugar 2x2 mais perto de x, y, ou null. Aceita relva e areia, longe de quem atira.
+// O desenho passa do 2x2: o lugar com o pé na água só serve se não houver outro
 export function campSpot(w, o, region, x, y, far = 10) {
   const { tiles, region: land } = w.map;
   const shots = [...w.towns, ...w.towers.filter((t) => t.hp > 0)].filter((t) => t.owner !== o && Math.abs(t.x - x) < far + CAMP.away + 2);
-  let best = null, bd = far;
+  const dry = (a, b) => [-1, 0, 1, 2].every((i) => [0, 1, 2].every((j) => inside(a + i, b + j) && land[idx(a + i, b + j)] >= 0));
+  let best = null, bd = far, wet = null, wd = far;
   for (let b = Math.floor(y - far); b <= y + far; b++) for (let a = Math.floor(x - far); a <= x + far; a++) {
     const d = Math.hypot(a + 1 - x, b + 1 - y);
-    if (d >= bd || ![0, 1].every((i) => [0, 1].every((j) => { const n = idx(a + i, b + j); return inside(a + i, b + j) && land[n] === region && (tiles[n] === GRASS || tiles[n] === SAND); }))) continue;
+    if (d >= bd && d >= wd || ![0, 1].every((i) => [0, 1].every((j) => { const n = idx(a + i, b + j); return inside(a + i, b + j) && land[n] === region && (tiles[n] === GRASS || tiles[n] === SAND); }))) continue;
     if (shots.some((t) => Math.hypot(t.x - a - 1, t.y - b - 1) < (t.owner === NEUTRAL ? CAMP.free : CAMP.away))) continue;
-    best = [a, b];
-    bd = d;
+    if (!dry(a, b)) { if (d < wd) { wet = [a, b]; wd = d; } } else if (d < bd) { best = [a, b]; bd = d; }
   }
-  return best;
+  return best ?? wet;
 }
 
 // Onde as tropas escolhidas acampariam: { men, at }, ou { no } com o motivo
