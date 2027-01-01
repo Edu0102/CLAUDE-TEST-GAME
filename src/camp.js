@@ -85,11 +85,14 @@ export function fellCamp(w, c, by) {
   w.events.push({ type: 'camp', now: 'fell', x: c.x, y: c.y, camp: c, by });
 }
 
+const meet = (c) => ({ x: c.x, y: c.y + 1.5, camp: true });
+// só uma cidade manda os recrutas para o acampamento
+export const gatherFrom = (t, c) => { t.rally = meet(c); };
 // As cidades passam a mandar os recrutas para o acampamento, ou deixam de mandar. Devolve se agora mandam
 export const gathers = (w, o) => w.towns.some((t) => t.owner === o && t.rally?.camp);
 export function gather(w, o) {
   const c = campOf(w, o), on = !gathers(w, o);
-  for (const t of w.towns) if (t.owner === o) t.rally = on ? { x: c.x, y: c.y + 1.5, camp: true } : t.rally?.camp ? null : t.rally;
+  for (const t of w.towns) if (t.owner === o) t.rally = on ? meet(c) : t.rally?.camp ? null : t.rally;
   return on;
 }
 // recruta que vai ao acampamento em outra ilha espera companhia, senão cada um levaria um drakkar inteiro

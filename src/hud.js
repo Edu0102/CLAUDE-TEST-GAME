@@ -15,8 +15,9 @@ import { RITES, devotion, ritesOf, FAITH, altarOf, faithRate, barred, offerFood 
 import { FIRE, torches } from './fire.js';
 import { raiders } from './plunder.js';
 import { STEPS } from './guide.js';
+import { CAMP, campPlan, campOf, islet, gathers } from './camp.js';
 import { WEATHER } from './weather.js';
-import { iconSprite, townSprite, towerSprite, altarSprite, cityBarSprite } from './sprites.js';
+import { iconSprite, townSprite, towerSprite, altarSprite, campSprite, cityBarSprite } from './sprites.js';
 import { CHAPTERS } from './dicionario.js';
 import { MascoteViking } from './mascote-viking.js';
 
@@ -370,6 +371,21 @@ export function createHud(game, actions) {
     return ` · ${RANKS[u.rank].name}, ${next ? tr(`${u.kills} de ${next.kills} abates para ${next.name}`, `${u.kills} of ${next.kills} kills to ${next.name}`) : tr(`${u.kills} abates`, `${u.kills} kills`)}${drills(game.w, u) ? tr(` · treinando ${Math.floor((u.drill / DRILL) * 100)}%`, ` · drilling ${Math.floor((u.drill / DRILL) * 100)}%`) : ''}`;
   }
 
+  // em ilha sem cidade sua dá para acampar
+  const homeless = (sel) => { const u = sel.find((o) => o.type !== 'ship' && o.region > 0); return !!u && !townsOf(game.w, 0).some((t) => t.region === u.region); };
+  const campTool = (sel) => {
+    const { no } = campPlan(game.w, sel), old = campOf(game.w, 0), { silver, timber } = CAMP.cost;
+    return tool('data-act="camp"', 'camp', tr('Acampar', 'Make camp'), { key: 'K', off: !!no, hint: no ?? tr(`${silver} de prata e ${timber} de madeira, ${CAMP.time} s de obra. Cura as tropas em volta${old ? '. O acampamento atual é desmontado' : ''}`, `${silver} silver and ${timber} timber, ${CAMP.time} s to build. Heals the troops around it${old ? '. Your current camp is taken down' : ''}`) });
+  };
+  function campPanel(c) {
+    const mine = c.owner === 0, { w } = game, on = gathers(w, 0);
+    const goods = islet(w, c.region) ? deposits(w.map.isles[c.region]).map(({ kind, rich }) => { const r = RESOURCES[kind]; return `<span class="isle" aria-label="${r.name}" data-hint="${r.hint(rich)}">${img(r.icon)}${r.name} ${stars(rich)}</span>`; }).join('') : '';
+    return `<div class="town"><div><div class="name"><h2>${tr('Acampamento', 'Camp')}</h2><small>${mine ? '' : clanOf(c.owner).name}</small></div>${goods}</div>
+      <div class="meters"><span>${tr('Vida', 'Health')}</span><div class="meter" style="--fill:#7ddc6a"><div data-hp></div></div><span data-hpt></span>${c.work ? `<span>${tr('Em obra', 'Building')}</span><div class="meter" style="--fill:#f0c463"><div data-work></div></div><span data-workt></span>` : ''}</div></div>
+      <p>${c.real ? tr('Fora de vista: dados da última visita.', 'Out of sight: details from your last visit.') : !mine ? '' : c.work ? tr(`Deixe tropas que somem ${CAMP.crew} espaços paradas ao lado até a obra acabar.`, `Keep troops worth ${CAMP.crew} spaces standing next to it until it is built.`) : tr(`Cura ${Math.round(CAMP.heal * 100)}% da vida por segundo a até ${CAMP.reach} tiles.`, `Heals ${Math.round(CAMP.heal * 100)}% of health per second within ${CAMP.reach} tiles.`)}</p>
+      ${mine ? `<div class="row">${tool('data-act="gather"', 'rally', tr('Reunir recrutas aqui', 'Gather recruits here'), { on, n: `<span>${tr('Reunir aqui', 'Gather here')}</span>`, hint: tr('As novas tropas de todas as cidades vêm para cá, de drakkar se preciso', 'New troops from every town come here, by longship if needed') })}</div>` : ''}`;
+  }
+
   const lit = (sel) => sel.every((u) => !torches(u) || u.torch);
   // botão só com ícone: nome e explicação aparecem no balão, ao passar o mouse ou segurar o dedo
   const tool = (data, pic, name, { n = '', key, on, off, hint = '' } = {}) => `<button class="cmd ${on ? 'on' : ''} ${off ? 'off' : ''}" ${data} aria-label="${name}" data-hint="${hint}"${on === undefined ? '' : ` aria-pressed="${!!on}"`}>${img(pic)}${n}${key ? `<kbd>${key}</kbd>` : ''}</button>`;
@@ -385,6 +401,7 @@ export function createHud(game, actions) {
       tool('data-act="attack"', 'attack', tr('Avançar', 'Advance'), { key: 'A', hint: tr('Ir atacando pelo caminho', 'Attack along the way') }),
       sel.some((u) => u.type !== 'ship') && tool('data-act="draw"', 'formation', tr('Formação', 'Formation'), { key: 'D', on: game.drawing, hint: tr('Arraste no mapa para traçar onde as tropas se posicionam', 'Drag on the map to draw where the troops stand') }),
       (off || sel.some((u) => u.type !== 'ship' || u.cargo.length)) && tool('data-act="raid"', off ? 'ship' : 'tribute', off ? tr('Fugir', 'Flee') : tr('Pilhar', 'Plunder'), { key: 'L', on: off || game.attack === 'raid', hint: off ? tr('Embarcar todos e voltar para a sua cidade mais próxima', 'Board everyone and return to your nearest town') : tr('Derrubar casas de uma cidade inimiga e levar a prata de drakkar', 'Tear down houses of an enemy town and carry the silver off by longship') }),
+      homeless(sel) && campTool(sel),
       tool('data-act="stop"', 'stop', tr('Parar', 'Stop'), { key: 'S' }),
       short.length && tool('data-act="lengthen"', 'timber', docked ? tr(`Alongar: ${wood * docked} de madeira`, `Lengthen: ${wood * docked} timber`) : tr('Alongar: só no porto', 'Lengthen: only at a port'), { off: !docked || missing(game.w, 0, UNITS.ship.longer).length, hint: tr(`+${RESEARCH.hull.gain} espaços em cada drakkar parado em um porto seu ou de clã com pacto, por ${wood} de madeira cada`, `+${RESEARCH.hull.gain} spaces for each longship docked at a port of yours or of a clan you have a pact with, for ${wood} timber each`) }),
       sel.some(torches) && tool('data-act="torch"', 'fire', tr('Flechas incendiárias', 'Fire arrows'), { key: 'I', on: lit(sel), hint: `${[by.has('bow') && tr(`Arqueiros: ${FIRE.cost.timber} de madeira por flecha em construções e árvores (Avançar em uma árvore)`, `Archers: ${FIRE.cost.timber} timber per arrow at buildings and trees (Advance on a tree)`), by.has('skadi') && tr(`Guarda Skadi: ${FIRE.ship.cost.timber} de madeira por flecha em barcos`, `Skadi Guard: ${FIRE.ship.cost.timber} timber per arrow at ships`)].filter(Boolean).join('. ')}${tr('. A chuva apaga', '. Rain puts it out')}${by.has('bow') ? tr(', a ventania espalha', ', a gale spreads it') : ''}` }),
@@ -463,17 +480,22 @@ export function createHud(game, actions) {
     updateSheet();
     const tw = sel[0]?.kind === 'tower' ? look(sel[0]) : null;
     const t = sel[0]?.kind === 'town' ? look(sel[0]) : null;
+    const cp = sel[0]?.kind === 'camp' ? look(sel[0]) : null;
     // só recria o painel quando algo estrutural muda, para não engolir cliques
     const cl = !t && !sel.length && game.clan;
-    const k = game.touch + '' + game.chain + game.drawing + (tw ? ['w', tw.id, !!tw.real, tw.owner, tw.level, tw.altar, !!altarOf(w, 0), tw.altar && faithRate(w, 0), w.clans[0].silver >= ALTAR.cost.silver, !!tw.work, !!tw.hp, towersOf(w, tw.town).map((o) => o.level), tw.owner === 0 && nextTower(tw) && missing(w, 0, nextTower(tw).cost).map(([r, n]) => r + Math.ceil(n))].join() : cl ? ['c', cl, Math.round(w.clans[cl].honor), moodName(w.opinion[cl][0]), sealed(w), !!barredDuel(w, 0, cl), !!hallOf(w, cl), !!hallOf(w, 0), ...[0, cl].flatMap((o) => [geld(w, o), w.clans[o].silver >= geld(w, o)]), w.doom, ...w.rel[cl].map((r) => r && stateOf(r))].join() : t ? ['t', t.id, !!t.real, locked(w, 0, 'dane'), locked(w, 0, 'shield'), locked(w, 0, 'skadi'), t.owner, t.level, t.focus, !hallOf(w, 0) && !missing(w, 0, HALL.cost).length, !!hallOf(w, t.owner), townsOf(w, 0).length, t.owner > 0 && stateOf(relation(w, 0, t.owner)), t.queue.map((q) => q.type), towersOf(w, t).map((o) => o.level + ':' + !!o.work)].join() : 'u' + sel.map((u) => u.id + ':' + (u.cargo?.length ?? 0) + u.rank + !!u.torch + u.hull).join() + growable(w, sel).map((s) => moored(w, s)).join() + !missing(w, 0, UNITS.ship.longer).length + raiders(sel).length + (game.attack === 'raid'));
+    const k = game.touch + '' + game.chain + game.drawing + (cp ? ['m', cp.id, !!cp.real, !!cp.work, gathers(w, 0)].join() : tw ? ['w', tw.id, !!tw.real, tw.owner, tw.level, tw.altar, !!altarOf(w, 0), tw.altar && faithRate(w, 0), w.clans[0].silver >= ALTAR.cost.silver, !!tw.work, !!tw.hp, towersOf(w, tw.town).map((o) => o.level), tw.owner === 0 && nextTower(tw) && missing(w, 0, nextTower(tw).cost).map(([r, n]) => r + Math.ceil(n))].join() : cl ? ['c', cl, Math.round(w.clans[cl].honor), moodName(w.opinion[cl][0]), sealed(w), !!barredDuel(w, 0, cl), !!hallOf(w, cl), !!hallOf(w, 0), ...[0, cl].flatMap((o) => [geld(w, o), w.clans[o].silver >= geld(w, o)]), w.doom, ...w.rel[cl].map((r) => r && stateOf(r))].join() : t ? ['t', t.id, !!t.real, locked(w, 0, 'dane'), locked(w, 0, 'shield'), locked(w, 0, 'skadi'), t.owner, t.level, t.focus, !hallOf(w, 0) && !missing(w, 0, HALL.cost).length, !!hallOf(w, t.owner), townsOf(w, 0).length, t.owner > 0 && stateOf(relation(w, 0, t.owner)), t.queue.map((q) => q.type), towersOf(w, t).map((o) => o.level + ':' + !!o.work)].join() : 'u' + sel.map((u) => u.id + ':' + (u.cargo?.length ?? 0) + u.rank + !!u.torch + u.hull).join() + growable(w, sel).map((s) => moored(w, s)).join() + !missing(w, 0, UNITS.ship.longer).length + raiders(sel).length + (game.attack === 'raid') + (homeless(sel) ? campPlan(w, sel).no ?? 'k' + !!campOf(w, 0) : ''));
     $('panel').hidden = !cl && !sel.length && localStorage.getItem('semDica') === '1';
     if (k !== key) {
       key = k;
       hint(); // o botão do balão vai sumir
-      $('panel').innerHTML = tw ? towerPanel(tw) : cl ? clanPanel(cl) : t ? townPanel(t) : sel.length ? armyPanel(sel) : `<div class="row head"><h2>${clanOf(0).name}</h2><button data-tip="1" aria-label="${tr('Fechar dica', 'Close tip')}" title="${tr('Fechar dica', 'Close tip')}">✕</button></div><p>${forUser(tr('Clique em uma cidade para escolher o foco e recrutar, ou arraste uma caixa sobre suas tropas. <kbd>F</kbd> seleciona o exército inteiro.', 'Click a town to choose its focus and recruit, or drag a box over your troops. <kbd>F</kbd> selects the whole army.'), tr('Toque em uma cidade para escolher o foco e recrutar. Para selecionar tropas, toque nelas ou segure o dedo e arraste.', 'Tap a town to choose its focus and recruit. To select troops, tap them or hold your finger down and drag.'))}</p>`;
+      $('panel').innerHTML = cp ? campPanel(cp) : tw ? towerPanel(tw) : cl ? clanPanel(cl) : t ? townPanel(t) : sel.length ? armyPanel(sel) : `<div class="row head"><h2>${clanOf(0).name}</h2><button data-tip="1" aria-label="${tr('Fechar dica', 'Close tip')}" title="${tr('Fechar dica', 'Close tip')}">✕</button></div><p>${forUser(tr('Clique em uma cidade para escolher o foco e recrutar, ou arraste uma caixa sobre suas tropas. <kbd>F</kbd> seleciona o exército inteiro.', 'Click a town to choose its focus and recruit, or drag a box over your troops. <kbd>F</kbd> selects the whole army.'), tr('Toque em uma cidade para escolher o foco e recrutar. Para selecionar tropas, toque nelas ou segure o dedo e arraste.', 'Tap a town to choose its focus and recruit. To select troops, tap them or hold your finger down and drag.'))}</p>`;
     }
     const set = (q, frac) => { const el = $('panel').querySelector(q); if (el) el.style.width = Math.min(100, frac * 100) + '%'; };
-    if (tw) {
+    if (cp) {
+      set('[data-hp]', cp.hp / cp.maxHp);
+      $('panel').querySelector('[data-hpt]').textContent = `${Math.ceil(cp.hp)}/${cp.maxHp}${cp.fire ? tr(' · em chamas', ' · on fire') : ''}`;
+      if (cp.work) { set('[data-work]', 1 - cp.work / CAMP.time); $('panel').querySelector('[data-workt]').textContent = `${Math.ceil(cp.work)} s`; }
+    } else if (tw) {
       if (tw.hp) { set('[data-hp]', tw.hp / maxHp(tw)); $('panel').querySelector('[data-hpt]').textContent = `${Math.ceil(tw.hp)}/${maxHp(tw)}${tw.fire ? tr(' · em chamas', ' · on fire') : ''}`; }
       if (tw.work) { set('[data-work]', 1 - tw.work / nextTower(tw).time); $('panel').querySelector('[data-workt]').textContent = `${Math.ceil(tw.work)} s`; }
     } else if (cl) {
@@ -509,21 +531,23 @@ export function createHud(game, actions) {
   const HELP = () => forUser(HELP_MOUSE, HELP_TOUCH);
   const HELP_TOUCH = tr(`<dl><dt>Tocar em tropa, cidade ou torre</dt><dd>Selecionar (duas vezes: todas do tipo)</dd><dt>Tocar no mapa ou no inimigo</dt><dd>Mover ou atacar com as tropas selecionadas. Em outra ilha, chama um drakkar; no navio, embarca</dd>
     <dt>Arrastar</dt><dd>Mover a câmera</dd><dt>Segurar e arrastar</dt><dd>Caixa de seleção</dd><dt>Pinça</dt><dd>Zoom</dd><dt>Avançar e tocar</dt><dd>Ir atacando pelo caminho</dd><dt>Formação e arrastar</dt><dd>Traçar onde as tropas ficam</dd>
-    <dt>Pilhar e tocar</dt><dd>Roubar prata de uma cidade inimiga. Fugir: embarcar e voltar</dd>
+    <dt>Pilhar e tocar</dt><dd>Roubar prata de uma cidade inimiga. Fugir: embarcar e voltar</dd><dt>Acampar</dt><dd>Em ilha sem cidade sua: cura as tropas em volta</dd>
     <dt>+1 +2 +3</dt><dd>Guardar as tropas em um grupo</dd></dl>`, `<dl><dt>Tap a troop, town or tower</dt><dd>Select it (twice: all of that type)</dd><dt>Tap the map or an enemy</dt><dd>Move or attack with the selected troops. On another island, calls a longship; on a ship, boards it</dd>
     <dt>Drag</dt><dd>Move the camera</dd><dt>Hold and drag</dt><dd>Selection box</dd><dt>Pinch</dt><dd>Zoom</dd><dt>Advance and tap</dt><dd>Attack along the way</dd><dt>Formation and drag</dt><dd>Draw where the troops stand</dd>
-    <dt>Plunder and tap</dt><dd>Steal silver from an enemy town. Flee: board and return</dd>
+    <dt>Plunder and tap</dt><dd>Steal silver from an enemy town. Flee: board and return</dd><dt>Make camp</dt><dd>On an island with no town of yours: heals the troops around it</dd>
     <dt>+1 +2 +3</dt><dd>Save the troops to a group</dd></dl>`);
   const HELP_MOUSE = tr(`<dl><dt>Arrastar</dt><dd>Selecionar tropas</dd><dt>Botão direito</dt><dd>Mover, atacar, embarcar. Em outra ilha, chama um drakkar</dd>
     <dt>A + clique</dt><dd>Avançar atacando</dd><dt>D + arrastar</dt><dd>Traçar a formação</dd><dt>Shift</dt><dd>Encadear ordens</dd>
     <dt>P</dt><dd>Pausar o jogo e dar ordens</dd>
     <dt>I</dt><dd>Flechas incendiárias dos arqueiros e da Guarda Skadi</dd><dt>L + clique</dt><dd>Pilhar uma cidade inimiga. L de novo: fugir</dd>
+    <dt>K</dt><dd>Acampar em ilha sem cidade sua</dd>
     <dt>Q W E Z N U R</dt><dd>Recrutar na cidade</dd><dt>T · C · X · B</dt><dd>Treinar · relações · recursos · rituais</dd><dt>Shift + 1-9</dt><dd>Criar grupo (1-9 chama)</dd>
     <dt>F · H · J · .</dt><dd>Exército · capital · jarl · paradas</dd><dt>G</dt><dd>Recolher às cidades</dd><dt>Espaço</dt><dd>Ir ao último alerta</dd>
     <dt>Setas ou borda</dt><dd>Mover a câmera</dd><dt>Roda</dt><dd>Zoom</dd></dl>`, `<dl><dt>Drag</dt><dd>Select troops</dd><dt>Right-click</dt><dd>Move, attack, board. On another island, calls a longship</dd>
     <dt>A + click</dt><dd>Advance attacking</dd><dt>D + drag</dt><dd>Draw the formation</dd><dt>Shift</dt><dd>Queue orders</dd>
     <dt>P</dt><dd>Pause the game and give orders</dd>
     <dt>I</dt><dd>Fire arrows for archers and the Skadi Guard</dd><dt>L + click</dt><dd>Plunder an enemy town. L again: flee</dd>
+    <dt>K</dt><dd>Make camp on an island with no town of yours</dd>
     <dt>Q W E Z N U R</dt><dd>Recruit in the town</dd><dt>T · C · X · B</dt><dd>Train · relations · resources · rituals</dd><dt>Shift + 1-9</dt><dd>Create group (1-9 calls it)</dd>
     <dt>F · H · J · .</dt><dd>Army · capital · jarl · idle troops</dd><dt>G</dt><dd>Recall to towns</dd><dt>Space</dt><dd>Go to the last alert</dd>
     <dt>Arrows or edge</dt><dd>Move the camera</dd><dt>Wheel</dt><dd>Zoom</dd></dl>`);
@@ -587,7 +611,7 @@ export function createHud(game, actions) {
   }
   // construções aparecem como no mapa; o resto, com o ícone dos painéis
   const portrait = (e) => {
-    const s = e.town !== undefined ? townSprite(e.town, 0) : e.tower ? towerSprite(e.tower, 0) : e.altar ? altarSprite(0) : null;
+    const s = e.town !== undefined ? townSprite(e.town, 0) : e.tower ? towerSprite(e.tower, 0) : e.altar ? altarSprite(0) : e.camp ? campSprite(0) : null;
     return s ? `<img alt="" src="${s.canvas.toDataURL()}">` : img(e.icon);
   };
   function dictionary(at = 0) {
