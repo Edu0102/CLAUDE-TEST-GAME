@@ -10,7 +10,6 @@ import { clearSprites } from './sprites.js';
 import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
 import { createArena } from './arena.js';
-import { testar } from './testar.js';
 import { wear } from './themes/wear.js';
 import { createSound } from './sound.js';
 import { onTouch } from './touch.js';
@@ -186,7 +185,6 @@ const actions = {
   },
 };
 const hud = createHud(game, actions), arena = createArena(game);
-testar(game, hud);
 
 function alertAtPlace(text, x, y, color) {
   hud.toast(text, { x, y, color });
