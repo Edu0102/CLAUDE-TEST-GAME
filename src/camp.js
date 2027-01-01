@@ -36,7 +36,7 @@ export function closed(w, o, region) {
 export function campSpot(w, o, region, x, y, far = 10) {
   const { tiles, region: land } = w.map;
   const shots = [...w.towns, ...w.towers.filter((t) => t.hp > 0)].filter((t) => t.owner !== o && Math.abs(t.x - x) < far + CAMP.away + 2);
-  const dry = (a, b) => [-1, 0, 1, 2].every((i) => [0, 1, 2].every((j) => inside(a + i, b + j) && land[idx(a + i, b + j)] >= 0));
+  const dry = (a, b) => [-1, 0, 1, 2].every((i) => [0, 1, 2].every((j) => inside(a + i, b + j) && tiles[idx(a + i, b + j)] >= SAND));
   let best = null, bd = far, wet = null, wd = far;
   for (let b = Math.floor(y - far); b <= y + far; b++) for (let a = Math.floor(x - far); a <= x + far; a++) {
     const d = Math.hypot(a + 1 - x, b + 1 - y);
