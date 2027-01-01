@@ -21,3 +21,8 @@ test('o dicionário explica o fogo em cada lugar e a pausa do Grande Salão', ()
   for (const name of ['Floresta em chamas', 'Barcos em chamas']) assert.match(text(name), /Fogo ligado/);
   assert.match(text('Grande Salão'), /pausa a contagem/);
 });
+
+test('cada verbete do fogo tem o próprio ícone', () => {
+  const icons = ['Fogo', 'Floresta em chamas', 'Barcos em chamas', 'Pânico'].map((name) => all.find((e) => e.name === name).icon);
+  assert.equal(new Set(icons).size, 4);
+});
