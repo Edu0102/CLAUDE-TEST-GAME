@@ -21,7 +21,7 @@ Abra http://localhost:5173.
 
 ## Dicionário
 
-O botão **Dicionário**, no menu, explica tropas, construções, rituais, recursos com as pesquisas e mecânicas. Nomes e números vêm das tabelas do jogo (`src/dicionario.js`), então mudam junto com elas.
+O botão **Dicionário**, no menu, explica tropas, construções, rituais, recursos com as pesquisas e mecânicas. Nomes e números vêm das tabelas do jogo (`src/dicionario.js`), então mudam junto com elas. A aba **Ilhas** se preenche aos poucos: cada ilha especial avistada em uma partida fica registrada no aparelho, com o desenho e a história dela.
 
 ## Idiomas
 
@@ -297,6 +297,8 @@ Cada ilha tem um recurso, com riqueza de 1 a 3 estrelas; a grande, com três cid
 
 O arquipélago muda a cada partida: de 6 a 9 ilhas com cidade e, quase sempre, duas ilhotas sem nenhuma, com formatos, tamanhos e posições diferentes: redondas, compridas, de cintura estreita, ferraduras, fiordes e, em alguns mapas, uma ilha grande. Os quatro clãs começam em ilhas da mesma forma, tamanho e riqueza, a distâncias parecidas dos rivais, da ilha livre mais próxima e da mais rica. Para repetir um mapa, abra o jogo com `?seed=5` (ou outro número) no endereço.
 
+Algumas partidas têm uma ilha especial, no máximo uma: lugares reais do mundo viking, símbolos e outras mais raras. Ela toma o lugar da ilha livre mais rica, e nenhum clã começa nela. Quem a encontrar descobre a história no Dicionário.
+
 Ferro, madeira e comida também enchem um estoque. As roças, os lenhadores e a mini mina em volta das cidades dão uma produção básica de cada um: 3 por minuto com a primeira cidade e mais 1,5 por cidade extra. A ilha do recurso soma a isso de 15 (1 estrela) a 45 por minuto quando é toda sua. No painel `X` você gasta esse estoque em sete pesquisas de três níveis (treinamento, dano, cidades, velocidade e tamanho dos drakkars, limite de tropas e crescimento) e em três que liberam tropas, e troca recursos com os outros clãs. O preço sobe quando falta estoque ao vendedor e quando ele não gosta de você. Não há comércio com quem está em guerra com você ou odeia você. Os rivais pesquisam, trocam entre si e às vezes propõem comprar de você.
 
 ## Cidadãos
@@ -354,6 +356,7 @@ Cada tema é um par de arquivos em `src/themes/`: o `.js` desenha as molduras e 
 |---|---|
 | `config.js` | Números do jogo: tropas, cidades, focos |
 | `map.js`, `path.js` | Ilhas e rotas |
+| `especiais.js` | Ilhas especiais: desenho, história e sorteio |
 | `sim.js`, `formation.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `camp.js`, `fire.js`, `rituals.js`, `ai.js` | Regras, formações, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres, acampamento, fogo, rituais e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `mascote-viking.js` | Mascote da tela de vitória |

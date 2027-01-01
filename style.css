@@ -188,6 +188,8 @@ button:disabled { opacity: .45; cursor: default; }
 .entries article > div { justify-self: stretch; }
 .entries i[data-icon] { width: 48px; height: 48px; }
 .entries img { image-rendering: pixelated; max-width: 80px; }
+.entries .chart, .unseen { width: 76px; height: 76px; border: 2px solid var(--edge); box-sizing: border-box; }
+.unseen { display: grid; place-items: center; background: #152542; color: #6f7d96; font-size: 32px; }
 .entries h2 { margin: 0; font-size: 17px; color: var(--gold); }
 .entries p { margin: 2px 0 0; font-weight: 500; }
 .entries dl { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 5px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -328,8 +330,8 @@ body:not(.touch) #nav .only-touch, .touch kbd { display: none; }
   #duel .past { min-height: 1.4em; font-size: 12px; }
   #duel .acts { margin-top: 3px; }
   #duel .acts button { min-height: 40px; }
-  #dict .tabs { margin-bottom: 4px; flex-wrap: nowrap; }
-  #dict .tabs .cmd { padding: 2px 7px; gap: 4px; }
+  #dict .tabs { margin-bottom: 4px; }
+  #dict .tabs .cmd { padding: 2px 5px; gap: 3px; white-space: nowrap; }
   .entries article { padding-block: 6px; }
   #config p { margin-bottom: 6px; }
   #config .check { margin: 0 0 8px; }

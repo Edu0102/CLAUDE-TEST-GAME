@@ -17,7 +17,7 @@ import { raiders } from './plunder.js';
 import { STEPS } from './guide.js';
 import { CAMP, campPlan, campOf, islet, gathers } from './camp.js';
 import { WEATHER } from './weather.js';
-import { iconSprite, townSprite, towerSprite, altarSprite, campSprite, cityBarSprite } from './sprites.js';
+import { iconSprite, townSprite, towerSprite, altarSprite, campSprite, cityBarSprite, isleSprite } from './sprites.js';
 import { CHAPTERS } from './dicionario.js';
 import { MascoteViking } from './mascote-viking.js';
 
@@ -611,6 +611,8 @@ export function createHud(game, actions) {
   }
   // construções aparecem como no mapa; o resto, com o ícone dos painéis
   const portrait = (e) => {
+    if (e.isle === '') return '<b class="unseen">?</b>';
+    if (e.isle) return `<img class="chart" alt="" src="${isleSprite(e.isle).toDataURL()}">`;
     const s = e.town !== undefined ? townSprite(e.town, 0) : e.tower ? towerSprite(e.tower, 0) : e.altar ? altarSprite(0) : e.camp ? campSprite(0) : null;
     return s ? `<img alt="" src="${s.canvas.toDataURL()}">` : img(e.icon);
   };

@@ -14,7 +14,8 @@ import { wear } from './themes/wear.js';
 import { createSound } from './sound.js';
 import { onTouch } from './touch.js';
 import { wooded, orderBurn, torches } from './fire.js';
-import { idx, inside } from './map.js';
+import { idx, inside, rareOf } from './map.js';
+import { RARE, draw, discover, found } from './especiais.js';
 import { testar } from './testar.js';
 import { HALL, victors } from './hall.js';
 import { visible } from './stealth.js';
@@ -638,7 +639,17 @@ function onEvent(e) {
 }
 
 // ---------- partida ----------
-const newWorld = (seed) => enter(createWorld(seed));
+const newWorld = (seed) => enter(createWorld(seed, undefined, draw(seed, new Date())));
+// a ilha especial na tela e fora da névoa entra no dicionário
+function sight() {
+  const rare = rareOf(game.w.map);
+  if (!rare || found.has(rare.id)) return;
+  const spot = rare.spots.find(([x, y]) => { const [px, py] = r.toScreen(x, y); return px > 0 && py > 0 && px < innerWidth && py < innerHeight && (!game.fog || game.fog.known(x, y)); });
+  if (!spot) return;
+  discover(rare.id);
+  hud.toast(tr(`Ilha descoberta: ${RARE[rare.id].name}`, `Island discovered: ${RARE[rare.id].name}`), { x: spot[0], y: spot[1], color: '#f0c463' });
+  game.sound.play('levelup');
+}
 function enter(w) {
   game.w = w;
   actions.freeze(false);
@@ -655,7 +666,7 @@ function enter(w) {
   const home = townsOf(game.w, 0)[0];
   r.center(home.x, home.y);
 }
-testar(game, (w, mode) => { const fog = !!game.fog; enter(w); start(mode, fog); }, actions.look); // só para o teste: sai antes da main
+testar(game, (w, mode, fog = !!game.fog) => { enter(w); start(mode, fog); }, actions.look, hud.toast); // só para o teste: sai antes da main
 // veste o jogador com as cores do clã; true se mudou
 function dress(house) {
   if (house === CLANS[0].id) return false;
@@ -792,6 +803,7 @@ function frame(now) {
       game.sound.play('levelup');
       if (!STEPS[game.w.guide]) hud.toast(tr('Agora derrube os três clãs rivais', 'Now bring down the three rival clans'), { color: '#f0c463', life: 10000 });
     }
+    if (playing) sight();
     hud.update();
     pings = pings.filter((p) => p.until > now);
     r.drawMini(mini.getContext('2d'), pings, now / 1000);
