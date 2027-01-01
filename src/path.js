@@ -53,6 +53,15 @@ export function lineClear(map, region, x0, y0, x1, y1) {
   return true;
 }
 
+// Há um braço de mar entre os dois? Em baía e fiorde, quem está na outra margem é perto em linha reta e
+// longe a pé. Um canto de praia, de até 2 tiles de água, não conta
+export function overWater(map, a, b) {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 2);
+  let wet = 0;
+  for (let i = 1; i < n; i++) if (map.region[idx((a.x + ((b.x - a.x) * i) / n) | 0, (a.y + ((b.y - a.y) * i) / n) | 0)] === 0 && ++wet > 4) return true;
+  return false;
+}
+
 // Tiles da região em torno de um ponto, do mais perto ao mais longe
 export function spots(map, region, x, y, count) {
   const out = [];

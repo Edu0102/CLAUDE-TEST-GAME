@@ -4,7 +4,7 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-Nenhuma no momento.
+- **Formatos das ilhas** (01/01/2027): compridas, cintura, ferradura, fiorde, pequenas e uma grande com três cidades e dois recursos. Botão rosa "Testar ilhas", em `src/testar.js`, sai antes da main.
 
 ## Ideias para depois
 

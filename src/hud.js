@@ -2,6 +2,7 @@ import { CLANS, HOUSES, UNITS, LEVELS, FOCUS, SHIP_MAX, RESOURCES, MODES, STOCKS
 import { tr, num, LANG, LANGS } from './lang.js';
 import { maxHp, popCap, popUsed, fleetSize, seats, growable, moored, income, costOf, townIncome, growth, trainRate, townsOf, planTraining, train, recruit, cancelRecruit, setFocus } from './sim.js';
 import { SLOTS } from './partida.js';
+import { deposits } from './map.js';
 import { wars, relation, declareWar, propose, sendTribute, answer, foe, unsettled, sealed, truced, geld, GELD, TRIBUTE, SURPRISE, BETRAY } from './diplomacy.js';
 import { have, yieldOf, research, researchCost, missing, refuses, priceToBuy, priceToSell, buy, sell, answerTrade, locked } from './economy.js';
 import { barredDuel, challenge, replyDuel } from './holmgang.js';
@@ -195,7 +196,7 @@ export function createHud(game, actions) {
       <p data-why></p>
       ${[...isles].map(([region, towns]) => {
         const is = w.map.isles[region];
-        return `<h3>${img(RESOURCES[is.kind].icon)}${tr(`Ilha de ${RESOURCES[is.kind].name}`, `${RESOURCES[is.kind].name} island`)} ${stars(is.rich)}</h3>${towns.map((t) => `<div class="line"><button class="cmd" data-town="${t.id}" title="${FOCUS[t.focus].name}${tr('. Clique para ir até lá', '. Click to go there')}">${img(t.focus)}${t.name}</button><span class="queue">${t.queue.map((q, i) => `<button data-town="${t.id}" data-drop="${i}" title="${tr(`Cancelar ${UNITS[q.type].name} e receber a prata de volta`, `Cancel the ${UNITS[q.type].name} and get the silver back`)}">${img(q.type)}</button>`).join('')}</span><b data-share="${t.id}"></b></div>`).join('')}`;
+        return `<h3>${deposits(is).map(({ kind, rich }) => `${img(RESOURCES[kind].icon)}${tr(`Ilha de ${RESOURCES[kind].name}`, `${RESOURCES[kind].name} island`)} ${stars(rich)}`).join(' ')}</h3>${towns.map((t) => `<div class="line"><button class="cmd" data-town="${t.id}" title="${FOCUS[t.focus].name}${tr('. Clique para ir até lá', '. Click to go there')}">${img(t.focus)}${t.name}</button><span class="queue">${t.queue.map((q, i) => `<button data-town="${t.id}" data-drop="${i}" title="${tr(`Cancelar ${UNITS[q.type].name} e receber a prata de volta`, `Cancel the ${UNITS[q.type].name} and get the silver back`)}">${img(q.type)}</button>`).join('')}</span><b data-share="${t.id}"></b></div>`).join('')}`;
       }).join('')}`;
   }
 
@@ -309,9 +310,12 @@ export function createHud(game, actions) {
 
   const stars = (n) => '★'.repeat(n);
   function islePart(t) {
-    const is = game.w.map.isles[t.region], r = RESOURCES[is.kind], here = game.w.towns.filter((v) => v.region === t.region);
+    const here = game.w.towns.filter((v) => v.region === t.region);
     const have = here.filter((v) => v.owner === 0).length;
-    return `<span class="isle" aria-label="${r.name}" data-hint="${r.hint(is.rich)} ${tr('com todas as cidades da ilha', 'when you hold every town on the island')}">${img(r.icon)}${r.name} ${stars(is.rich)} <small>${have}/${here.length} ${tr('suas', 'yours')}</small></span>`;
+    return deposits(game.w.map.isles[t.region]).map(({ kind, rich }) => {
+      const r = RESOURCES[kind];
+      return `<span class="isle" aria-label="${r.name}" data-hint="${r.hint(rich)} ${tr('com todas as cidades da ilha', 'when you hold every town on the island')}">${img(r.icon)}${r.name} ${stars(rich)} <small>${have}/${here.length} ${tr('suas', 'yours')}</small></span>`;
+    }).join('');
   }
 
   function townPanel(t) {

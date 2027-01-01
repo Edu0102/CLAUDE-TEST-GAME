@@ -1,8 +1,8 @@
 import {
   DT, W, H, SAND, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, GUARD_SHARE, FOCUS, RESOURCES, MODES, RAGNAROK, sizeOf, spaceOf, fitting, RESEARCH, PORT,
 } from './config.js';
-import { makeMap, makeRng, idx, inside, nearestCoast } from './map.js';
-import { flowField, nextStep, lineClear, spots } from './path.js';
+import { makeMap, makeRng, idx, inside, nearestCoast, deposits } from './map.js';
+import { flowField, nextStep, lineClear, overWater, spots } from './path.js';
 import { lineup, lengthOf } from './formation.js';
 import { think } from './ai.js';
 import { tr } from './lang.js';
@@ -28,8 +28,8 @@ const REPAIR_DELAY = 8;
 const GUARD_RANGE = 4;
 const BOARD_WAIT = 40;
 
-export function createWorld(seed) {
-  const map = makeMap(seed);
+export function createWorld(seed, form) {
+  const map = makeMap(seed, form);
   const w = {
     seed, map, rng: makeRng(seed ^ 0x5eed), time: 0, nextId: 1, units: [], arrows: [], events: [],
     fields: new Map(), winner: null,
@@ -77,7 +77,7 @@ function updateBonus(w) {
     for (const is of w.map.isles) {
       if (!is) continue;
       const here = w.towns.filter((t) => t.region === is.region);
-      c.bonus[is.kind] += (is.rich * here.filter((t) => t.owner === o).length) / here.length;
+      for (const { kind, rich } of deposits(is)) c.bonus[kind] += (rich * here.filter((t) => t.owner === o).length) / here.length;
     }
   });
 }
@@ -630,7 +630,7 @@ function act(w, u) {
     u.scan = w.time + 0.35;
     // sem ordem, navio não persegue; tropas ficam perto do posto
     const reach = (e, d) => d <= s.range || (e.region === u.region && u.region > 0
-      && (o || Math.hypot(e.x - u.home.x, e.y - u.home.y) < AGGRO + 2) && (o || !built(e)));
+      && (o || Math.hypot(e.x - u.home.x, e.y - u.home.y) < AGGRO + 2) && (o || !built(e)) && !overWater(w.map, u, e));
     return (u.target = nearestEnemy(w, u, far, reach));
   };
 

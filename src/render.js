@@ -1,6 +1,6 @@
 import { visible } from './stealth.js';
 import { TILE, W, H, FOREST, ROCK, DEEP, SHALLOW, SAND, UNITS, RESOURCES, clanOf, spaceOf } from './config.js';
-import { hash2, idx } from './map.js';
+import { hash2, idx, deposits } from './map.js';
 import { maxHp, seats } from './sim.js';
 import { settings } from './settings.js';
 import { relation } from './diplomacy.js';
@@ -153,7 +153,7 @@ export function createRenderer(canvas, overlay) {
   const seen = (x, y, m = 2) => x * TILE > view.x - m * TILE && y * TILE > view.y - m * TILE && x * TILE < view.x + view.w + m * TILE && y * TILE < view.y + view.h + m * TILE;
 
   // com névoa, só entra na tela o que o jogador enxerga ou lembra
-  const isles = () => world.map.isles.filter((i) => i && (!fog || fog.known(i.site.x + 1, i.site.y + 1)));
+  const isles = () => world.map.isles.filter(Boolean).flatMap(deposits).filter(({ site }) => !fog || fog.known(site.x + 1, site.y + 1));
   const towns = () => (fog ? world.towns.map(fog.look).filter(Boolean) : world.towns);
   // a base aparece sempre; a torre, como o clã a conhece
   const towers = () => (fog ? world.towers.map((t) => fog.look(t) ?? { ...t, level: 0, hp: 0, work: 0, altar: false, real: t }) : world.towers);
@@ -191,7 +191,7 @@ export function createRenderer(canvas, overlay) {
     wet = gust = soak = 0;
     scenery = Array.from({ length: H }, () => []);
     for (const m of art.buildMountains(w.map)) scenery[Math.floor(m.y / TILE)].push(m);
-    for (const { site, kind, rich } of w.map.isles.filter(Boolean)) scenery[site.y + 1].push({ s: art.resourceSprite(kind, rich), site: [kind, rich], x: site.x * TILE, y: site.y * TILE, z: (site.y + 2) * TILE - 2 });
+    for (const { site, kind, rich } of w.map.isles.filter(Boolean).flatMap(deposits)) scenery[site.y + 1].push({ s: art.resourceSprite(kind, rich), site: [kind, rich], x: site.x * TILE, y: site.y * TILE, z: (site.y + 2) * TILE - 2 });
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (w.map.tiles[idx(x, y)] !== FOREST) continue;
       const jx = Math.round((hash2(x, y, 11) - 0.5) * 7), jy = Math.round((hash2(x, y, 12) - 0.5) * 6);

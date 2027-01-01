@@ -8,7 +8,7 @@ import { nameOf } from '../src/veterans.js';
 
 // jarl do jogador e dois lanceiros junto da capital, ninguém mais e nenhum rival pensando
 function camp() {
-  const w = createWorld(3), t = townsOf(w, 0)[0], j = jarlOf(w, 0);
+  const w = createWorld(1), t = townsOf(w, 0)[0], j = jarlOf(w, 0);
   for (const c of w.clans) c.style = undefined;
   w.units = [j];
   Object.assign(w.rel[0][1], { state: 'war', warAt: null });

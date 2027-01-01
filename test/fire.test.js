@@ -6,7 +6,7 @@ import { towersOf, TOWERS } from '../src/towers.js';
 
 // mundo parado, sem rivais pensando, tropas nem mudança de tempo; a cidade 1 é o alvo
 function world(type = 'clear') {
-  const w = createWorld(1);
+  const w = createWorld(2);
   for (const c of w.clans) c.style = undefined;
   w.units = [];
   w.weather = { type, until: Infinity };

@@ -5,7 +5,7 @@ import { build, towersOf, TOWERS } from '../src/towers.js';
 import { makeMap, idx } from '../src/map.js';
 
 // mundo parado: sem rivais pensando nem tropas
-function calm(seed = 1) {
+function calm(seed = 3) {
   const w = createWorld(seed);
   for (const c of w.clans) c.style = undefined;
   w.units = [];
