@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, spawn, tick, townsOf, orderAttack, orderMove, recruit, income } from '../src/sim.js';
 import { CAMP, campOf, campSpot, pitch, gather, gathers, islet, held } from '../src/camp.js';
+import { SAND } from '../src/config.js';
 import { yieldOf } from '../src/economy.js';
 import { ignite } from '../src/fire.js';
 import { createFog } from '../src/fog.js';
@@ -159,12 +160,12 @@ test('rivais disputam as ilhotas e acampam sozinhos', () => {
 
 test('numa ilhota, o acampamento não fica com o pé na água', () => {
   for (const seed of [1, 2, 3, 4, 5, 6]) {
-    const w = createWorld(seed), { region } = w.map;
+    const w = createWorld(seed), { region, tiles } = w.map;
     for (let y = 2; y < 108; y += 2) for (let x = 2; x < 140; x += 2) {
       const r = region[y * 144 + x];
-      if (r < 0 || !islet(w, r)) continue;
+      if (r <= 0 || !islet(w, r)) continue;
       const [a, b] = campSpot(w, 0, r, x, y);
-      for (const i of [-1, 0, 1, 2]) for (const j of [0, 1, 2]) assert.ok(region[(b + j) * 144 + a + i] >= 0, `semente ${seed}: ${a}, ${b}`);
+      for (const i of [-1, 0, 1, 2]) for (const j of [0, 1, 2]) assert.ok(tiles[(b + j) * 144 + a + i] >= SAND, `semente ${seed}: ${a}, ${b}`);
     }
   }
 });

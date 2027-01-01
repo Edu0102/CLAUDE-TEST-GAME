@@ -609,12 +609,10 @@ export function altarSprite(owner, frame = 0) {
 
 // ---------------------------------------------------------------- acampamento de guerra
 // built false: o monte de varas e pano, de onde a tenda sobe
-export const campLook = { now: 'tenda' }; // só para o teste: troca o desenho no botão rosa
-export const CAMPS = { tenda: tentCamp, bando: bandCamp, casco: hullCamp };
-export function campSprite(owner, frame = 0, built = true, look = campLook.now) {
-  return memo(`camp${owner},${built && frame},${built && look}`, () => {
+export function campSprite(owner, frame = 0, built = true) {
+  return memo(`camp${owner},${built && frame}`, () => {
     const b = new Pix(64, 64), X = 32, F = 50, c = clanRamp(owner);
-    if (built) CAMPS[look](b, c, X, F, frame); else bundle(b, c, X, F);
+    if (built) tentCamp(b, c, X, F, frame); else bundle(b, c, X, F);
     b.outline();
     b.under(() => trodden(b, X, F));
     b.under(() => b.ell(X + 2, F - 1, 23, 7, SHADOW));
@@ -662,30 +660,6 @@ function tentCamp(b, c, X, F, f) {
   for (const [x, y] of [[X + 27, F - 3], [X + 4, F + 3]]) { b.line(x, y, x - 3, y - 5, CREAM[2]); b.rect(x, y - 2, 1, 3, WOOD[4]); }
   shield(b, X + 11, F - 8, 4, c);
   campfire(b, X - 11, F + 7, f);
-}
-function bandCamp(b, c, X, F, f) {
-  flag(b, X + 1, F - 44, 30, c, 11, 8, f);
-  const small = (x, y, r) => b.over((t) => {
-    for (let j = 0; j <= 20; j++) { const w = Math.round((j / 20) * 11); for (let d = -w; d <= w; d++) t.set(x + d, y - 20 + j, Math.abs(d) < w * 0.34 && j > 7 ? WOOD[0] : ((Math.floor(((d / (w || 1)) + 1) * 3.5) + r) % 2 ? c[d < 0 ? 3 : 1] : CREAM[d < 0 ? 4 : 2])); }
-    t.line(x - 2, y - 24, x + 1, y - 19, WOOD[4]); t.line(x + 2, y - 24, x - 1, y - 19, WOOD[3]);
-  });
-  small(X - 13, F - 5, 0); small(X + 15, F - 5, 1);
-  // lanças ensarilhadas
-  for (const [x, e] of [[-4, 3], [1, 0], [5, -3]]) { b.line(X + x, F - 2, X + 1 - e * 0.4, F - 22, WOOD[4]); b.rect(X + 1 - e * 0.4 - (e ? Math.sign(e) : 0), F - 25, 1, 4, STEEL[4]); }
-  shield(b, X - 21, F + 1, 3.4, c); shield(b, X + 23, F + 1, 3.4, CREAM, c);
-  campfire(b, X + 1, F + 6, f);
-}
-// drakkar virado de borco sobre estacas: o casco é o telhado
-function hullCamp(b, c, X, F, f) {
-  for (const x of [X - 17, X - 6, X + 6, X + 17]) { b.rect(x, F - 13, 2, 14, WOOD[3]); b.rect(x + 1, F - 13, 1, 14, WOOD[1]); }
-  b.rect(X - 15, F - 13, 31, 11, WOOD[0]);
-  cloth(b, [X - 16, F - 13], [X - 6, F - 13], [X - 6, F], [X - 17, F], c, 3); cloth(b, [X + 7, F - 13], [X + 17, F - 13], [X + 18, F], [X + 7, F], c, 3);
-  b.over((t) => { for (let x = -25; x <= 25; x++) { const h = Math.round(17 * Math.sqrt(1 - (x / 25.5) ** 2)); t.rect(X + x, F - 12 - h, 1, h + 1, (i, y) => WOOD[clamp([3, 2, 2, 1][(y - F + 60) % 4] + (y < F - 20 ? 1 : 0) - (x > 12 ? 1 : 0) + (rnd(i / 6, y / 4) > 0.75 ? 1 : 0), 0, 4)]); } });
-  b.over((t) => { t.rect(X - 21, F - 29, 43, 2, WOOD[4]); t.rect(X - 21, F - 28, 43, 1, WOOD[2]); });
-  for (const x of [-15, -5, 5, 15]) shield(b, X + x, F - 13, 3.6, x % 2 && (x + 15) % 20 ? c : CREAM, x % 2 && (x + 15) % 20 ? CREAM : c);
-  dragon(b, X + 23, F - 22, 1, GOLD); dragon(b, X - 28, F - 22, -1, GOLD);
-  flag(b, X - 2, F - 44, 15, c, 10, 7, f);
-  campfire(b, X, F + 6, f);
 }
 
 // ---------------------------------------------------------------- casas e lotes
