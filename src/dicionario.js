@@ -2,6 +2,7 @@
 import { UNITS, HIRES, BONUS, sizeOf, LEVELS, FOCUS, RESOURCES, RESEARCH, GOODS, BASIC, techTop, HOUSES, POP_MAX, SHIP_MAX, RAGNAROK } from './config.js';
 import { TOWERS, ALTAR } from './towers.js';
 import { HALL } from './hall.js';
+import { CAMP } from './camp.js';
 import { JARL } from './jarl.js';
 import { DUEL } from './holmgang.js';
 import { RITES, FAITH, REST } from './rituals.js';
@@ -79,6 +80,10 @@ export const CHAPTERS = [
       {
         altar: true, name: 'Altar', text: tr('Rende Fé para os rituais. Ocupa um lugar de torre, um por clã. Se cair, metade da Fé se perde.', 'Yields Faith for rituals. Takes a tower spot, one per clan. If it falls, half of the Faith is lost.'),
         stats: [[tr('Custo', 'Cost'), cost(ALTAR.cost)], [tr('Obra', 'Build time'), `${ALTAR.time} s`], [tr('Vida', 'Health'), num(ALTAR.hp)]],
+      },
+      {
+        camp: true, name: tr('Acampamento de guerra', 'War camp'), text: tr(`Tropas que somem ${CAMP.crew} espaços o erguem em ilha sem cidade do clã, a ${CAMP.away} tiles de cidades e torres de outros clãs e a ${CAMP.free} de aldeias livres. Um por clã: o novo desmonta o antigo. Cura ${pct(CAMP.heal)} da vida por segundo a até ${CAMP.reach} tiles e pode receber os recrutas. Em ilhota sem cidade, quem acampa fica com o recurso. Inimigos o derrubam, também com fogo.`, `Troops worth ${CAMP.crew} spaces raise it on an island where the clan has no town, ${CAMP.away} tiles from towns and towers of other clans and ${CAMP.free} from free villages. One per clan: a new one takes down the old one. Heals ${pct(CAMP.heal)} of health per second within ${CAMP.reach} tiles and can receive recruits. On an islet with no town, whoever camps there gets the resource. Enemies can tear it down, with fire too.`),
+        stats: [[tr('Custo', 'Cost'), cost(CAMP.cost)], [tr('Obra', 'Build time'), `${CAMP.time} s`], [tr('Vida', 'Health'), num(CAMP.hp)], [tr('Visão', 'Sight'), num(CAMP.sight)]],
       },
       { icon: 'home', name: tr('Casas', 'Houses'), text: tr('Surgem em volta da cidade conforme ela cresce. Guardam prata que os inimigos podem pilhar.', 'Appear around a town as it grows. They hold silver that enemies can plunder.'), stats: [[tr('Vida', 'Health'), num(PLUNDER.hp)], [tr('Reconstrução', 'Rebuild time'), tr(`${PLUNDER.rebuild} s de paz`, `${PLUNDER.rebuild} s of peace`)]] },
     ],

@@ -12,16 +12,25 @@ test('mesma semente gera o mesmo mapa', () => {
 function check(seed, form) {
   const m = makeMap(seed, form);
   const n = m.islands.length;
-  assert.ok(n >= 6 && n <= 9, `${n} ilhas, semente ${seed}`);
+  const islets = m.islands.filter((i) => i.form === 'ilhota');
+  assert.ok(n - islets.length >= 6 && n - islets.length <= 9, `${n} ilhas, semente ${seed}`);
   assert.equal(m.coast.length - 1, n, `ilhas grudadas, semente ${seed}`);
   assert.ok(unfairness(m.islands).every((d) => d <= 10), `começo injusto, semente ${seed}: ${unfairness(m.islands)}`);
+  // ilhotas: nenhuma ou duas, sem cidade, com um recurso de uma estrela e a mais próxima a distância parecida para os quatro clãs
+  assert.ok([0, 2].includes(islets.length));
+  const sea = (a, b) => Math.min(...a.lobes.flatMap((p) => b.lobes.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) - p[2] - q[2])));
+  const reach = m.islands.filter((i) => i.owner >= 0).map((h) => Math.min(...islets.map((i) => sea(h, i))));
+  if (islets.length) assert.ok(Math.max(...reach) - Math.min(...reach) <= 15, `ilhotas injustas, semente ${seed}: ${reach}`);
+  const bare = m.isles.filter((i) => i && !m.towns.some((t) => t.region === i.region));
+  assert.equal(bare.length, islets.length);
+  assert.ok(bare.every((i) => i.rich === 1 && !i.more.length));
   assert.equal(new Set(m.towns.map((t) => t.name)).size, m.towns.length, `nomes, semente ${seed}`);
   assert.ok(m.towns.every((t) => t.name), `cidade sem nome, semente ${seed}`);
   const d0 = m.towns[0].dock;
-  const sea = flowField(m, 0, [[d0.wx, d0.wy]]);
+  const water = flowField(m, 0, [[d0.wx, d0.wy]]);
   for (const t of m.towns) {
     assert.ok(t.region > 0 && t.dock, `porto de ${t.name}, semente ${seed}`);
-    assert.notEqual(sea[idx(t.dock.wx, t.dock.wy)], FAR, `mar até ${t.name}, semente ${seed}`);
+    assert.notEqual(water[idx(t.dock.wx, t.dock.wy)], FAR, `mar até ${t.name}, semente ${seed}`);
     const land = flowField(m, t.region, [[t.x, t.y + 2]]);
     assert.notEqual(land[idx(t.dock.lx, t.dock.ly)], FAR, `terra até o porto de ${t.name}, semente ${seed}`);
     assert.ok(t.plots.length >= 5, `lotes de ${t.name}: ${t.plots.length}, semente ${seed}`);
@@ -44,7 +53,7 @@ function check(seed, form) {
   return m;
 }
 
-test('todo mapa é jogável e justo: 6 a 9 ilhas separadas, portos ligados pelo mar', () => {
+test('todo mapa é jogável e justo: 6 a 9 ilhas com cidade e até duas ilhotas, separadas, portos ligados pelo mar', () => {
   const counts = new Set(), forms = new Set();
   for (let seed = 1; seed <= 60; seed++) { const m = check(seed); counts.add(m.islands.length); for (const i of m.islands) forms.add(i.form); }
   assert.ok(counts.size >= 3, 'número de ilhas varia');
@@ -52,7 +61,7 @@ test('todo mapa é jogável e justo: 6 a 9 ilhas separadas, portos ligados pelo 
 });
 
 test('cada formato, sozinho, também dá mapas jogáveis', () => {
-  for (const form of Object.keys(SHAPES).filter((f) => f !== 'grande')) for (let seed = 1; seed <= 8; seed++) check(seed, form);
+  for (const form of Object.keys(SHAPES).filter((f) => f !== 'grande' && f !== 'ilhota')) for (let seed = 1; seed <= 8; seed++) check(seed, form);
 });
 
 test('quem está na outra margem do fiorde fica longe, e quem está ao lado, não', () => {

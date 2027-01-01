@@ -209,6 +209,7 @@ O tempo abre por 80 a 150 segundos entre uma chuva ou ventania e outra, que dura
 | Encadear ordens | `Shift` + botão direito |
 | Pausar o jogo e dar ordens, ou voltar | `P` |
 | Traçar a formação das tropas selecionadas | `D` e arrastar |
+| Acampar em ilha sem cidade sua | `K` |
 | Parar | `S` |
 | Ligar ou desligar as flechas incendiárias dos arqueiros e da Guarda Skadi selecionados | `I` |
 | Queimar a mata, com o Fogo ligado | `A` e clique em uma árvore |
@@ -280,11 +281,21 @@ A pasta `android/` é um projeto do Android Studio: abra essa pasta, espere a si
 
 O painel `T` divide um pedido entre todas as suas cidades: peso 3 para foco Militar, 2 para Defesa e 1 para Economia. O que não cabe na fila de uma cidade (10 tropas) passa para as outras, na mesma ordem.
 
+## Acampamento de guerra
+
+Tropas que somem 4 espaços, em uma ilha onde você não tem cidade, erguem um acampamento com `K` (ou **Acampar** no painel): 80 de prata, 20 de madeira e 12 s com elas paradas ao lado. Ele tem 200 de vida, enxerga 10 tiles na névoa e cura 2% da vida por segundo de quem está a até 8 tiles, 8 s depois do último golpe que a tropa levou.
+
+- Fica a 12 tiles ou mais de cidades e torres de outros clãs e a 8 de aldeias livres. Em ilha com cidade de clã, só se vocês estiverem em guerra.
+- Um por clã: erguer outro desmonta o antigo.
+- **Reunir aqui**, no painel dele, manda para lá os recrutas de todas as cidades, de drakkar se preciso. Eles partem juntos, com 12 espaços ou depois de 15 s. O botão direito nele, com uma cidade selecionada, vale só para ela.
+- Quase todo mapa tem duas **ilhotas** sem cidade, com um recurso de 1 estrela. Quem acampa fica com o recurso, e cada ilhota aceita um clã por vez.
+- Inimigos o derrubam, e flechas incendiárias o acendem. Os rivais também disputam as ilhotas e acampam perto do inimigo quando perdem força.
+
 ## Ilhas e recursos
 
 Cada ilha tem um recurso, com riqueza de 1 a 3 estrelas; a grande, com três cidades, tem dois. Ter cidades nela dá o bônus ao clã inteiro, sozinho: Ferro (dano), Madeira (drakkars), Terra fértil (crescimento e tropas) ou Prata (renda). A maior ilha livre é a mais rica e a mais guardada.
 
-O arquipélago muda a cada partida: de 6 a 9 ilhas, com formatos, tamanhos e posições diferentes: redondas, compridas, de cintura estreita, ferraduras, fiordes e, em alguns mapas, uma ilha grande. Os quatro clãs começam em ilhas da mesma forma, tamanho e riqueza, a distâncias parecidas dos rivais, da ilha livre mais próxima e da mais rica. Para repetir um mapa, abra o jogo com `?seed=5` (ou outro número) no endereço.
+O arquipélago muda a cada partida: de 6 a 9 ilhas com cidade e, quase sempre, duas ilhotas sem nenhuma, com formatos, tamanhos e posições diferentes: redondas, compridas, de cintura estreita, ferraduras, fiordes e, em alguns mapas, uma ilha grande. Os quatro clãs começam em ilhas da mesma forma, tamanho e riqueza, a distâncias parecidas dos rivais, da ilha livre mais próxima e da mais rica. Para repetir um mapa, abra o jogo com `?seed=5` (ou outro número) no endereço.
 
 Ferro, madeira e comida também enchem um estoque. As roças, os lenhadores e a mini mina em volta das cidades dão uma produção básica de cada um: 3 por minuto com a primeira cidade e mais 1,5 por cidade extra. A ilha do recurso soma a isso de 15 (1 estrela) a 45 por minuto quando é toda sua. No painel `X` você gasta esse estoque em sete pesquisas de três níveis (treinamento, dano, cidades, velocidade e tamanho dos drakkars, limite de tropas e crescimento) e em três que liberam tropas, e troca recursos com os outros clãs. O preço sobe quando falta estoque ao vendedor e quando ele não gosta de você. Não há comércio com quem está em guerra com você ou odeia você. Os rivais pesquisam, trocam entre si e às vezes propõem comprar de você.
 
@@ -343,7 +354,7 @@ Cada tema é um par de arquivos em `src/themes/`: o `.js` desenha as molduras e 
 |---|---|
 | `config.js` | Números do jogo: tropas, cidades, focos |
 | `map.js`, `path.js` | Ilhas e rotas |
-| `sim.js`, `formation.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `fire.js`, `rituals.js`, `ai.js` | Regras, formações, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres, fogo, rituais e clãs de IA, sem depender do navegador |
+| `sim.js`, `formation.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `camp.js`, `fire.js`, `rituals.js`, `ai.js` | Regras, formações, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres, acampamento, fogo, rituais e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
 | `mascote-viking.js` | Mascote da tela de vitória |
 | `fog.js` | O que o jogador enxerga com a névoa |

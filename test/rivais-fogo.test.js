@@ -12,7 +12,7 @@ const { FIRE, ignite, kindleTree } = fire;
 
 // ilha do rival 1, em guerra com o clã 0, só com as árvores pedidas: distâncias à direita e abaixo de um canto livre, longe da cidade
 function world(trees = [[0, 0]], type = 'clear') {
-  const w = createWorld(5);
+  const w = createWorld(7);
   for (const c of w.clans) c.style = undefined;
   w.units = [];
   w.folk = [];

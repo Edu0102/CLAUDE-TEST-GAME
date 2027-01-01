@@ -18,6 +18,7 @@ import { idx, inside } from './map.js';
 import { HALL, victors } from './hall.js';
 import { visible } from './stealth.js';
 import { foe, relation, sealed, GELD } from './diplomacy.js';
+import { pitch, campOf, gather, gatherFrom } from './camp.js';
 import { RITES, barred, cast, altarOf } from './rituals.js';
 import { STEPS, advance } from './guide.js';
 import { JARL, jarlOf, heirIn, enthrone } from './jarl.js';
@@ -53,6 +54,15 @@ const actions = {
     canvas.classList.add('attack');
     hud.toast(tr(`Pilhar: ${game.touch ? 'toque' : 'clique'} na cidade inimiga${game.touch ? '' : '. Botão direito cancela'}`, `Plunder: ${game.touch ? 'tap' : 'click'} the enemy town${game.touch ? '' : '. Right-click cancels'}`), { life: 4000 });
   },
+  camp() {
+    const no = pitch(game.w, troopsSel());
+    if (no) return hud.say(no);
+    const { x, y } = campOf(game.w, 0);
+    r.mark(x, y, '#a9f08a');
+    game.sound.play('build');
+    hud.update();
+  },
+  gather() { game.sound.play(gather(game.w, 0) ? 'order' : 'select'); hud.update(); },
   // com uma cidade selecionada, o próximo toque marca o ponto de encontro
   rally() { game.attack = true; canvas.classList.add('attack'); },
   chain() { game.chain = !game.chain; hud.update(); },
@@ -173,7 +183,7 @@ const actions = {
     newWorld(anySeed());
     title();
   },
-  idleTroops: () => own().filter((u) => u.type !== 'ship' && !u.order && !u.target && !townsOf(game.w, 0).some((t) => Math.hypot(t.x - u.x, t.y - u.y) < 12)),
+  idleTroops: () => own().filter((u) => u.type !== 'ship' && !u.order && !u.target && ![...townsOf(game.w, 0), campOf(game.w, 0)].some((t) => t && Math.hypot(t.x - u.x, t.y - u.y) < 12)),
   idle() {
     const list = actions.idleTroops();
     if (!list.length) return;
@@ -212,7 +222,8 @@ function pick(x, y, prefer, folk = false) {
   if (best && near) return best;
   // base vazia só interessa ao dono da cidade
   const tower = game.w.towers.find((t) => { const s = game.fog ? game.fog.look(t) : t; return s && (s.hp > 0 || t.owner === 0) && Math.abs(t.x - x) < 1.2 && y > t.y - (s.hp > 0 ? 3.4 : 1.2) && y < t.y + 1.2; });
-  return tower ?? game.w.towns.find((t) => (!game.fog || game.fog.look(t)) && Math.abs(t.x - x) < 1.7 && y > t.y - 2.8 && y < t.y + 1.7) ?? best;
+  const camp = (game.fog ? game.fog.camps() : game.w.camps).find((c) => Math.abs(c.x - x) < 1.6 && y > c.y - 2 && y < c.y + 1.2);
+  return tower ?? camp?.real ?? camp ?? game.w.towns.find((t) => (!game.fog || game.fog.look(t)) && Math.abs(t.x - x) < 1.7 && y > t.y - 2.8 && y < t.y + 1.7) ?? best;
 }
 
 const BOUND = tr('Tropas que vão embarcar não recebem outro passo', 'Troops about to board cannot take another step');
@@ -221,7 +232,8 @@ function command(x, y, queue, attack) {
   const town = game.sel[0]?.kind === 'town' ? game.sel[0] : null;
   if (town) {
     if (town.owner !== 0) return;
-    town.rally = { x, y };
+    const camp = pick(x, y, () => false);
+    if (camp?.kind === 'camp' && camp.owner === 0) gatherFrom(town, camp); else town.rally = { x, y };
     r.mark(x, y, '#fff0b8');
     sound.play('order');
     return;
@@ -355,7 +367,7 @@ function pickSelect(t, stamp, keep = [], add = false) {
   if (t?.kind === 'unit' && t.owner === 0) {
     if (twice) actions.select([...new Set([...keep, ...own().filter((u) => u.type === t.type && r.seen(u.x, u.y, 0))])]);
     else actions.select(keep.includes(t) ? keep.filter((u) => u !== t) : [...keep, t]);
-  } else if (t?.kind === 'town' || t?.kind === 'tower') actions.select([t]);
+  } else if (t?.kind === 'town' || t?.kind === 'tower' || t?.kind === 'camp') actions.select([t]);
   else if (!add) actions.select([]);
 }
 canvas.addEventListener('pointerup', (e) => {
@@ -451,6 +463,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyS') actions.stop();
   else if (e.code === 'KeyI') actions.torch();
   else if (e.code === 'KeyL') actions.raid();
+  else if (e.code === 'KeyK') actions.camp();
   else if (e.code === 'KeyG') actions.recall();
   else if (e.code === 'KeyT') actions.view('train');
   else if (e.code === 'KeyC') actions.view('clans');
@@ -522,19 +535,19 @@ function onEvent(e) {
     if (e.from.fire || (e.target.owner !== 0 && e.from.owner !== 0)) return;
     battle = w.time;
     if (e.target.owner !== 0) return;
-    const town = e.target.kind === 'hut' ? e.target.town : e.target.kind === 'town' || e.target.kind === 'tower' ? e.target : null;
+    const town = e.target.kind === 'hut' ? e.target.town : ['town', 'tower', 'camp'].includes(e.target.kind) ? e.target : null;
     const slot = town?.id ?? (e.target.kind === 'folk' ? 'folk' : 'troops');
     const quietFor = w.time - (lastHurt[slot] ?? -99);
     lastHurt[slot] = w.time;
     if (quietFor < 15 || (near && !town)) return;
-    alertAtPlace(town ? (town.kind === 'tower' ? tr(`${town.altar ? 'Altar' : 'Torre'} de ${town.town.name} sob ataque`, `${town.town.name} ${town.altar ? 'altar' : 'tower'} under attack`) : tr(`${town.name} está sob ataque`, `${town.name} is under attack`)) : e.target.kind === 'folk' ? tr(`Cidadãos de ${e.target.town.name} sob ataque`, `Citizens of ${e.target.town.name} under attack`) : e.target.type === 'ship' ? tr('Drakkar sob ataque', 'Longship under attack') : tr('Tropas sob ataque', 'Troops under attack'), e.x, e.y, '#ff5b45');
+    alertAtPlace(town ? (town.kind === 'camp' ? tr('Seu acampamento de guerra está sob ataque', 'Your war camp is under attack') : town.kind === 'tower' ? tr(`${town.altar ? 'Altar' : 'Torre'} de ${town.town.name} sob ataque`, `${town.town.name} ${town.altar ? 'altar' : 'tower'} under attack`) : tr(`${town.name} está sob ataque`, `${town.name} is under attack`)) : e.target.kind === 'folk' ? tr(`Cidadãos de ${e.target.town.name} sob ataque`, `Citizens of ${e.target.town.name} under attack`) : e.target.type === 'ship' ? tr('Drakkar sob ataque', 'Longship under attack') : tr('Tropas sob ataque', 'Troops under attack'), e.x, e.y, '#ff5b45');
     sound.play('horn');
   } else if (e.type === 'blaze') {
     local('blaze', 0.8);
     const t = e.target, slot = 'fogo' + t.id, quietFor = w.time - (lastHurt[slot] ?? -99);
     if (t.owner !== 0 || quietFor < 15) return;
     lastHurt[slot] = w.time;
-    alertAtPlace(t.type === 'ship' ? tr(`Drakkar em chamas: ${t.cargo.length ? 'as tropas a bordo apagam o fogo, mas se queimam' : 'sem tropas a bordo, o fogo dura mais'}`, `Longship on fire: ${t.cargo.length ? 'the troops aboard put it out but get burned' : 'with no troops aboard, it burns longer'}`) : tr(`${t.kind === 'town' ? t.name : `${t.altar ? 'Altar' : 'Torre'} de ${t.town.name}`} em chamas: leve tropas para apagar`, `${t.kind === 'town' ? t.name : `${t.town.name} ${t.altar ? 'altar' : 'tower'}`} on fire: bring troops to put it out`), e.x, e.y, '#ff9a3d');
+    alertAtPlace(t.type === 'ship' ? tr(`Drakkar em chamas: ${t.cargo.length ? 'as tropas a bordo apagam o fogo, mas se queimam' : 'sem tropas a bordo, o fogo dura mais'}`, `Longship on fire: ${t.cargo.length ? 'the troops aboard put it out but get burned' : 'with no troops aboard, it burns longer'}`) : t.kind === 'camp' ? tr('Acampamento de guerra em chamas: leve tropas para apagar', 'War camp on fire: bring troops to put it out') : tr(`${t.kind === 'town' ? t.name : `${t.altar ? 'Altar' : 'Torre'} de ${t.town.name}`} em chamas: leve tropas para apagar`, `${t.kind === 'town' ? t.name : `${t.town.name} ${t.altar ? 'altar' : 'tower'}`} on fire: bring troops to put it out`), e.x, e.y, '#ff9a3d');
   } else if (e.type === 'panic') {
     local('blaze', 0.4);
     if (e.unit.owner !== 0 || w.time - (lastHurt.panic ?? -99) < 15) return;
@@ -546,6 +559,12 @@ function onEvent(e) {
   } else if (e.type === 'tower' && e.tower.owner === 0) {
     hud.toast(e.tower.altar ? tr(`Altar de ${e.tower.town.name} pronto: a Fé começa a crescer`, `${e.tower.town.name} altar finished: Faith starts to grow`) : tr(`Torre de ${e.tower.town.name} pronta: nível ${e.tower.level}`, `${e.tower.town.name} tower finished: level ${e.tower.level}`), { x: e.x, y: e.y, color: '#f0c463' });
     sound.play('levelup');
+  } else if (e.type === 'camp') {
+    const { owner } = e.camp;
+    if (owner === 0 && e.now === 'up') { hud.toast(tr('Acampamento de guerra pronto: as tropas se curam em volta dele', 'War camp ready: troops heal around it'), { x: e.x, y: e.y, color: '#f0c463' }); sound.play('levelup'); }
+    else if (owner === 0) { alertAtPlace(tr('Seu acampamento de guerra foi destruído', 'Your war camp was destroyed'), e.x, e.y, '#ff5b45'); sound.play('lost'); }
+    else if (e.by === 0) { hud.toast(tr(`Acampamento de guerra do ${clanOf(owner).name} destruído`, `${clanOf(owner).name} war camp destroyed`), { x: e.x, y: e.y, color: clanOf(owner).color }); sound.play('capture'); }
+    else local(e.now === 'up' ? 'build' : 'death', 0.7);
   } else if (e.type === 'razed') {
     if (e.tower.owner === 0 && e.by !== 0) alertAtPlace(e.altar ? tr(`Altar de ${e.tower.town.name} destruído: metade da Fé se foi`, `${e.tower.town.name} altar destroyed: half of your Faith is gone`) : tr(`Torre de ${e.tower.town.name} destruída`, `${e.tower.town.name} tower destroyed`), e.x, e.y, '#ff5b45');
     local('death', 1);

@@ -5,7 +5,7 @@ import { createWorld, tick, spawn, orderAttack, townsOf } from '../src/sim.js';
 
 // duas ilhas vizinhas: o par de praias mais próximo entre elas
 function shores() {
-  const w = createWorld(3);
+  const w = createWorld(7);
   for (const c of w.clans) c.style = null;
   w.units = [];
   for (const r of w.rel.flat()) if (r) r.state = 'war';
