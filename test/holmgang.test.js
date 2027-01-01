@@ -99,6 +99,7 @@ test('recusar custa honra, menos ao dono do Salão; no Ragnarök leva um quarto 
   assert.equal(w.clans[0].stock.iron, 40);
   const h = war();
   townsOf(h, 1)[0].hall = { work: 0, hold: HALL.hold };
+  h.doom = true;
   ask(h);
   assert.equal(h.clans[0].honor, 50);
   const r = war();
@@ -129,14 +130,14 @@ test('sem resposta é recusa, no Ragnarök definitivo também; sem o jarl ou com
   assert.equal(p.offers.length, 0);
 });
 
-test('o rival recusa com 1,5 vez a força ou se a trégua ajudaria o dono do Salão', () => {
+test('o rival recusa com 1,5 vez a força, e fora do Ragnarök ninguém duela com o dono do Salão', () => {
   const w = war();
   army(w, 1, 30);
   challenge(w, 0, 1);
   assert.ok(!w.duel && w.clans[1].honor === 50 - DUEL.refuse);
   const h = war();
   townsOf(h, 0)[0].hall = { work: 0, hold: HALL.hold };
-  challenge(h, 0, 1);
+  for (const [a, b] of [[0, 1], [1, 0]]) assert.match(challenge(h, a, b), /Não há trégua/);
   assert.ok(!h.duel && h.clans[1].honor === 50);
 });
 

@@ -23,6 +23,7 @@ const STYLES = {
 const WEARY = 0.35; // fração de vida em que uma tropa experiente recua
 const GUARDED = 0.6; // e a do jarl, que vale pelo bando inteiro
 const HALL_ARMY = 25; // espaços de tropas para começar a juntar prata para o Grande Salão
+const HALL_ODDS = 0.7; // parte da força somada dos outros clãs que dá coragem de desafiar todos
 const TIDE = 60; // segundos entre um ataque conjunto ao Grande Salão e o próximo
 const HALL_PULL = 200; // o Grande Salão inimigo vem antes de qualquer outro alvo
 const GRACE = 360; // segundos sem desembarcar na ilha natal dos outros
@@ -44,8 +45,8 @@ export function think(w, me) {
 
 
   const raids = towns.map((t) => [t, foes.filter((f) => f.owner !== NEUTRAL && dist(f, t) < 11)]).filter(([, f]) => f.length);
-  // com exército para defendê-lo, junta prata para o Grande Salão; se outro clã já tem um, a prata vai para derrubá-lo
-  const seat = !topHall(w) && spaceOf(troops) >= HALL_ARMY && towns.filter((t) => t.level === 3 && !raids.some(([r]) => r === t)).sort((a, b) => b.hp - a.hp)[0];
+  // com exército para enfrentar todos ao mesmo tempo, junta prata para o Grande Salão; se outro clã já tem um, a prata vai para derrubá-lo
+  const seat = !topHall(w) && spaceOf(troops) >= HALL_ARMY && powerOf(w, me, me) > HALL_ODDS * others(w, me).reduce((s, c) => s + powerOf(w, me, c), 0) && towns.filter((t) => t.level === 3 && !raids.some(([r]) => r === t)).sort((a, b) => b.hp - a.hp)[0];
   if (seat) raiseHall(w, seat);
   const hoard = seat && !seat.hall;
   // com o bando a caminho de uma ilhota, a prata e a madeira do acampamento ficam guardadas
@@ -172,14 +173,11 @@ function burnShips(w, me, troops, foes) {
   }
 }
 
-// O dono manda para junto do Grande Salão quem está parado; o aliado, metade
+// O dono manda para junto do Grande Salão quem está parado
 function keepHall(w, me, troops) {
-  const pal = allyOf(w, me), t = hallOf(w, me) ?? (pal === undefined ? undefined : hallOf(w, pal));
+  const t = hallOf(w, me);
   if (!t) return;
-  const near = (u) => u.region === t.region && dist(u, t) < 14;
-  const idle = troops.filter((u) => !u.order && !u.scout && !near(u));
-  const want = t.owner === me ? idle.length : Math.floor(troops.length / 2) - troops.filter((u) => near(u) || u.order?.guard).length;
-  const pack = idle.slice(0, Math.max(0, want));
+  const pack = troops.filter((u) => !u.order && !u.scout && !(u.region === t.region && dist(u, t) < 14));
   if (!pack.length) return;
   orderMove(w, pack, t.x, t.y + 4, { attack: true });
   for (const u of pack) if (u.order) u.order.guard = true;
@@ -305,13 +303,22 @@ function worship(w, me, towns, troops, foes, raids, plan) {
   if (w.fog && plan && !plan.wait && clan.faith >= 90 && !w.fog[me].sees(plan.target.x, plan.target.y)) cast(w, me, 'odin', plan.target.x, plan.target.y);
 }
 
+// cidades de `o` que `me` conhece
+const met = (w, me, o) => known(w, me).filter((t) => t.owner === o).length;
+
+// Força do clã `o` aos olhos de `me`. Com névoa, a dos outros é estimada pelas cidades e tropas que ele conhece
+function powerOf(w, me, o) {
+  const fog = w.fog?.[me];
+  if (!fog || o === me) return spaceOf(w.units.filter((u) => u.owner === o)) + townsOf(w, o).length * 4;
+  const n = met(w, me, o);
+  return n * 4 + Math.max(n * 6, spaceOf(w.units.filter((u) => u.owner === o && fog.shows(u))));
+}
+
 // Decide guerra, paz e pactos a cada ~10 s, com as mesmas regras do jogador
 function politics(w, me, st) {
   const clan = w.clans[me];
   const fog = w.fog?.[me];
-  const met = (o) => known(w, me).filter((t) => t.owner === o).length;
-  // com névoa, a força do outro é estimada pelas cidades e tropas que o clã conhece
-  const power = (o) => fog && o !== me ? met(o) * 4 + Math.max(met(o) * 6, spaceOf(w.units.filter((u) => u.owner === o && fog.shows(u)))) : spaceOf(w.units.filter((u) => u.owner === o)) + townsOf(w, o).length * 4;
+  const power = (o) => powerOf(w, me, o);
   const mine = power(me), at = wars(w, me);
   const { rush } = MODES[w.mode];
   const human = (c) => !w.clans[c].style;
@@ -319,6 +326,7 @@ function politics(w, me, st) {
   const top = leader(w), threat = top !== undefined && top !== me && allyOf(w, me) !== top;
   const rival = menace(w, me); // dono do Grande Salão a derrubar
   clan.ambush = null;
+  if (hallOf(w, me)) return seekDuel(w, me, at, power); // desafiou todos: não há o que negociar
   const waiting = (c) => w.offers.some((f) => f.from === me && f.to === c);
   // Danegeld, no máximo um a cada GELD_REST: devolve true se a proposta saiu
   const deal = (c, kind) => {
@@ -329,7 +337,7 @@ function politics(w, me, st) {
 
   for (const c of at) {
     const r = relation(w, me, c);
-    if (r.state === 'war' && (rival === undefined || (c !== rival && allyOf(w, c) !== rival)) && (rival !== undefined || w.time - r.since > 90) && (rival !== undefined || mine < power(c) * 0.8 || at.length > 1 || (threat && c !== top)) && (!w.doom || willing(w, me, c, 'peace') > 0)) {
+    if (r.state === 'war' && !hallOf(w, c) && (rival !== undefined || w.time - r.since > 90) && (rival !== undefined || mine < power(c) * 0.8 || at.length > 1 || (threat && c !== top)) && (!w.doom || willing(w, me, c, 'peace') > 0)) {
       // perdendo e sem paz de graça, compra uma trégua
       const losing = rival === undefined && mine < power(c) * 0.8 && (human(c) || willing(w, c, me, 'peace') <= 0);
       if (!waiting(c) && !(losing && deal(c, 'geld'))) propose(w, me, c, human(c));
@@ -346,23 +354,17 @@ function politics(w, me, st) {
 
   if (allyOf(w, me) === undefined && (threat || at.length)) {
     const wish = (c) => willing(w, me, c, 'ally');
-    const mate = others(w, me).filter((c) => !at.includes(c) && (c !== top || c === rival)).toSorted((a, b) => wish(b) - wish(a))[0];
+    const mate = others(w, me).filter((c) => !at.includes(c) && c !== top).toSorted((a, b) => wish(b) - wish(a))[0];
     if (mate !== undefined && wish(mate) > 0) propose(w, me, mate, human(mate), 'ally');
   }
-  if (rival !== undefined) {
-    const r = relation(w, me, rival);
-    // sem aliança com o dono, resta derrubá-lo; quem tem pacto ou trégua espera a obra terminar
-    if (r.state !== 'war' && r.warAt === null && !r.ally && !w.offers.some((f) => f.from === me && f.to === rival)
-      && ((r.state !== 'pact' && !truced(w, me, rival)) || !topHall(w).hall.work)) declareWar(w, me, rival);
-  }
-  const calm = others(w, me).filter((c) => relation(w, me, c).state === 'neutral' && !at.includes(c) && c !== rival);
+  const calm = others(w, me).filter((c) => relation(w, me, c).state === 'neutral' && !at.includes(c));
   const outlaw = calm.find((c) => w.clans[c].honor < DISHONOR);
   const limit = (w.time < 600 * rush ? 1 : st.wars) + (outlaw === undefined ? 0 : 1);
   const armed = popUsed(w, me) >= popCap(w, me) * 0.6;
   if (rival === undefined && w.time > st.warAt * rush && armed && at.length < limit) {
     // não chuta quem já está em guerra, a não ser um desonrado
     const score = (c) => power(c) / mine + w.opinion[me][c] / 50 + (c === outlaw ? -1.5 : wars(w, c).length * 0.6) - (threat && c === top ? 2.5 : 0);
-    const prey = calm.filter((c) => (!fog || met(c)) && !truced(w, me, c)).toSorted((a, b) => score(a) - score(b))[0];
+    const prey = calm.filter((c) => (!fog || met(w, me, c)) && !truced(w, me, c)).toSorted((a, b) => score(a) - score(b))[0];
     // depois de 10 minutos ninguém mais fica só olhando
     if (prey !== undefined && (score(prey) < 1.2 || (!at.length && w.time > 600 * rush))) {
       if (clan.style === 'agressivo' && w.rng() < 0.25) clan.ambush = prey; else declareWar(w, me, prey);

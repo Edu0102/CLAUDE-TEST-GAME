@@ -1,9 +1,9 @@
 // Holmgang: dois jarls em guerra, um duelo até o primeiro sangue. O mundo para enquanto o jogador duela (w.duel), ver tick.
 // Estado que só nasce no primeiro uso, para as partidas salvas antigas seguirem valendo: w.duel, clan.dared, clan.maimed e o side do jarl
 import { STOCKS } from './config.js';
-import { addHonor, allyOf, callTruce, might, OFFER_TIME, relation } from './diplomacy.js';
+import { addHonor, callTruce, might, OFFER_TIME, relation } from './diplomacy.js';
 import { add } from './economy.js';
-import { hallOf, menace } from './hall.js';
+import { hallOf } from './hall.js';
 import { jarlOf } from './jarl.js';
 import { kill } from './sim.js';
 import { tr } from './lang.js';
@@ -21,6 +21,8 @@ export const maimed = (w, o) => (w.clans[o].maimed ?? 0) * DUEL.maim;
 // null quando `a` pode desafiar `b`, ou o motivo
 export function barredDuel(w, a, b) {
   if (relation(w, a, b).state !== 'war') return tr('O holmgang só existe em guerra', 'Holmgang exists only during war');
+  // a trégua daria sossego a quem desafiou todos; no Ragnarök não há trégua
+  if (!w.doom && (hallOf(w, a) || hallOf(w, b))) return tr('Não há trégua com o dono do Grande Salão', 'There is no truce with the owner of the Great Hall');
   if (!jarlOf(w, a)) return tr('Seu clã está sem jarl', 'Your clan has no jarl');
   if (!jarlOf(w, b)) return tr('Eles estão sem jarl', 'They have no jarl');
   const wait = Math.ceil((w.clans[a].dared?.[b] ?? 0) - w.time);
@@ -28,12 +30,7 @@ export function barredDuel(w, a, b) {
 }
 
 // Vontade de `me` de aceitar o desafio de `from`
-export function dares(w, me, from) {
-  const rival = menace(w, me);
-  // a trégua daria sossego a quem está para vencer
-  if (!w.doom && rival !== undefined && (rival === from || allyOf(w, from) === rival)) return false;
-  return might(w, me) < might(w, from) * STRONG;
-}
+export const dares = (w, me, from) => might(w, me) < might(w, from) * STRONG;
 
 export function challenge(w, a, b) {
   const no = barredDuel(w, a, b);
@@ -48,7 +45,7 @@ export function challenge(w, a, b) {
 }
 
 function refuse(w, a, b) {
-  // ao dono de um Grande Salão se diz não sem vergonha: senão ele compraria sossego com desafios
+  // ao dono de um Grande Salão se diz não sem vergonha: todos estão contra ele
   if (!hallOf(w, a)) addHonor(w, b, -DUEL.refuse);
   if (w.doom) seize(w, a, b, DUEL.toll);
   say(w, 'refused', { a, b });
@@ -137,13 +134,12 @@ const PAUSE = 150; // segundos entre dois desafios do mesmo clã
 const POOR = 150; // recursos somados que um clã perdendo no Ragnarök aceita arriscar
 // a guerra que `me` decide por duelo, entre os inimigos `at`; power estima a força de cada um
 export function seekDuel(w, me, at, power) {
-  const clan = w.clans[me], mine = power(me), rival = menace(w, me);
+  const clan = w.clans[me], mine = power(me);
   if (w.time < (clan.dareAt ?? 0)) return;
   const fits = (c) => {
     const r = relation(w, me, c), odds = mine / power(c);
     if (barredDuel(w, me, c) || w.offers.some((f) => f.from === me && f.to === c)) return false;
     if (w.doom) return odds < 0.6 || (odds < 0.9 && STOCKS.reduce((s, k) => s + clan.stock[k], 0) < POOR); // quem está quase caído arrisca tudo
-    if (rival !== undefined && (c === rival || allyOf(w, c) === rival)) return false;
     return odds > 0.5 && odds < STRONG && w.time - r.since > LONG && (at.length > 1 || (odds > 0.75 && odds < 1.33));
   };
   const c = at.filter(fits).toSorted((x, y) => power(y) - power(x))[0];

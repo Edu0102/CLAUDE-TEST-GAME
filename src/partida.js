@@ -2,6 +2,7 @@
 import { makeRng } from './map.js';
 import { createFog } from './fog.js';
 import { ofTown } from './towers.js';
+import { defy } from './diplomacy.js';
 
 // Cópia que preserva as referências. Estado novo do jogo entra sozinho; só `field` fica de fora:
 // são os caminhos já calculados, pesados e refeitos quando faltam
@@ -25,6 +26,7 @@ export function unpack(saved) {
   w.rng = makeRng(w.rng);
   w.towers.forEach(ofTown);
   w.camps ??= []; // partida de antes dos acampamentos
+  for (const t of w.towns) if (t.hall) defy(w, t.owner); // partida de quando o dono do Grande Salão ainda podia ter aliado
   w.fog = w.fog?.map((f, o) => createFog(w, o, f)) ?? null;
   return saved;
 }
