@@ -29,8 +29,13 @@ function flood(starts, ok) {
   return seen;
 }
 
+const known = new WeakMap(); // mapa -> canais, contados uma vez só
 // Os tiles de mar que congelam, do mais perto da praia ao mais longe. Nenhum porto nem ilha fica sem saída para o mar aberto
 export function canals(map) {
+  if (!known.has(map)) known.set(map, channels(map));
+  return known.get(map);
+}
+function channels(map) {
   const isles = map.coast.flatMap((list, r) => (list.length ? [[r, [...new Map(list.map((c) => [idx(c.lx, c.ly), c])).values()]]] : []));
   const pairs = new Map(), water = [], ice = new Map();
   const sea = () => flood([0], (n) => map.region[n] === 0 && !ice.has(n)), whole = sea();
@@ -141,12 +146,12 @@ function crack(w, s, i, gentle) {
   // afundar tropas de quem não está em guerra é atacar sem aviso
   for (const o of new Set(men.map((u) => u.owner))) if (o !== s.owner && !foe(w, s.owner, o)) surprise(w, s.owner, o);
   drown(w, men, s);
-  damage(w, s, ICE.hull, { owner: NEUTRAL });
+  damage(w, s, ICE.hull, { owner: NEUTRAL, ice: true });
 }
 function drown(w, men, by) {
   for (const u of men) {
     w.events.push({ type: 'splash', x: u.x, y: u.y, owner: u.owner });
-    damage(w, u, Infinity, by && by.owner !== u.owner ? by : { owner: NEUTRAL });
+    damage(w, u, Infinity, by && by.owner !== u.owner ? by : { owner: NEUTRAL, ice: true });
   }
 }
 
@@ -202,7 +207,7 @@ export function thaw(w) {
 export function tickIce(w) {
   const { ice, map } = w;
   if (ice.now === 'open' && w.time >= ice.at - ICE.warn) {
-    ice.tiles = canals(map);
+    ice.tiles = [...canals(map)];
     say(w, 'coming');
   } else if (ice.now === 'coming' && w.time >= ice.at) {
     shut(w);
@@ -210,8 +215,8 @@ export function tickIce(w) {
   } else if (ice.now === 'cracking') {
     // quem está parado no gelo sai sozinho, para a terra mais próxima
     for (const u of w.units) if (!u.order && !u.target && u.type !== 'ship' && iced(map, here(u))) {
-      const c = map.coast.flatMap((list, r) => (joined(map, r, u.region) ? list : [])).reduce((a, b) => (Math.hypot(b.lx - u.x, b.ly - u.y) < Math.hypot(a.lx - u.x, a.ly - u.y) ? b : a));
-      give(u, { type: 'move', attack: false, x: c.lx + 0.5, y: c.ly + 0.5, fx: c.lx, fy: c.ly });
+      const c = map.coast.flatMap((list, r) => (joined(map, r, u.region) ? list : [])).reduce((a, b) => (a && Math.hypot(b.lx - u.x, b.ly - u.y) >= Math.hypot(a.lx - u.x, a.ly - u.y) ? a : b), null);
+      if (c) give(u, { type: 'move', attack: false, x: c.lx + 0.5, y: c.ly + 0.5, fx: c.lx, fy: c.ly });
     }
     if (w.time >= ice.thawAt) { melt(w); return say(w, 'open'); }
   }

@@ -229,3 +229,14 @@ test('a partida de antes do gelo continua, e a de depois guarda os buracos', () 
   run(again, 6);
   assert.equal(again.ice.holes.length, 0);
 });
+
+test('tropa ilhada entre buracos não trava o degelo', () => {
+  const w = quiet();
+  freeze(w);
+  const i = w.ice.tiles[0], u = spawn(w, 'axe', 0, (i % W) + 0.5, ((i / W) | 0) + 0.5);
+  u.region = w.map.walk[i] = 127;
+  w.doomAt = w.time + 900;
+  thaw(w);
+  tick(w);
+  assert.equal(w.ice.now, 'cracking');
+});

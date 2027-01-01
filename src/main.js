@@ -535,7 +535,7 @@ function onEvent(e) {
   else if (e.type === 'slain') local('death', 0.4);
   else if (e.type === 'hit') {
     local('hit', 0.6);
-    if (e.from.fire || (e.target.owner !== 0 && e.from.owner !== 0)) return;
+    if (e.from.fire || e.from.ice || (e.target.owner !== 0 && e.from.owner !== 0)) return;
     battle = w.time;
     if (e.target.owner !== 0) return;
     const town = e.target.kind === 'hut' ? e.target.town : ['town', 'tower', 'camp'].includes(e.target.kind) ? e.target : null;
@@ -638,6 +638,10 @@ function onEvent(e) {
       cracking: tr(`O gelo está rachando: saia dele em ${ICE.thaw} segundos`, `The ice is cracking: get off it within ${ICE.thaw} seconds`),
     }[e.now];
     if (text) { hud.toast(text, { color: '#cfe6f0', life: 10000 }); sound.play('horn'); }
+  } else if (e.type === 'crack') local('crack', 1);
+  else if (e.type === 'splash') local('splash', 0.4);
+  else if (e.type === 'trapped') {
+    if (e.unit.owner === 0) alertAtPlace(tr('Drakkar preso no gelo: leve tropas até ele para soltar', 'Longship stuck in the ice: bring troops to it to free it'), e.x, e.y, '#cfe6f0');
   } else if (e.type === 'weather') {
     hud.toast(e.now === 'clear' ? tr('O tempo abriu', 'The skies have cleared') : `${WEATHER[e.now].name}: ${WEATHER[e.now].hint}`, { color: '#9cc7e6' });
   } else if (e.type === 'truce') {

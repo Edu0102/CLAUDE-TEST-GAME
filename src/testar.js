@@ -5,7 +5,7 @@ import { joined } from './map.js';
 import { spots } from './path.js';
 
 export function testar(game, actions, hud) {
-  window.game = game;
+  Object.assign(window, { game, actions });
   const bar = document.createElement('div');
   bar.style.cssText = 'position:fixed;top:112px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;z-index:5;width:max-content;max-width:70vw';
   const add = (text, run) => {
@@ -51,6 +51,29 @@ export function testar(game, actions, hud) {
     actions.select(men);
     actions.look(x, y);
     hud.say('Use Avançar e toque do outro lado');
+  });
+  // drakkar cheio de vida no mar, ao lado da ponte mais perto, e inimigos parados no gelo
+  add('Inimigos no gelo e um drakkar', (w) => {
+    if (w.ice.now !== 'shut') return hud.say('Congele o mar antes');
+    const o = w.clans.findIndex((c, i) => i && c.alive), { map } = w, home = townsOf(w, 0)[0];
+    for (const [a, b] of [[0, o], [o, 0]]) Object.assign(w.rel[a][b], { state: 'war', since: w.time, warAt: null, ally: false });
+    const sea = (i) => map.walk[i] === 0 && map.region[i] === 0;
+    const [c] = w.ice.tiles.filter((i) => [3, -3, 3 * 144, -3 * 144].some((d) => sea(i + d))).sort((a, b) => far(a, home) - far(b, home));
+    const x = c % 144, y = (c / 144) | 0;
+    for (const [i, j] of spots(map, map.walk[c], x, y, 5)) spawn(w, 'axe', o, i + 0.5, j + 0.5);
+    const [i, j] = spots(map, 0, x, y, 90).at(-1), ship = spawn(w, 'ship', 0, i + 0.5, j + 0.5);
+    actions.select([ship]);
+    actions.look(x, y);
+    hud.say('Use Avançar e toque nas tropas no gelo');
+  });
+  add('Drakkar preso', (w) => {
+    if (w.ice.now !== 'shut') return hud.say('Congele o mar antes');
+    const { map } = w, home = townsOf(w, 0)[0], [c] = w.ice.tiles.toSorted((a, b) => far(a, home) - far(b, home));
+    const x = c % 144, y = (c / 144) | 0, ship = spawn(w, 'ship', 0, x + 0.5, y + 0.5);
+    w.ice.holes.push({ tiles: [], until: w.time }); // o gelo se refaz e prende quem está nele
+    for (const [i, j] of spots(map, map.walk[c], x, y + 5, 4)) spawn(w, 'axe', 0, i + 0.5, j + 0.5);
+    actions.look(ship.x, ship.y);
+    hud.say('Leve tropas para perto do drakkar');
   });
   const far = (i, t) => Math.hypot((i % 144) - t.x, ((i / 144) | 0) - t.y);
   document.body.append(bar);
