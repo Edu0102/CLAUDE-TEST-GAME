@@ -14,9 +14,39 @@ const DORIAN = [0, 2, 3, 5, 7, 9, 10];
 const AEOLIAN = [0, 2, 3, 5, 7, 8, 10];
 const DRUM_CHANCE = [1, 0, 0, 0.35, 0.8, 0, 0.5, 0, 1, 0, 0.25, 0, 0.8, 0, 0.5, 0.3];
 const MOODS = {
-  calm: { calm: 1, battle: 0 },
-  battle: { calm: 0.45, battle: 1 },
+  calm: { calm: 1, battle: 0, duel: 0, melody: 1.5 },
+  battle: { calm: 0.45, battle: 1, duel: 0, melody: 1.5 },
+  duel: { calm: 0, battle: 0, duel: 1, melody: 0 },
 };
+
+// Música do holmgang: dois compassos por trecho, uma camada por letra. Mais rápida que a da partida e sempre igual
+const DUEL_STEP = 0.13;
+export const DUEL_SONG = ['d', 'dc', 'dcb', 'dcbv', 'dcbh', 'dcbvi', 'dcbh', 'dcbvj', 'pk', 'pl', 'pcbk', 'pcbvl', 'dcbvhk', 'dcbvik', 'dcbvhk', 'dcbvjl'];
+const DUEL_LOOP = 2; // a abertura só toca uma vez
+// notas em semitons a partir do ré; '.' é silêncio
+const line = (text) => text.trim().split(/\s+/).map((x) => (x === '.' ? null : Number(x)));
+export const DUEL_LAYERS = {
+  // tambor de guerra
+  d: [line('1 . . .6 . . .8 . . . .9 . .5 . .6 .  1 . . .6 . . .8 . . . .9 . .7 .5 .8 .6'), (v, t, n) => v.drum(t, n, n === 1 ? 0.8 : 1.15)],
+  // no respiro, só o coração batendo
+  p: [line('1 . .6 . . . . . . . . . . . . .  1 . .6 . . . . . . . . . . . . .'), (v, t, n) => v.drum(t, n * 0.8, 0.75)],
+  // os bandos batem nos escudos em volta da corda
+  c: [line('. . . . 1 . . . . . . . 1 . . .4  . . . . 1 . . . . . .4 . 1 . .5 .'), (v, t, n) => v.shields(t, n)],
+  // tagelharpa: o arco insiste no ré grave
+  b: [line('-12 . -12 -12 -9 . -12 . -12 . -12 -12 -10 . -14 .  -12 . -12 -12 -9 . -12 . -5 . -7 -7 -9 . -10 .'), (v, t, n) => v.fiddle(hz(n), t, 0.2, 0.3)],
+  // o grito dos homens
+  v: [line('. . . . . . . . . . . . . . . .  -12 . . . . . . . . . . . -12 . -12 .'), (v, t, n) => v.shout(hz(n), t)],
+  h: [line('0 . . . . . 7 . . . . . 5 . . .  3 . . . . . 2 . 0 . . . . . . .'), callHorn],
+  i: [line('0 . . . . . 7 . . . . . 8 . . .  7 . . . . . 5 . 7 . . . . . . .'), callHorn],
+  j: [line('10 . . . . . 8 . . . . . 7 . . .  5 . . . . . 3 . 2 . . . . . . .'), callHorn],
+  // lira
+  k: [line('12 . . 7 . . 15 . . . 14 . 12 . . .  10 . . 7 . . 8 . . . 7 . . . . .'), (v, t, n) => v.pluck(hz(n), t, 2.2, 1.6)],
+  l: [line('12 . . 7 . . 15 . . . 17 . 19 . . .  17 . . 15 . . 14 . . . 10 . . . . .'), (v, t, n) => v.pluck(hz(n), t, 2.2, 1.6)],
+};
+function callHorn(v, t, n) {
+  v.horn(hz(n), t, 1, 0.34);
+  v.horn(hz(n - 12), t, 1, 0.14);
+}
 
 const rand = (min, max) => min + Math.random() * (max - min);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -134,6 +164,7 @@ export function createSound() {
   const lastPlayed = {};
 
   let step = 0;
+  let duelStep = 0;
   let nextStep = 0;
   let drumsUntil = 0;
   let scale = DORIAN;
@@ -194,9 +225,10 @@ export function createSound() {
       output,
       dry: gainNode(DRY * settings.fx, master),
       hall: gainNode(HALL_GAIN * settings.fx, master, reverb),
-      melody: gainNode(1.5, music),
+      melody: gainNode(MOODS[mood].melody, music),
       calm: gainNode(MOODS[mood].calm, music),
       battle: gainNode(MOODS[mood].battle, music),
+      duel: gainNode(MOODS[mood].duel, music),
     };
   }
 
@@ -315,6 +347,22 @@ export function createSound() {
         v.tone('sine', 125 * pitch, t, 0.4, gain, { to: 52 * pitch, glide: 0.12 });
         v.noise(t, 0.07, gain * 0.4, { cut: 900 * pitch });
       },
+      shields(t, gain) {
+        for (const late of [0, rand(0.008, 0.02), rand(0.02, 0.04)]) {
+          v.noise(t + late, 0.09, gain * 3.5, { cut: rand(1000, 1800), kind: 'bandpass', q: 1.2 });
+          v.tone('triangle', rand(330, 430), t + late, 0.08, gain * 0.8, { to: 220 });
+        }
+      },
+      fiddle(frequency, t, dur, gain) {
+        for (const drift of [0.996, 1.004]) v.tone('sawtooth', frequency * drift, t, dur, gain, { attack: 0.02, hold: dur * 0.5, cut: 2600, cutEnd: 1300, q: 2 });
+      },
+      // duas ressonâncias de garganta fazem o "hó"
+      shout(frequency, t) {
+        for (const drift of [0.985, 1, 1.02]) {
+          for (const [cut, gain] of [[520, 0.9], [950, 0.8]]) v.tone('sawtooth', frequency * drift * 1.06, t + rand(0, 0.02), 0.3, gain, { to: frequency * drift * 0.94, attack: 0.03, hold: 0.08, cut, kind: 'bandpass', q: 4 });
+        }
+        v.noise(t, 0.16, 0.3, { attack: 0.03, cut: 1100, kind: 'bandpass' });
+      },
     };
     return v;
   }
@@ -355,13 +403,23 @@ export function createSound() {
     step++;
   }
 
+  function playDuel(t) {
+    const at = duelStep % 32;
+    for (const layer of DUEL_SONG[Math.floor(duelStep / 32)]) {
+      const [notes, play] = DUEL_LAYERS[layer];
+      if (notes[at] !== null) play(voice(bus.duel, rand(0.9, 1)), t, notes[at]);
+    }
+    if (++duelStep === DUEL_SONG.length * 32) duelStep = DUEL_LOOP * 32;
+  }
+
   function tick() {
     const now = ctx.currentTime;
     // timer atrasado (aba oculta): pula o que passou em vez de despejar tudo junto
     if (nextStep < now) nextStep = now + 0.1;
     while (nextStep < now + LOOKAHEAD) {
-      playStep(nextStep);
-      nextStep += STEP;
+      if (mood === 'duel') playDuel(nextStep);
+      else playStep(nextStep);
+      nextStep += mood === 'duel' ? DUEL_STEP : STEP;
     }
   }
 
@@ -380,6 +438,7 @@ export function createSound() {
         buildGraph();
         drone(bus.calm, [-12, -5], 320, 0.1);
         drone(bus.battle, [-24, -17], 240, 0.22);
+        drone(bus.duel, [-24, -12], 260, 0.08);
         wind(bus.calm);
         tick();
         setInterval(tick, 250);
@@ -401,12 +460,13 @@ export function createSound() {
 
     setMood(next) {
       if (next === mood || !Object.hasOwn(MOODS, next)) return;
+      const turn = next === 'duel' || mood === 'duel'; // o duelo entra e sai depressa, sempre do começo
       mood = next;
       if (!ctx) return;
       const now = ctx.currentTime;
+      if (next === 'duel') { duelStep = 0; nextStep = now + 0.3; }
       drumsUntil = now + 5;
-      bus.calm.gain.setTargetAtTime(MOODS[mood].calm, now, 1.3);
-      bus.battle.gain.setTargetAtTime(MOODS[mood].battle, now, 1.3);
+      for (const [name, level] of Object.entries(MOODS[mood])) bus[name].gain.setTargetAtTime(level, now, turn ? 0.3 : 1.3);
     },
 
     // aplica os volumes das configurações

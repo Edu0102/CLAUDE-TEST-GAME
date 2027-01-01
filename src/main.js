@@ -738,7 +738,7 @@ function frame(now) {
     // tropa embarcada: a seleção passa para o navio dela
     if (game.sel.some((e) => e.aboard)) game.sel = [...new Set(game.sel.map((e) => e.aboard || e))];
     game.sel = game.sel.filter((e) => e.kind === 'town' || e.kind === 'tower' || e.hp > 0);
-    game.sound.setMood(game.w.duel || game.w.time - battle < 6 ? 'battle' : 'calm');
+    game.sound.setMood(game.w.duel ? 'duel' : game.w.time - battle < 6 ? 'battle' : 'calm');
 
     const pace = (dt * 900) / r.view.zoom;
     const edge = mouse.in && !pan && !game.path && !game.drag?.live;
