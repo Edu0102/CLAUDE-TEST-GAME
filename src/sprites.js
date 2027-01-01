@@ -1123,7 +1123,10 @@ export const duelist = (owner, pose, armed, flip) => memo(`duelo,${owner},${pose
   else if (pose === 'up') { sword(x, y + 10, x - 9, y + 13); guard(x + 11, y + 2); }
   else if (pose === 'down') { sword(x, y + 7, x - 7, y - 2); guard(x + 11, y + 12); }
   else if (pose === 'won') { guard(x + 1, y + 10); sword(x + 12, y + 3, x + 13, y - 12); }
-  else if (down) sword(x + 17, y + 4, x + 17, F); // apoiado na espada
+  else if (down) { // apoiado na espada
+    sword(x + 15, y + 9, x + 15, F);
+    b.over((t) => t.art(x + 9, y + 7, ['....cS', '.CCCc.', 'CCcc..', 'cc....'], key)); b.set(x + 15, y + 7, SKIN[2]); // o braço liga o ombro à mão
+  }
   else if (armed) { sword(x, y + 8, x - 4, y - 6); guard(x + 11, y + 8); }
   else sword(x + 10, y + 9, x + 15, y - 5); // sem escudo, a espada vai à frente do corpo
   b.outline();
