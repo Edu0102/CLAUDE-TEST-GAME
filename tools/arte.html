@@ -47,7 +47,7 @@
       const f = makeFlames([[0, 0]], g), c = big(6, S.flameSprite(f)), x = c.getContext('2d');
       setInterval(() => { burn(f, 0.05, 1, wind); x.clearRect(0, 0, c.width, c.height); x.drawImage(S.flameSprite(f).canvas, 0, 0); }, 50);
       return c;
-    }), big(6, S.iconSprite('fire')), big(1, S.iconSprite('fire'))],
+    }), ...['fire', 'woodfire', 'shipfire', 'panic'].flatMap((n) => [big(6, S.iconSprite(n)), big(1, S.iconSprite(n))])],
     casas: () => [...range(4).flatMap((l) => range(4).map((v) => big(3, S.houseSprite(v, l)))), ...range(4).map((v) => big(4, S.plotSprite(v)))],
     natureza: () => [...range(4).map((v) => big(5, S.treeSprite(v))), ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map((d) => big(3, S.dockSprite(...d)))],
     icones: () => ['silver', 'pop', 'town', 'eco', 'mil', 'def', 'axe', 'spear', 'bow', 'dane', 'shield', 'skadi', 'jarl', 'ship', 'attack', 'stop', 'unload', 'time', 'sound', 'mute', 'pause', 'menu', 'iron', 'timber', 'fertile', 'mine', 'war', 'salao', 'runas', 'tapecaria', 'legacy', 'neutral', 'pact', 'honor', 'tribute', 'danegeld', 'hall', 'rally', 'chain', 'map'].flatMap((n) => [big(6, S.iconSprite(n)), big(1, S.iconSprite(n))]),
