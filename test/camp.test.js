@@ -156,3 +156,15 @@ test('rivais disputam as ilhotas e acampam sozinhos', () => {
   for (let i = 0; i < 20 * 60 * 9 && seen.size < 2; i++) { tick(w); w.events.length = 0; for (const c of w.camps) if (!c.work) seen.add(c.owner); }
   assert.ok(seen.size >= 2, `${seen.size} clãs acamparam`);
 });
+
+test('numa ilhota, o acampamento não fica com o pé na água', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const w = createWorld(seed), { region } = w.map;
+    for (let y = 2; y < 108; y += 2) for (let x = 2; x < 140; x += 2) {
+      const r = region[y * 144 + x];
+      if (r < 0 || !islet(w, r)) continue;
+      const [a, b] = campSpot(w, 0, r, x, y);
+      for (const i of [-1, 0, 1, 2]) for (const j of [0, 1, 2]) assert.ok(region[(b + j) * 144 + a + i] >= 0, `semente ${seed}: ${a}, ${b}`);
+    }
+  }
+});
