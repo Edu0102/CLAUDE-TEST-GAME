@@ -1382,6 +1382,15 @@ const ICONS = {
   },
   home(b) { for (let i = 0; i < 6; i++) b.rect(7 - i, 2 + i, 2 + i * 2, 1, CREAM[1]); b.rect(4, 8, 8, 6, CREAM[3]); b.rect(7, 10, 2, 4, CREAM[0]); },
   fire(b) { b.line(1, 14, 9, 6, WOOD[4]); b.line(2, 14, 10, 6, WOOD[2]); b.poly([[7, 8], [6, 4], [9, 5], [10, 0], [13, 4], [15, 3], [14, 9], [10, 11]], FIRE[1]); b.poly([[9, 8], [9, 6], [11, 3], [13, 6], [12, 9]], FIRE[3]); b.rect(10, 6, 2, 3, FIRE[4]); },
+  woodfire(b) { // pinheiro com o fogo subindo por um lado
+    b.art(1, 1, ['......o.......', '.....oyo......', '.....gyo..o...', '....lgwyo.o...', '....gGywo.oo..', '...lgGgyyooyo.', '...GGgGowyoyo.', '....lgGoywyyo.', '...lgGgoywwyor', '..lgGgGroywyor', '.lgGgGGgroyyr.', '.GGGgGGGGrrr..', '......tT......', '.....ttTT.....'], { l: PINE[4], g: PINE[3], G: PINE[2], r: FIRE[0], o: FIRE[1], y: FIRE[3], w: FIRE[4], t: WOOD[3], T: WOOD[1] });
+  },
+  shipfire(b) { // drakkar com o fogo comendo a vela listrada
+    b.art(1, 1, ['........o.....', '......o.oo....', '..CCrroyyo.o..', '..CCrrCoywyoo.', '..CCrrCCoywyo.', 'd.CCrrCCoywwyo', 'dd.CrrCCroywyo', 'd..ccrrccroyo.', 'd.....m...oo.d', 'dd....m.....dd', 'dlllllllllllld', '.dkdrdkdrdkdd.', '..DDDDDDDDDD..', 'sssSssssSssSss'], { C: CREAM[4], c: CREAM[2], r: FIRE[0], o: FIRE[1], y: FIRE[3], w: FIRE[4], m: WOOD[3], l: WOOD[4], d: WOOD[3], D: WOOD[1], k: GOLD[3], s: SEA[4], S: SEA[5] });
+  },
+  panic(b) { // homem correndo de braços erguidos, com as costas em chamas
+    b.art(1, 1, ['......hhh...s.', '.....hhkkk..s.', '.o...hksek.ss.', '.oos..kss..c..', 'oyoss..sscCc..', 'oyyoccccCCc...', '.oywoyccCC....', 'oyywyycCC.....', '.oywyobbb.....', '..ooo.cCCC....', '.....ppppPP...', '...ppp...PP...', '.LLp......PL..', '.L........LL..'], { h: STEEL[3], k: STEEL[1], s: SKIN[2], e: INK, c: SLATE[3], C: SLATE[2], b: WOOD[1], p: EARTH[3], P: EARTH[1], L: WOOD[3], o: FIRE[1], y: FIRE[3], w: FIRE[4] });
+  },
   sun(b) { for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; b.line(7.5 + Math.cos(a) * 5, 7.5 + Math.sin(a) * 5, 7.5 + Math.cos(a) * 6.6, 7.5 + Math.sin(a) * 6.6, GOLD[3]); } b.ell(7.5, 7.5, 3.6, 3.6, (x, y) => GOLD[x + y < 15 ? 4 : 3]); },
   rain(b) { b.ell(5, 6, 4, 3, STEEL[3]); b.ell(9.5, 5, 4.5, 4, (x, y) => STEEL[y < 5 ? 4 : 3]); b.rect(2, 7, 12, 2, STEEL[2]); for (const [x, y] of [[4, 11], [8, 12], [12, 11]]) b.line(x, y, x - 1, y + 2, '#7fc3e8'); },
   wind(b) { for (const [y, n] of [[4, 9], [8, 12], [12, 7]]) b.rect(1, y, n, 1, STEEL[4]); b.line(10, 4, 11, 3, STEEL[4]); b.line(11, 3, 10, 1, STEEL[4]); b.line(13, 8, 14, 7, STEEL[4]); b.line(14, 7, 13, 5, STEEL[4]); b.line(8, 12, 9, 13, STEEL[4]); },
