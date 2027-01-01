@@ -1415,6 +1415,15 @@ const speaker = (b) => { b.rect(2, 6, 3, 5, STEEL[2]); b.poly([[5, 6], [9, 2], [
 const blade = (b, x0, y0, x1, y1) => { b.line(x0, y0, x1, y1, STEEL[4]); b.line(x0 + 1, y0, x1 + 1, y1, STEEL[2]); };
 // machado de meia-lua, com o punho enrolado em couro vermelho
 const AXE = ['..........wd.ee.', '..........wdmle.', '.........kkkmle.', '.........kkkmle.', '........wdkkmle.', '.......wd...mle.', '.......wd....ee.', '......wd........', '.....wd.........', '....rR..........', '....rR..........', '...rR...........', '..wd............', '..wd............'];
+// o mesmo, menor, para caber no escudo da aliança
+const HATCHET = ['.......w.ee.', '.......wkmle', '......kkkmle', '......wd.mle', '.....wd..ee.', '....wd......', '...wd.......', '..rR........', '..rR........', '.wd.........'];
+// dois machados cruzados; o de trás é o espelho, um tom mais escuro
+const crossed = (b, axe, x, y) => {
+  for (const n of [1, 0]) b.over((t) => {
+    t.art(x, y, axe, { w: WOOD[4 - n], d: WOOD[2 - n], k: STEEL[1 - n], m: STEEL[2 - n], l: STEEL[3 - n], e: STEEL[4 - n], r: FIRE[1], R: FIRE[0] });
+    if (n) t.flip();
+  });
+};
 const ICONS = {
   silver(b) {
     b.ell(7.5, 8.5, 6.4, 6.4, STEEL[0]); b.ell(7.5, 7.5, 6.4, 6.4, STEEL[1]); b.ell(7.5, 7.5, 5.4, 5.4, (x, y) => STEEL[x + y < 13 ? 4 : 3]);
@@ -1445,19 +1454,15 @@ const ICONS = {
   timber(b) { for (const [x, y] of [[4, 11], [11, 11], [7.5, 5]]) b.stamp((t) => { t.ell(x, y, 3.2, 3.2, WOOD[2]); t.ell(x, y, 2.3, 2.3, THATCH[4]); t.ell(x, y, 1.2, 1.2, THATCH[2]); t.set(x, y, WOOD[1]); }); },
   fertile(b) { b.poly([[1, 11], [15, 11], [15, 15], [1, 15]], (x, y) => EARTH[y % 2 ? 3 : 1]); for (const [x, h] of [[3, 7], [12, 7], [7, 10]]) { b.rect(x, 11 - h, 1, h, LEAF[4]); b.rect(x - 1, 11 - h, 3, 4, GOLD[3]); b.set(x, 10 - h, GOLD[4]); b.set(x + 1, 12 - h, GOLD[1]); b.set(x - 1, 14 - h, GOLD[1]); b.set(x + 1, 9, LEAF[4]); b.set(x - 1, 8, LEAF[4]); } },
   mine(b) { b.stamp((t) => t.ell(7.5, 12, 6.5, 2.5, STONE[1])); for (const [x, h] of [[3, 7], [11, 8], [7, 12]]) gems(b, x, 13, h, ORE); },
-  war(b) { // dois machados cruzados; o de trás é o espelho, um tom mais escuro
-    const key = (n) => ({ w: WOOD[4 - n], d: WOOD[2 - n], k: STEEL[1 - n], m: STEEL[2 - n], l: STEEL[3 - n], e: STEEL[4 - n], r: FIRE[1], R: FIRE[0] });
-    b.over((t) => { t.art(0, 1, AXE, key(1)); t.flip(); });
-    b.over((t) => t.art(0, 1, AXE, key(0)));
-  },
+  war(b) { crossed(b, AXE, 0, 1); },
   neutral(b) { b.ell(7.5, 7.5, 6.8, 6.8, WOOD[1]); b.ell(7.5, 7.5, 5.6, 5.6, (x, y) => CREAM[x % 4 === 3 ? 1 : x + y < 14 ? 3 : 2]); b.ell(7.5, 7.5, 2.2, 2.2, STEEL[1]); b.rect(7, 6, 2, 2, STEEL[4]); },
   pact(b) { // dois aros de juramento entrelaçados
     const aro = (cx, ramp, a0, a1) => b.stamp((t) => { for (let a = a0; a < a1; a += 0.08) for (const r of [3.4, 4.3]) t.set(cx + Math.cos(a) * r, 7.5 + Math.sin(a) * r * 1.15, ramp[a % 6.28 > 3.1 || r < 4 ? 3 : 2]); });
     aro(5, GOLD, 0, 6.3); aro(10, STEEL, 0, 6.3); aro(5, GOLD, -1.1, 0);
   },
-  ally(b) { // dois machados cruzados sobre o escudo dourado
-    b.ell(7.5, 7.5, 7, 7, GOLD[1]); b.ell(7.5, 7.5, 5.8, 5.8, '#3f78c4');
-    b.stamp((t) => { for (const s of [1, -1]) { const X = (v) => (s > 0 ? v : 15 - v); t.line(X(3), 13, X(12), 4, WOOD[4]); t.poly([[X(9), 3], [X(12), 1], [X(14), 4], [X(12), 7]], GOLD[s > 0 ? 4 : 3]); } });
+  ally(b) { // os machados da guerra, juntos sobre o escudo dourado
+    b.ell(7.5, 7.5, 7.3, 7.3, (x, y) => GOLD[x + y < 14 ? 3 : 1]); b.ell(7.5, 7.5, 6.1, 6.1, '#3f78c4');
+    crossed(b, HATCHET, 2, 3);
   },
   honor(b) {
     for (const s of [1, -1]) for (let i = 0; i < 7; i++) { const a = 1.35 - i * 0.42, x = 7.5 + s * Math.cos(a) * 6, y = 7.5 + Math.sin(a) * 6; b.rect(x - 0.5, y - 0.5, 2, 2, GOLD[s < 0 ? 3 : 2]); b.set(x + s, y - 1, GOLD[4]); }
