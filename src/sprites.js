@@ -606,6 +606,86 @@ export function altarSprite(owner, frame = 0) {
   });
 }
 
+// ---------------------------------------------------------------- acampamento de guerra
+// built false: o monte de varas e pano, de onde a tenda sobe
+export const CAMPS = { tenda: tentCamp, bando: bandCamp, casco: hullCamp };
+export function campSprite(owner, frame = 0, built = true, look = 'tenda') {
+  return memo(`camp${owner},${built && frame},${built && look}`, () => {
+    const b = new Pix(64, 64), X = 32, F = 50, c = clanRamp(owner);
+    if (built) CAMPS[look](b, c, X, F, frame); else bundle(b, c, X, F);
+    b.outline();
+    b.under(() => { b.ell(X + 2, F - 1, 23, 7, SHADOW); });
+    b.under(() => trodden(b, X, F));
+    return b.sprite(X, F - 12);
+  });
+}
+// relva pisada em volta
+const trodden = (b, X, F) => b.rect(X - 28, F - 16, 57, 28, (x, y) => {
+  const d = 1.1 - Math.hypot((x - X) / 27, (y - F + 2) / 12) - noise(x / 3, y / 3, 71) * 0.3 + bayer(x, y) * 0.12;
+  return d > 0 ? EARTH[d < 0.1 ? 1 : noise(x / 5, y / 4, 73) > 0.6 ? 3 : 2] : null;
+});
+function bundle(b, c, X, F) {
+  for (const [x, y, n] of [[-17, -2, 30], [-15, -5, 27], [-12, -8, 22]]) { b.rect(X + x, F + y, n, 2, WOOD[3]); b.rect(X + x, F + y, n, 1, WOOD[4]); b.rect(X + x + n - 2, F + y, 2, 2, THATCH[4]); }
+  b.over((t) => { t.ell(X + 2, F - 11, 10, 5, (x, y) => (y > F - 9 ? CREAM[1] : x % 7 < 3 ? c[3] : CREAM[3])); t.rect(X - 3, F - 15, 2, 9, WOOD[2]); t.rect(X + 6, F - 15, 2, 9, WOOD[2]); });
+}
+// pano listrado entre a cumeeira e o chão: u de 0 a 1 ao longo da tenda, v de cima para baixo
+function cloth(b, [ax, ay], [bx, by], [cx, cy], [dx, dy], c, n) {
+  const steps = Math.ceil(Math.hypot(bx - ax, by - ay)) * 2;
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps, x0 = ax + (bx - ax) * u, y0 = ay + (by - ay) * u, x1 = dx + (cx - dx) * u, y1 = dy + (cy - dy) * u, m = Math.ceil(Math.hypot(x1 - x0, y1 - y0)) * 2;
+    const own = Math.floor(u * n) % 2 === 0, fold = (u * n) % 1;
+    for (let j = 0; j <= m; j++) {
+      const v = j / m, sag = Math.sin(v * Math.PI) * 1.4, k = clamp((v < 0.16 ? 4 : v < 0.62 ? 3 : 2) - (fold > 0.82 ? 1 : 0), 0, 4);
+      b.set(x0 + (x1 - x0) * v, y0 + (y1 - y0) * v + sag, (own ? c : CREAM)[own ? clamp(k - 1, 0, 4) : k]);
+    }
+  }
+}
+// par de varas cruzadas com cabeças de dragão, como nas tendas achadas no navio de Oseberg
+function gablePoles(b, [x0, y0], [x1, y1], [ax, ay], back = 0) {
+  b.over((t) => {
+    for (const [x, y, s] of [[x0, y0, 1], [x1, y1, -1]]) {
+      const ex = ax + (ax - x) * 0.3, ey = ay + (ay - y) * 0.3;
+      t.line(x, y, ex, ey, WOOD[4 - back]); t.line(x + 1, y, ex + 1, ey, WOOD[2 - back]);
+      t.art(Math.round(ex) - (s > 0 ? 1 : 3), Math.round(ey) - 3, s > 0 ? ['.ww..', 'wewww', 'ww.g.', 'ww...'] : ['..ww.', 'wwwew', '.g.ww', '...ww'], { w: WOOD[4 - back], e: INK, g: GOLD[3] });
+    }
+  });
+}
+function tentCamp(b, c, X, F, f) {
+  const front = [X - 11, F - 27], back = [X + 14, F - 30];
+  gablePoles(b, [X + 6, F - 8], [X + 23, F - 5], back, 1);
+  b.over((t) => { t.poly([front, [X - 1, F], [X - 21, F]], INK); t.poly([[X - 11, F - 24], [X - 4, F - 1], [X - 18, F - 1]], (x, y) => (y > F - 7 ? EARTH[1] : WOOD[0])); cloth(t, front, back, [X + 23, F - 5], [X - 1, F], c, 7); });
+  // abas do pano presas para os lados da entrada
+  b.over((t) => { t.poly([front, [X - 21, F], [X - 15, F]], (x) => CREAM[x < X - 17 ? 4 : 2]); });
+  gablePoles(b, [X - 22, F], [X, F + 1], front);
+  for (const [x, y] of [[X + 27, F - 3], [X + 4, F + 3]]) { b.line(x, y, x - 3, y - 5, CREAM[2]); b.rect(x, y - 2, 1, 3, WOOD[4]); }
+  shield(b, X + 11, F - 8, 4, c);
+  campfire(b, X - 11, F + 7, f);
+}
+function bandCamp(b, c, X, F, f) {
+  flag(b, X + 1, F - 44, 30, c, 11, 8, f);
+  const small = (x, y, r) => b.over((t) => {
+    for (let j = 0; j <= 20; j++) { const w = Math.round((j / 20) * 11); for (let d = -w; d <= w; d++) t.set(x + d, y - 20 + j, Math.abs(d) < w * 0.34 && j > 7 ? WOOD[0] : ((Math.floor(((d / (w || 1)) + 1) * 3.5) + r) % 2 ? c[d < 0 ? 3 : 1] : CREAM[d < 0 ? 4 : 2])); }
+    t.line(x - 2, y - 24, x + 1, y - 19, WOOD[4]); t.line(x + 2, y - 24, x - 1, y - 19, WOOD[3]);
+  });
+  small(X - 13, F - 5, 0); small(X + 15, F - 5, 1);
+  // lanças ensarilhadas
+  for (const [x, e] of [[-4, 3], [1, 0], [5, -3]]) { b.line(X + x, F - 2, X + 1 - e * 0.4, F - 22, WOOD[4]); b.rect(X + 1 - e * 0.4 - (e ? Math.sign(e) : 0), F - 25, 1, 4, STEEL[4]); }
+  shield(b, X - 21, F + 1, 3.4, c); shield(b, X + 23, F + 1, 3.4, CREAM, c);
+  campfire(b, X + 1, F + 6, f);
+}
+// drakkar virado de borco sobre estacas: o casco é o telhado
+function hullCamp(b, c, X, F, f) {
+  for (const x of [X - 17, X - 6, X + 6, X + 17]) { b.rect(x, F - 13, 2, 14, WOOD[3]); b.rect(x + 1, F - 13, 1, 14, WOOD[1]); }
+  b.rect(X - 15, F - 13, 31, 11, WOOD[0]);
+  cloth(b, [X - 16, F - 13], [X - 6, F - 13], [X - 6, F], [X - 17, F], c, 3); cloth(b, [X + 7, F - 13], [X + 17, F - 13], [X + 18, F], [X + 7, F], c, 3);
+  b.over((t) => { for (let x = -25; x <= 25; x++) { const h = Math.round(17 * Math.sqrt(1 - (x / 25.5) ** 2)); t.rect(X + x, F - 12 - h, 1, h + 1, (i, y) => WOOD[clamp([3, 2, 2, 1][(y - F + 60) % 4] + (y < F - 20 ? 1 : 0) - (x > 12 ? 1 : 0) + (rnd(i / 6, y / 4) > 0.75 ? 1 : 0), 0, 4)]); } });
+  b.over((t) => { t.rect(X - 21, F - 29, 43, 2, WOOD[4]); t.rect(X - 21, F - 28, 43, 1, WOOD[2]); });
+  for (const x of [-15, -5, 5, 15]) shield(b, X + x, F - 13, 3.6, x % 2 && (x + 15) % 20 ? c : CREAM, x % 2 && (x + 15) % 20 ? CREAM : c);
+  dragon(b, X + 23, F - 22, 1, GOLD); dragon(b, X - 28, F - 22, -1, GOLD);
+  flag(b, X - 2, F - 44, 15, c, 10, 7, f);
+  campfire(b, X, F + 6, f);
+}
+
 // ---------------------------------------------------------------- casas e lotes
 export function houseSprite(variant, level) {
   return memo(`house${variant},${level}`, () => {
@@ -1508,6 +1588,9 @@ const ICONS = {
   wind(b) { for (const [y, n] of [[4, 9], [8, 12], [12, 7]]) b.rect(1, y, n, 1, STEEL[4]); b.line(10, 4, 11, 3, STEEL[4]); b.line(11, 3, 10, 1, STEEL[4]); b.line(13, 8, 14, 7, STEEL[4]); b.line(14, 7, 13, 5, STEEL[4]); b.line(8, 12, 9, 13, STEEL[4]); },
   tower(b) { b.rect(4, 6, 8, 9, (x, y) => STONE[(x + ((y / 3) | 0)) % 4 === 0 ? 1 : x < 8 ? 3 : 2]); b.rect(2, 3, 12, 4, STONE[3]); for (const x of [2, 7, 12]) b.rect(x, 1, 2, 2, STONE[4]); b.rect(3, 6, 10, 1, STONE[0]); b.rect(7, 9, 2, 6, WOOD[0]); },
   hall(b) { gableHouse(b, 7, 14, 7, 5, 6, 3, mat(WOOD, 'flat', 1), roofOf(GOLD, 'flat'), { trim: GOLD }); b.rect(5, 9, 5, 5, WOOD[0]); b.rect(6, 10, 3, 4, FIRE[3]); },
+  camp(b) { // tenda listrada com as varas cruzadas
+    b.art(1, 1, ['....w....w....', '.....w..w.....', '......ww......', '......cC......', '.....ccCC.....', '.....crCR.....', '....ccrRCC....', '....crkkRC....', '...ccrkkRCC...', '...crkkkkRC...', '..ccrkkkkRCC..', '..crkkkkkkRC..', '.ccrkkkkkkRCC.', 'tttttttttttttt'], { w: WOOD[4], c: CREAM[4], C: CREAM[2], r: FIRE[1], R: FIRE[0], k: WOOD[0], t: EARTH[2] });
+  },
   altar(b) { b.poly([[5, 3], [8, 1], [11, 3], [11, 12], [5, 12]], (x) => STONE[x < 8 ? 4 : 2]); b.rect(2, 12, 12, 3, STONE[2]); b.rect(2, 12, 12, 1, STONE[4]); b.art(7, 4, RUNES[2], { '#': FIRE[1] }); },
   odin(b) { for (let x = 1; x < 15; x++) { const h = Math.round(Math.sin(((x - 0.5) / 14) * Math.PI) * 4.6); b.rect(x, 8 - h, 1, h * 2 + 1, CREAM[4]); } b.ell(7.5, 8, 3.4, 3.4, '#4d8fc4'); b.ell(7.5, 8, 1.4, 1.4, INK); b.set(6, 6, '#ffffff'); },
   freyr(b) { b.poly([[3, 13], [3, 6], [8, 2], [13, 2], [13, 7], [9, 12]], (x, y) => LEAF[x + y < 15 ? 4 : 2]); b.line(2, 14, 11, 4, CREAM[3]); },

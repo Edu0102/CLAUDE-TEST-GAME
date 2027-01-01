@@ -3,6 +3,7 @@ import { flowField, nextStep, spots } from './path.js';
 import { foe } from './diplomacy.js';
 import { visible } from './stealth.js';
 import { deposits } from './map.js';
+import { held } from './camp.js';
 
 const SPEED = 1.3, HP = 24;
 const BIRTH = 12; // segundos até a cidade repor um cidadão
@@ -13,7 +14,7 @@ export const jobs = (t) => 3 + t.level;
 // t.folk: quantos estão trabalhando agora; escondido ou em fuga não conta
 export const staff = (t) => IDLE + (1 - IDLE) * Math.min(1, t.folk / jobs(t));
 // riqueza das ilhas do clã em um recurso, na medida de quem está trabalhando
-export const worked = (w, o, kind) => w.towns.reduce((s, t) => (t.owner === o ? s + shareOf(w, t, kind) * staff(t) : s), 0);
+export const worked = (w, o, kind) => w.towns.reduce((s, t) => (t.owner === o ? s + shareOf(w, t, kind) * staff(t) : s), held(w, o, kind));
 // t.share é a parte do recurso principal; a do segundo, na ilha grande, sai da mesma divisão
 function shareOf(w, t, kind) {
   const { more = [], rich } = w.map.isles[t.region];

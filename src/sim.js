@@ -19,6 +19,7 @@ import { credit, prowess, tickDrill } from './veterans.js';
 import { initPlunder, tickPlunder, orderRaid, startRaid, raid, haven, stow, spill, wreck, burden } from './plunder.js';
 import { statsOf, initTowers, towerHp, tickWorks, raze, inherit } from './towers.js';
 import { tickHalls, fellHall } from './hall.js';
+import { CAMP, campOf, tickCamps, fellCamp, musters } from './camp.js';
 import { JARL, fallen, holdBack, led, tickJarls } from './jarl.js';
 import { DUEL, maimed, tickDares } from './holmgang.js';
 
@@ -31,7 +32,7 @@ const BOARD_WAIT = 40;
 export function createWorld(seed, form) {
   const map = makeMap(seed, form);
   const w = {
-    seed, map, rng: makeRng(seed ^ 0x5eed), time: 0, nextId: 1, units: [], arrows: [], events: [],
+    seed, map, rng: makeRng(seed ^ 0x5eed), time: 0, nextId: 1, units: [], camps: [], arrows: [], events: [],
     fields: new Map(), winner: null,
     clans: CLANS.map((c) => ({ style: c.style, silver: 200, alive: true, stats: { kills: 0, lost: 0, captured: 0 } })),
   };
@@ -70,14 +71,15 @@ export function setMode(w, name, fog = false) {
   if (name === 'guia') w.guide = 0;
 }
 
-// Pontos de cada recurso por clã; só muda quando uma cidade troca de dono
-function updateBonus(w) {
+// Pontos de cada recurso por clã; só muda quando uma cidade troca de dono ou um acampamento surge ou some
+export function updateBonus(w) {
   w.clans.forEach((c, o) => {
     c.bonus = Object.fromEntries(Object.keys(RESOURCES).map((k) => [k, 0]));
     for (const is of w.map.isles) {
       if (!is) continue;
       const here = w.towns.filter((t) => t.region === is.region);
-      for (const { kind, rich } of deposits(is)) c.bonus[kind] += (rich * here.filter((t) => t.owner === o).length) / here.length;
+      const camp = campOf(w, o), part = here.length ? here.filter((t) => t.owner === o).length / here.length : camp?.region === is.region && !camp.work ? 1 : 0;
+      for (const { kind, rich } of deposits(is)) c.bonus[kind] += rich * part;
     }
   });
 }
@@ -95,7 +97,7 @@ export function spawn(w, type, owner, x, y) {
 
 // ---------- consultas ----------
 export const maxHp = (t) => (t.kind === 'town' ? LEVELS[t.level].hp * FOCUS[t.focus].hp : t.kind === 'tower' ? towerHp(t) : t.maxHp);
-const built = (e) => e.kind === 'town' || e.kind === 'tower' || e.kind === 'hut';
+const built = (e) => e.kind === 'town' || e.kind === 'tower' || e.kind === 'hut' || e.kind === 'camp';
 const half = (e) => (e.kind === 'town' ? 1.5 : 1); // tiles do centro à parede
 export const townsOf = (w, o) => w.towns.filter((t) => t.owner === o);
 // Fome do Ragnarök: depois dos 15 minutos o limite de tropas encolhe até 40% em 10 minutos.
@@ -160,7 +162,7 @@ function field(w, region, key, seeds) {
 const fieldTo = (w, region, x, y) => field(w, region, `${region}:${x},${y}`, () => [[x, y]]);
 const ring = (t) => {
   const out = [];
-  // tx, ty: centro da cidade, mas canto superior esquerdo da torre e da casa
+  // tx, ty: centro da cidade, mas canto superior esquerdo da torre, da casa e do acampamento
   const [a, b] = t.kind === 'town' ? [-2, 2] : [-1, 2];
   for (let d = a; d <= b; d++) out.push([t.tx + d, t.ty + a], [t.tx + d, t.ty + b], [t.tx + a, t.ty + d], [t.tx + b, t.ty + d]);
   return out;
@@ -451,7 +453,7 @@ export const siege = (w) => (w.doom ? 1 + (w.time - w.doomAt) / 240 : 1);
 
 export function damage(w, target, amount, from) {
   if (target.hp <= 0) return;
-  if (built(target)) amount *= siege(w) / (target.kind === 'hut' ? 1 : 1 + tech(w, target.owner, 'walls'));
+  if (built(target)) amount *= siege(w) / (target.kind === 'hut' || target.kind === 'camp' ? 1 : 1 + tech(w, target.owner, 'walls'));
   target.hp -= amount * hide(w, target);
   target.hurt = target.lastHit = w.time;
   if (target.kind === 'hut') target.town.lastHit = w.time;
@@ -460,6 +462,7 @@ export function damage(w, target, amount, from) {
   if (target.hp > 0) return;
   if (target.kind === 'town') capture(w, target, from.owner);
   else if (target.kind === 'tower') raze(w, target, from.owner);
+  else if (target.kind === 'camp') fellCamp(w, target, from.owner);
   else if (target.kind === 'hut') wreck(w, target, from.unit ?? from);
   else if (target.kind === 'folk') w.events.push({ type: 'slain', x: target.x, y: target.y, folk: target });
   else { kill(w, target, from.owner); credit(w, from.unit ?? from); }
@@ -537,8 +540,8 @@ export function nearestEnemy(w, u, radius, reach) {
     if (d < bd && reach(e, d)) { bd = d; best = e; }
   }
   if (best || built(u) || u.owner === NEUTRAL) return best;
-  // sem tropas por perto: o que estiver mais próximo entre cidadãos, cidades e torres
-  for (const e of [...w.folk, ...w.towns, ...w.towers]) {
+  // sem tropas por perto: o que estiver mais próximo entre cidadãos, cidades, torres e acampamentos
+  for (const e of [...w.folk, ...w.towns, ...w.towers, ...w.camps]) {
     if (!alive(e) || !foe(w, u.owner, e.owner) || !canHit(w, u, e)) continue;
     const d = gap(u, e);
     if (d < bd && reach(e, d)) { bd = d; best = e; }
@@ -780,17 +783,22 @@ function tickTown(w, t) {
   const [sx, sy] = q.type === 'ship' ? [t.dock.wx, t.dock.wy] : [t.tx, t.ty + 2];
   const u = spawn(w, q.type, t.owner, sx + 0.5, sy + 0.5);
   w.events.push({ type: 'trained', x: u.x, y: u.y, unit: u, town: t });
-  if (t.rally) orderMove(w, [u], t.rally.x, t.rally.y);
+  const waits = t.rally && musters(w, t, u);
+  if (waits) u.muster = w.time;
+  if (t.rally && !waits && !(t.rally.camp && u.type === 'ship')) orderMove(w, [u], t.rally.x, t.rally.y);
   else if (q.type !== 'ship') {
     const list = spots(w.map, t.region, t.tx, t.ty + 4, 12);
     const [x, y] = list[(w.rng() * list.length) | 0];
     orderMove(w, [u], x, y);
+    if (waits && u.order) u.order.yard = true;
   }
 }
 
 function heal(w, u) {
   if (u.owner === NEUTRAL || u.hp >= u.maxHp || w.time - u.hurt < REPAIR_DELAY) return;
   for (const t of w.towns) if (t.owner === u.owner && Math.hypot(t.x - u.x, t.y - u.y) < 11) { u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.03 * DT); return; }
+  const c = campOf(w, u.owner);
+  if (c && !c.work && Math.hypot(c.x - u.x, c.y - u.y) < CAMP.reach) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CAMP.heal * DT);
 }
 
 export function tick(w) {
@@ -805,6 +813,7 @@ export function tick(w) {
   for (const t of w.towns) tickTown(w, t);
   for (const t of w.towers) tickTower(w, t);
   tickHalls(w);
+  tickCamps(w);
   if (Math.round(w.time / DT) % 4 === 0) { tickStealth(w); tickJarls(w); }
   tickFolk(w);
   const fires = burning(w);

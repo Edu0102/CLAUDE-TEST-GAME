@@ -64,9 +64,11 @@ export const SHAPES = {
   cintura: { lobes: [[-0.88, 0, 0.72], [0.88, 0, 0.72], [-0.2, 0, 0.24], [0.2, 0, 0.24]], spine: [[-0.88, 0], [0.88, 0]], towns: [[-0.94, 0], [0.94, 0]], sites: [[-0.6, 0.45]] },
   ferradura: { lobes: bow.map(([x, y]) => [x, y, 0.52]), spine: bow, towns: [[-0.82, 0.05], [0.82, 0.05]], sites: [[0, 0.84]] },
   fiorde: { lobes: [[-0.3, 0, 0.95], [0.3, 0, 0.95]], cut: [0, -2, 0, 0.3, 0.17], spine: [[-0.66, 0], [-0.25, 0.62], [0.25, 0.62], [0.66, 0]], towns: [[-0.72, 0], [0.72, 0]], sites: [[0, 0.85]] },
+  // sem cidade: só o recurso, de quem acampar nela
+  ilhota: { lobes: [[-0.22, 0, 0.86], [0.22, 0, 0.86]], spine: [[-0.2, 0], [0.2, 0]], towns: [], sites: [[0, -0.15]] },
   grande: { lobes: [[0, -0.71, 0.9], [-0.84, 0.52, 0.9], [0.84, 0.52, 0.9], [0, 0.13, 0.65]], spine: [[0, -0.9], [0, 0.13], [-0.97, 0.58], [0, 0.13], [0.97, 0.58]], towns: [[0, -0.9], [-0.97, 0.58], [0.97, 0.58]], sites: [[0, 0.85], [0.8, -0.35]] },
 };
-const COMMON = Object.keys(SHAPES).filter((k) => k !== 'grande'), SINGLE = ['redonda', 'comprida', 'fiorde']; // os que cabem em ilha de uma cidade
+const COMMON = Object.keys(SHAPES).filter((k) => k !== 'grande' && k !== 'ilhota'), SINGLE = ['redonda', 'comprida', 'fiorde']; // os que cabem em ilha de uma cidade
 const SPINE = 3.2; // meia largura da passagem, em tiles
 const far = (x, y) => Math.sqrt(x * x + y * y); // bem mais rápido que Math.hypot, e aqui são milhões
 const turn = ([x, y], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
@@ -79,7 +81,7 @@ function toLine(x, y, [ax, ay], [bx, by]) {
 
 // ---------- posição das ilhas ----------
 const CHANNEL = 4;
-const FAIR = 10; // diferença aceita entre os clãs, em tiles
+const FAIR = 10, FAIR_ISLET = 15; // diferença aceita entre os clãs, em tiles, e a aceita até a ilhota mais próxima
 const span = (list) => Math.max(...list) - Math.min(...list);
 // tiles de mar entre duas ilhas
 function between(a, b) {
@@ -90,13 +92,14 @@ function between(a, b) {
 const gapsOf = (list) => list.map((a) => list.map((b) => (a === b ? Infinity : between(a, b))));
 
 // Diferenças, em tiles, entre o clã mais bem e o mais mal colocado: até a ilha livre mais
-// próxima, até a mais rica, até o rival mais próximo e na média dos rivais.
+// próxima, até a mais rica, até a ilhota mais próxima, até o rival mais próximo e na média dos rivais.
 export function unfairness(islands, gaps = gapsOf(islands)) {
-  const at = islands.map((_, i) => i), homes = at.filter((i) => islands[i].owner !== NEUTRAL), free = at.filter((i) => islands[i].owner === NEUTRAL);
+  const at = islands.map((_, i) => i), homes = at.filter((i) => islands[i].owner !== NEUTRAL), isle = (small) => at.filter((i) => islands[i].owner === NEUTRAL && (islands[i].form === 'ilhota') === small), free = isle(false), islets = isle(true);
   const best = free.find((i) => islands[i].rich === 3), rivals = homes.map((h) => homes.filter((o) => o !== h).map((o) => gaps[h][o]));
   return [
     span(homes.map((h) => Math.min(...free.map((f) => gaps[h][f])))),
     span(homes.map((h) => gaps[h][best])),
+    islets.length ? span(homes.map((h) => Math.min(...islets.map((f) => gaps[h][f])))) : 0,
     span(rivals.map((d) => Math.min(...d))),
     span(rivals.map((d) => (d[0] + d[1] + d[2]) / 3)),
   ];
@@ -113,7 +116,7 @@ function pose(is) {
   return is;
 }
 
-// 4 ilhas natais com a mesma forma e o mesmo tamanho, e de 2 a 5 livres. Parte de posições sorteadas e move
+// 4 ilhas natais com a mesma forma e o mesmo tamanho, de 2 a 5 livres e até duas ilhotas. Parte de posições sorteadas e move
 // uma ilha por vez, ficando só com o que melhora, até estarem afastadas e o começo ser justo.
 function layout(rng, only) {
   const int = (a, b) => a + ((rng() * (b - a + 1)) | 0), pick = (list) => only ?? list[(rng() * list.length) | 0];
@@ -131,6 +134,7 @@ function layout(rng, only) {
     for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) crowd += Math.max(0, CHANNEL - gaps[i][j]);
     return crowd * 5 + unfairness(list, gaps).reduce((s, d) => s + Math.max(0, d - FAIR), 0);
   };
+  let tight = 0;
   for (let round = 0; round < 24; round++) {
     // não coube: tira uma ilha livre e tenta de novo
     if (round && round % 4 === 0 && isles.length > 6) isles.pop();
@@ -143,9 +147,25 @@ function layout(rng, only) {
       const moved = gaps.map((g, j) => (j === k ? row : g.with(k, row[j]))), d = cost(next, moved);
       if (d <= c) { now = next; gaps = moved; c = d; }
     }
-    if (!c) return now;
+    if (c) continue;
+    const islets = scatter(now, () => put(make('ilhota', int(7, 8), NEUTRAL, 1, 0)));
+    // mar cheio demais em cinco arranjos: fica sem ilhota
+    if (islets || ++tight === 5) return [...now, ...(islets ?? [])];
   }
   throw new Cramped('ilhas não couberam');
+}
+
+// As ilhotas entram por último, no mar que sobrou: duas, com a mais próxima a distância parecida
+// para os quatro clãs. Devolve null se nenhum par de lugares é justo
+function scatter(isles, put) {
+  const homes = isles.filter((is) => is.owner !== NEUTRAL), list = [];
+  for (let i = 0; i < 1500 && list.length < 60; i++) {
+    const is = put();
+    if (isles.every((o) => between(is, o) >= CHANNEL)) list.push({ is, gaps: homes.map((h) => between(is, h)) });
+  }
+  const pairs = list.flatMap((a, i) => list.slice(0, i).filter((b) => between(a.is, b.is) >= CHANNEL).map((b) => [a, b]));
+  const fair = (set) => span(homes.map((_, h) => Math.min(...set.map((s) => s.gaps[h])))) <= FAIR_ISLET;
+  return pairs.find(fair)?.map(({ is }) => is) ?? null;
 }
 
 // poucas sementes dão uma ilha sem lugar para tudo: aí vale o mapa de outra, longe, para as vizinhas não se repetirem
@@ -206,7 +226,8 @@ function drawMap(seed, form) {
   const sea = flood(0, (n) => tiles[n] === DEEP).seen;
   for (let i = 0; i < tiles.length; i++) if (!sea[i]) tiles[i] = GRASS;
   const main = new Uint8Array(W * H);
-  for (const t of towns) if (!main[idx(t.x, t.y)]) for (const n of flood(idx(t.x, t.y), (n) => tiles[n] !== DEEP).list) main[n] = 1;
+  const hearts = [...towns, ...islands.filter((is) => !is.towns).map((is) => ({ x: Math.round(is.x), y: Math.round(is.y) }))];
+  for (const t of hearts) if (!main[idx(t.x, t.y)]) for (const n of flood(idx(t.x, t.y), (n) => tiles[n] !== DEEP).list) main[n] = 1;
   for (let i = 0; i < tiles.length; i++) if (tiles[i] !== DEEP && !main[i]) tiles[i] = DEEP;
 
   // distância até a água -> praia; distância até a terra -> água rasa
@@ -227,7 +248,7 @@ function drawMap(seed, form) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = idx(x, y);
     if (tiles[i] !== GRASS || !clear(x, y)) continue;
-    if (noise(x / 4, y / 4, seed + 20) > 0.7) { if (own[i] < 0 || along(own[i], x, y) >= SPINE) tiles[i] = ROCK; }
+    if (noise(x / 4, y / 4, seed + 20) > 0.7) { if (own[i] < 0 || (islands[own[i]].towns && along(own[i], x, y) >= SPINE)) tiles[i] = ROCK; }
     else if (noise(x / 5, y / 5, seed + 30) > 0.52 && hash2(x, y, seed) > 0.2) tiles[i] = FOREST;
   }
 
@@ -246,21 +267,21 @@ function drawMap(seed, form) {
   const region = new Int8Array(W * H).fill(-1);
   for (let i = 0; i < tiles.length; i++) if (isWater(tiles[i])) region[i] = 0;
   let nextRegion = 1;
-  for (const t of towns) {
-    const gate = idx(t.x, t.y + 2);
+  const claim = (gate) => {
     if (region[gate] < 0) {
       for (const n of flood(gate, (n) => !blocked[n]).list) region[n] = nextRegion;
       nextRegion++;
     }
-    t.region = region[gate];
-  }
+    return region[gate];
+  };
+  for (const t of towns) t.region = claim(idx(t.x, t.y + 2));
   // ilhas natais têm riqueza igual e um recurso cada; a maior ilha livre é a mais rica
   const kinds = Object.keys(RESOURCES);
   for (let i = 3; i > 0; i--) { const j = (rng() * (i + 1)) | 0; [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
   const isles = [];
   islands.forEach((is, i) => {
     const home = is.owner !== NEUTRAL, [site, second] = sites[i];
-    const region = towns[isleOf.indexOf(i)].region, kind = home ? kinds[i] : kinds[(rng() * 4) | 0];
+    const region = is.towns ? towns[isleOf.indexOf(i)].region : claim(idx(site.x, site.y + 2)), kind = home ? kinds[i] : kinds[(rng() * 4) | 0];
     isles[region] = { region, home: is.owner, kind, rich: is.rich, site, more: [] };
     if (second) isles[region].more.push({ kind: kinds[(kinds.indexOf(kind) + 1 + ((rng() * 3) | 0)) % 4], rich: 2, site: second });
   });

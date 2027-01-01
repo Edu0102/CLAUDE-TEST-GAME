@@ -24,14 +24,15 @@ export function unpack(saved) {
   const { w } = saved;
   w.rng = makeRng(w.rng);
   w.towers.forEach(ofTown);
+  w.camps ??= []; // partida de antes dos acampamentos
   w.fog = w.fog?.map((f, o) => createFog(w, o, f)) ?? null;
   return saved;
 }
 
 // Quais campos um mundo recém-criado tem. Se uma versão nova do jogo muda isso, a partida antiga
-// não serve mais: faltariam valores no meio da conta
+// não serve mais: faltariam valores no meio da conta. Os acampamentos ficam de fora porque unpack completa a partida sem eles
 export const shapeOf = (w) => JSON.stringify([w, w.units[0], w.towns[0], w.towers[0], w.folk[0], w.clans[0]]
-  .map((o) => Object.entries(o).map(([k, v]) => (v?.constructor === Object ? [k, Object.keys(v)] : k))));
+  .map((o) => Object.entries(o).filter(([k]) => k !== 'camps').map(([k, v]) => (v?.constructor === Object ? [k, Object.keys(v)] : k))));
 
 // ---------- armazenamento ----------
 const wait = (req) => new Promise((ok, no) => { req.onsuccess = () => ok(req.result); req.onerror = () => no(req.error); });
