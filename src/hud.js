@@ -165,7 +165,7 @@ export function createHud(game, actions) {
   const honorName = (h) => (h >= 75 ? tr('Honrado', 'Honorable') : h >= 40 ? tr('Respeitado', 'Respected') : h >= 25 ? tr('Suspeito', 'Suspect') : tr('Desonrado', 'Dishonored'));
   const moodName = (o) => (o >= 40 ? tr('gosta de você', 'likes you') : o >= 10 ? tr('simpatiza com você', 'is friendly to you') : o > -10 ? tr('é indiferente a você', 'is indifferent to you') : o > -40 ? tr('desconfia de você', 'distrusts you') : tr('odeia você', 'hates you'));
   const stateOf = (r) => (r.state === 'war' ? tr('Em guerra', 'At war') : r.warAt !== null ? tr('Guerra a caminho', 'War is coming') : r.ally ? tr('Aliança', 'Alliance') : r.state === 'pact' ? tr('Pacto', 'Pact') : game.w.time < r.truce ? tr('Trégua', 'Truce') : tr('Neutro', 'Neutral'));
-  const stateIcon = (r) => (r.state === 'war' || r.warAt !== null ? 'war' : r.ally ? 'ally' : r.state);
+  const stateIcon = (r) => (r.state === 'war' || r.warAt !== null ? 'war' : r.ally ? 'ally' : r.state === 'neutral' && game.w.time < r.truce ? 'truce' : r.state);
 
   // contra quem o jogador entraria em guerra ao aceitar
   const allyWars = (o) => { const list = wars(game.w, o).filter((c) => c && relation(game.w, 0, c).state === 'neutral'); return list.length ? tr(`. Você entra contra ${list.map((c) => `o ${clanOf(c).name}`).join(' e ')}`, `. You join against ${list.map((c) => `the ${clanOf(c).name}`).join(' and ')}`) : ''; };
@@ -200,14 +200,14 @@ export function createHud(game, actions) {
       }).join('')}`;
   }
 
-  const TONE = { war: 'var(--bad)', pact: '#6fb4ff', ally: 'var(--gold)', neutral: 'var(--dim)' };
+  const TONE = { war: 'var(--bad)', pact: '#6fb4ff', ally: 'var(--gold)', truce: 'var(--bone)', neutral: 'var(--dim)' };
   function clansSheet() {
     const { w } = game, up = (i) => w.clans[i].alive;
     const short = (i) => (i ? shortName(CLANS[i]) : tr('Você', 'You'));
     const cell = (i, j) => {
       if (i === j || !up(i) || !up(j)) return '<td>–</td>';
       const r = relation(w, i, j);
-      return `<td style="color:${TONE[stateIcon(r)]}" title="${short(i)} ${tr('e', 'and')} ${short(j)}: ${stateOf(r).toLowerCase()}">${img(stateIcon(r))}<span>${{ war: tr('Guerra', 'War'), pact: tr('Pacto', 'Pact'), ally: tr('Aliança', 'Alliance'), neutral: stateOf(r) }[stateIcon(r)]}</span><small data-pair="${i}${j}"></small></td>`;
+      return `<td style="color:${TONE[stateIcon(r)]}" title="${short(i)} ${tr('e', 'and')} ${short(j)}: ${stateOf(r).toLowerCase()}">${img(stateIcon(r))}<span>${{ war: tr('Guerra', 'War'), pact: tr('Pacto', 'Pact'), ally: tr('Aliança', 'Alliance') }[stateIcon(r)] ?? stateOf(r)}</span><small data-pair="${i}${j}"></small></td>`;
     };
     return `${sheetHead(tr('Relações entre os clãs', 'Relations between the clans'))}
       <table><thead><tr><th>${tr('Clã', 'Clan')}</th>${CLANS.map((c, j) => `<th><span class="clan ${up(j) ? '' : 'dead'}" style="--c:${c.color}">${short(j)}</span></th>`).join('')}<th>${tr('Honra', 'Honor')}</th><th>${tr('O que acha de você', 'Opinion of you')}</th></tr></thead><tbody>${CLANS.map((c, i) => `<tr class="${up(i) ? '' : 'dead'}"><th>${i ? `<button class="clan" data-clan="${i}" style="--c:${c.color}" ${up(i) ? `title="${tr('Abrir o painel do clã', 'Open the clan panel')}"` : 'disabled'}>${short(i)}</button>` : `<span class="clan" style="--c:${c.color}">${tr('Você', 'You')}</span>`}</th>${CLANS.map((_, j) => cell(i, j)).join('')}<td title="${honorName(w.clans[i].honor)}">${Math.round(w.clans[i].honor)}</td><td>${!i ? '–' : up(i) ? moodName(w.opinion[i][0]).replace(/( de| com| a| to)? (você|you)$/, '') : tr('caiu', 'fallen')}</td></tr>`).join('')}</tbody></table>
