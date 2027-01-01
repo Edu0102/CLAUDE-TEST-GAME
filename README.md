@@ -128,7 +128,7 @@ Cada clã começa com um jarl, que não custa prata, não se recruta e não ocup
 
 ## Holmgang
 
-Duelo entre os jarls de dois clãs em guerra, até o primeiro sangue. Escolha um clã no topo e use **Desafiar para o holmgang**, ou responda ao desafio de um rival. A partida para enquanto o duelo acontece.
+Duelo entre os jarls de dois clãs em guerra, até o primeiro sangue. Escolha um clã no topo e use **Holmgang**, ou responda ao desafio de um rival. A partida para enquanto o duelo acontece.
 
 - **Golpes:** cada jarl tem 3 escudos, o desafiado bate primeiro e os golpes se alternam, no alto ou embaixo. Escudo no lado certo segura; no errado, quebra. Sem escudos, o próximo erro é sangue. No teclado, as setas para cima e para baixo escolhem o lado.
 - **Ler o rival:** cada jarl rival dá 65% dos golpes no lado preferido, e guarda mais o lado que você repete. **Deixar com o jarl** resolve o resto na sorte.

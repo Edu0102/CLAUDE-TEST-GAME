@@ -182,7 +182,7 @@ export function createHud(game, actions) {
         <button class="cmd" data-deal="gift" title="${tr('Melhora a opinião do clã sobre você', 'Improves the opinion the clan has of you')}">${img('tribute')}<span>${tr('Enviar tributo', 'Send tribute')}<small>${TRIBUTE} ${tr('prata', 'silver')}</small></span></button></div>`}`;
   }
 
-  const duelButton = (i) => `<button class="cmd ${barredDuel(game.w, 0, i) ? 'off' : ''}" data-deal="duel">${img('holmgang')}<span>${tr('Desafiar para o holmgang', 'Challenge to holmgang')}<small>${tr('duelo entre os jarls', 'a duel between jarls')}</small></span></button>`;
+  const duelButton = (i) => `<button class="cmd ${barredDuel(game.w, 0, i) ? 'off' : ''}" data-deal="duel" title="${tr('Desafiar para um duelo entre os jarls', 'Challenge to a duel between jarls')}">${img('holmgang')}<span>Holmgang<small>${tr('desafiar o jarl', 'challenge the jarl')}</small></span></button>`;
   const geldButton = (deal, name, payer) => `<button class="cmd ${game.w.clans[payer].silver < geld(game.w, payer) ? 'off' : ''}" data-deal="${deal}" title="${tr(`Trégua de ${GELD.truce / 60} minutos. Cada pagamento encarece o próximo`, `A ${GELD.truce / 60}-minute truce. Each payment makes the next one dearer`)}">${img('danegeld')}<span>${name}<small>${geld(game.w, payer)} ${tr('prata', 'silver')}</small></span></button>`;
 
   const sheetHead = (t) => `<div class="row head"><h2>${t}</h2><button data-close="1" aria-label="${tr('Fechar', 'Close')}" title="${tr('Fechar (Esc)', 'Close (Esc)')}">✕</button></div>`;

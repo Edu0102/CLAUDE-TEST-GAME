@@ -1094,15 +1094,18 @@ export function unitSprite(type, owner, frame, flip, rank = 0, look = 0) {
 // O jarl de perto, com escudo. pose: 'ready', 'high' e 'low' (golpe), 'up' e 'down' (escudo), 'won', 'hurt'. armed: ainda tem escudo
 export const duelist = (owner, pose, armed, flip) => memo(`duelo,${owner},${pose},${armed},${flip}`, () => {
   const c = clanRamp(owner), b = new Pix(56, 44), ax = 24, F = 39, hit = pose === 'high' || pose === 'low', down = pose === 'hurt';
-  const lean = hit ? 2 : pose === 'up' || pose === 'down' ? -1 : down ? -2 : 0, y = F - 16 + (down ? 4 : 0), x = ax - 7 + lean;
+  const lean = hit ? 2 : pose === 'up' || pose === 'down' ? -1 : down ? -2 : 0, y = F - 16 + (down ? 1 : 0), x = ax - 7 + lean;
   const key = {
     h: STEEL[2], H: STEEL[4], k: STEEL[1], G: GOLD[3], g: GOLD[1], S: SKIN[2], e: INK, B: BEARD.jarl[2], b: BEARD.jarl[1], F: '#a58a6c', f: '#735a4b',
     C: c[2], c: c[1], L: c[3], W: WOOD[1], w: WOOD[0], M: STEEL[2], m: STEEL[1], P: '#5c5468', p: '#423c51', O: WOOD[2], o: WOOD[1],
   };
   for (let j = y + 11; j < F - 1; j++) b.rect(x - (hit ? 1 : 0), j, 11, 1, (i) => c[i < x + 1 ? 3 : i < x + 3 ? 2 : i > x + 9 ? 0 : 1]); // manto
   if (!down) b.art(ax - 5, F - 3, hit ? ['...PPPPPp...', '..PP...Ppp..', '.OOO....OOo.'] : ['..PP..Pp..', '.PP...Ppp.', '.OOo..OOo.'], key);
-  b.art(x, y, BODY.jarl, key);
-  if (down) b.over((t) => t.art(x - 2, F - 4, ['..........PPP..', '.........PPPPp.', '.........p..Pp.', 'OOppp.....OOOo.'], key)); // um joelho no manto
+  if (down) { // cabeça baixa, um joelho no chão, o outro pé à frente e o manto caído para trás
+    b.art(x, y + 7, BODY.jarl.slice(7), key);
+    b.over((t) => t.art(x + 1, y + 1, BODY.jarl.slice(0, 7), key));
+    b.over((t) => t.art(x - 3, F - 7, ['...LC............', '..LCCc...........', '..LCCc...........', '.LCCCc......PPPp.', '.LCCCc.....PPPPp.', 'LCCCcPPPp.....Pp.', 'LCCcOOPPp....OOOo'], key));
+  } else b.art(x, y, BODY.jarl, key);
   const sword = (x0, y0, x1, y1) => b.over((t) => { // lâmina larga, guarda e pomo de ouro
     const n = Math.hypot(x1 - x0, y1 - y0), u = (x1 - x0) / n, v = (y1 - y0) / n, steep = Math.abs(v) > Math.abs(u);
     t.line(x0, y0, x1, y1, STEEL[4]);
@@ -1120,7 +1123,7 @@ export const duelist = (owner, pose, armed, flip) => memo(`duelo,${owner},${pose
   else if (pose === 'up') { sword(x, y + 10, x - 9, y + 13); guard(x + 11, y + 2); }
   else if (pose === 'down') { sword(x, y + 7, x - 7, y - 2); guard(x + 11, y + 12); }
   else if (pose === 'won') { guard(x + 1, y + 10); sword(x + 12, y + 3, x + 13, y - 12); }
-  else if (down) sword(x + 13, y + 6, x + 14, F); // apoiado na espada
+  else if (down) sword(x + 17, y + 4, x + 17, F); // apoiado na espada
   else if (armed) { sword(x, y + 8, x - 4, y - 6); guard(x + 11, y + 8); }
   else sword(x + 10, y + 9, x + 15, y - 5); // sem escudo, a espada vai à frente do corpo
   b.outline();

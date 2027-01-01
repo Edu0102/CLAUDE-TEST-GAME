@@ -164,13 +164,14 @@ button:disabled { opacity: .45; cursor: default; }
 .box::backdrop { background: rgba(13, 20, 36, .62); }
 .box h1 { margin: 0 0 12px; font-size: 24px; }
 /* holmgang: o desenho tem 142x64 pontos, ampliado por um número inteiro */
-#duel { width: fit-content; max-width: none; overflow: hidden; outline: 0; --k: 4; }
-#duel canvas { display: block; width: calc(142px * var(--k)); max-width: 100%; aspect-ratio: 142 / 64; margin: 8px auto; border: 2px solid var(--ink); image-rendering: pixelated; }
+#duel { width: fit-content; max-width: calc(94vw / var(--ui)); outline: 0; --k: 4; --rest: 260px; }
+#duel canvas { display: block; width: calc(142px * var(--k)); max-width: min(100%, (100vh / var(--ui) - var(--rest)) * 2.22); aspect-ratio: 142 / 64; margin: 8px auto; border: 2px solid var(--ink); image-rendering: pixelated; }
 #duel h1 { margin: 0; font-size: 20px; }
-#duel .sides { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-#duel .sides > span { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+#duel .sides { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+#duel .sides > span { flex: 1 0 auto; display: flex; align-items: center; gap: 8px; }
 #duel .sides > span:last-child { justify-content: flex-end; text-align: right; }
 #duel .sides b { white-space: nowrap; color: var(--bone); border-bottom: 3px solid var(--c); }
+#duel .sides [role] { display: flex; }
 #duel .sides img { width: 30px; image-rendering: pixelated; }
 #duel p { margin: 0; text-align: center; }
 #duel .ask { font-size: 16px; }
@@ -318,7 +319,11 @@ body:not(.touch) #nav .only-touch, .touch kbd { display: none; }
   #card h1 { font-size: 20px; }
   .box { padding: 8px 16px 12px; }
   .box h1 { margin-bottom: 6px; font-size: 18px; }
-  #duel { --k: 3; }
+  #duel { --k: 3; --rest: 196px; }
+  #duel h1 { font-size: 16px; }
+  #duel .sides { gap: 8px; font-size: 13px; }
+  #duel .sides > span { gap: 5px; }
+  #duel .sides img { width: 24px; }
   #duel canvas { margin-block: 4px; }
   #duel .past { min-height: 1.4em; font-size: 12px; }
   #duel .acts { margin-top: 3px; }
