@@ -238,11 +238,12 @@ function drawMap(seed, form, rare) {
     : [{ ...is, shape: SHAPES[is.form] }]));
   const own = new Int8Array(W * H).fill(-1); // de que ilha o tile pode ser; -1 é sempre mar
   const paint = new Map(); // o desenho da especial, por tile
-  const moat = new Uint8Array(W * H); // mar em volta da especial, que nenhuma vizinha ocupa
-  islands.forEach(({ x, y, shape }, i) => shape.cells && weathered(shape, x, y, seed).forEach((c) => {
+  const wild = !!rare && RARE[rare].group !== 'reais'; // as ilhas reais ficam como no desenho, sem ruído
+  const moat = new Uint8Array(W * H), ring = wild ? 3 : 0; // mar em volta da especial, que nenhuma vizinha ocupa
+  islands.forEach(({ x, y, shape }, i) => shape.cells && (wild ? weathered(shape, x, y, seed) : shape.cells.map((c) => ({ x: x + c.x, y: y + c.y, c: c.c }))).forEach((c) => {
     const n = idx(c.x, c.y);
     own[n] = i; tiles[n] = GRASS; paint.set(n, c.c);
-    for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (inside(c.x + a, c.y + b)) moat[idx(c.x + a, c.y + b)] = 1;
+    for (let b = -ring; b <= ring; b++) for (let a = -ring; a <= ring; a++) if (inside(c.x + a, c.y + b)) moat[idx(c.x + a, c.y + b)] = 1;
   }));
 
   const spines = islands.map((is) => is.shape.spine.map((p) => onMap(is, p)));
@@ -303,7 +304,7 @@ function drawMap(seed, form, rare) {
   const clear = (x, y, r = 7) => towns.every((t) => Math.abs(t.x - x) > r || Math.abs(t.y - y) > r);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = idx(x, y);
-    if (tiles[i] === GRASS && near(x, y, noise(x / 5, y / 5, seed + 7) > (!paint.has(i) ? 0.45 : clear(x, y) ? 0.6 : 1) ? 2 : 1, isWater)) tiles[i] = SAND;
+    if (tiles[i] === GRASS && near(x, y, noise(x / 5, y / 5, seed + 7) > (!paint.has(i) ? 0.45 : wild && clear(x, y) ? 0.6 : 1) ? 2 : 1, isWater)) tiles[i] = SAND;
     else if (tiles[i] === DEEP && near(x, y, 2, (t) => !isWater(t))) tiles[i] = SHALLOW;
   }
 
@@ -311,7 +312,7 @@ function drawMap(seed, form, rare) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = idx(x, y);
     if (tiles[i] !== GRASS) continue;
-    const grove = paint.get(i) === 'g' && clear(x, y) && noise(x / 4, y / 4, seed + 31) > 0.7, look = grove ? FOREST : LOOK[paint.get(i)];
+    const grove = wild && paint.get(i) === 'g' && clear(x, y) && noise(x / 4, y / 4, seed + 31) > 0.7, look = grove ? FOREST : LOOK[paint.get(i)];
     if (look) { if (look < FOREST || clear(x, y, 6)) tiles[i] = look; continue; }
     if (!clear(x, y)) continue;
     if (noise(x / 4, y / 4, seed + 20) > 0.7) { if (own[i] < 0 || (paint.has(i) ? !near(x, y, 5, isWater) : islands[own[i]].towns && along(own[i], x, y) >= SPINE)) tiles[i] = ROCK; }

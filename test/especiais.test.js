@@ -68,3 +68,11 @@ test('o mapa varia a ilha a cada semente, mas a serpente não perde o olho nem f
   }
   assert.equal(shapes.size, 12);
 });
+
+test('as ilhas reais saem com o contorno verdadeiro em todo mapa', () => {
+  for (const id of ids.filter((id) => RARE[id].group === 'reais')) for (const seed of [3, 8]) {
+    const m = makeMap(seed, undefined, id), { art, towns: [[tx, ty]] } = RARE[id], [[x, y]] = rareOf(m).spots, land = m.towns.find((t) => t.x === x && t.y === y);
+    const wrong = art.flatMap((row, b) => [...row].map((c, a) => c === '#' && m.tiles[(land.y - ty + b) * 144 + land.x - tx + a] < SAND)).filter(Boolean).length;
+    assert.ok(wrong < 30, `${id}: ${wrong} tiles fora do contorno`); // só as ilhotinhas soltas do desenho somem
+  }
+});
