@@ -68,7 +68,7 @@ export function testar(game, actions, hud) {
   });
   add('Drakkar preso', (w) => {
     if (w.ice.now !== 'shut') return hud.say('Congele o mar antes');
-    const { map } = w, home = townsOf(w, 0)[0], [c] = w.ice.tiles.toSorted((a, b) => far(a, home) - far(b, home));
+    const { map } = w, home = townsOf(w, 0)[0], [c] = w.ice.tiles.filter((i) => map.walk[i] > 0).sort((a, b) => far(a, home) - far(b, home));
     const x = c % 144, y = (c / 144) | 0, ship = spawn(w, 'ship', 0, x + 0.5, y + 0.5);
     w.ice.holes.push({ tiles: [], until: w.time }); // o gelo se refaz e prende quem está nele
     for (const [i, j] of spots(map, map.walk[c], x, y + 5, 4)) spawn(w, 'axe', 0, i + 0.5, j + 0.5);

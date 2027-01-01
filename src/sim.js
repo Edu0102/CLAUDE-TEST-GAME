@@ -223,7 +223,7 @@ export function orderMove(w, units, x, y, { attack = false, queue = false } = {}
   const ships = units.filter((u) => u.type === 'ship');
   const troops = units.filter((u) => u.type !== 'ship');
   if (region > 0) {
-        // o segredo do gelo: avançar sobre um canal congelado manda o drakkar quebrá-lo. Mover, com a mesma mira, só chega perto
+    // o segredo do gelo: avançar sobre um canal congelado manda o drakkar quebrá-lo. Mover, com a mesma mira, só chega perto
     const rams = attack && iced(w.map, idx(x, y)) ? ships.filter((s) => !stuck(s)) : [];
     for (const s of rams) give(s, { type: 'ram', x: x + 0.5, y: y + 0.5 }, queue);
     for (const s of ships) if (s.cargo.length && !rams.includes(s)) give(s, unloadOrder(w, region, x, y, null), queue);
