@@ -16,7 +16,6 @@ import { onTouch } from './touch.js';
 import { wooded, orderBurn, torches } from './fire.js';
 import { idx, inside, rareOf } from './map.js';
 import { RARE, draw, discover, found } from './especiais.js';
-import { testar } from './testar.js';
 import { HALL, victors } from './hall.js';
 import { visible } from './stealth.js';
 import { foe, relation, sealed, GELD } from './diplomacy.js';
@@ -666,7 +665,6 @@ function enter(w) {
   const home = townsOf(game.w, 0)[0];
   r.center(home.x, home.y);
 }
-testar(game, (w, mode, fog = !!game.fog) => { enter(w); start(mode, fog); }, actions.look, hud.toast); // só para o teste: sai antes da main
 // veste o jogador com as cores do clã; true se mudou
 function dress(house) {
   if (house === CLANS[0].id) return false;
