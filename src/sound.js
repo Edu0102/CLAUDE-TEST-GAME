@@ -40,6 +40,12 @@ const EFFECTS = {
       for (const ratio of [1, 1.51, 2.37]) v.tone('triangle', 1150 * p * ratio, t, 0.16, 0.09 / ratio);
     }
   },
+  // escudo que se parte: pancada, estalo da madeira e lascas caindo
+  split(v, t, p) {
+    v.tone('sine', 150 * p, t, 0.16, 0.6, { to: 55 });
+    v.noise(t, 0.09, 0.9, { cut: 1300 * p, kind: 'bandpass' });
+    for (let i = 0; i < 6; i++) v.noise(t + 0.04 + rand(0, 0.28), 0.025, rand(0.3, 0.6), { cut: rand(1600, 3400), kind: 'bandpass', q: 3 });
+  },
   arrow(v, t, p) {
     v.noise(t, 0.17, 1.1, { attack: 0.03, cut: 3200 * p, cutEnd: 900 * p, kind: 'bandpass', q: 2.5 });
     v.tone('triangle', 230 * p, t, 0.05, 0.2, { to: 140 * p });

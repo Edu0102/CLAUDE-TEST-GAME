@@ -20,6 +20,7 @@ import { initPlunder, tickPlunder, orderRaid, startRaid, raid, haven, stow, spil
 import { statsOf, initTowers, towerHp, tickWorks, raze, inherit } from './towers.js';
 import { tickHalls, fellHall } from './hall.js';
 import { JARL, fallen, holdBack, led, tickJarls } from './jarl.js';
+import { DUEL, maimed, tickDares } from './holmgang.js';
 
 export const START_ARMY = ['axe', 'axe', 'spear', 'bow'];
 const TOWN_RANGE = 6.5;
@@ -100,8 +101,11 @@ export const townsOf = (w, o) => w.towns.filter((t) => t.owner === o);
 // Fome do Ragnarök: depois dos 15 minutos o limite de tropas encolhe até 40% em 10 minutos.
 // Sem isso, dois clãs no teto de 100 tropas trocam cidades para sempre.
 const hunger = (w) => (w.doom ? Math.max(0.4, Math.min(1, 1 - (0.6 * (w.time - Math.max(w.doomAt, RAGNAROK))) / 600)) : 1);
-export const popCap = (w, o) => Math.min(POP_MAX, Math.floor(hunger(w) * (4 + tech(w, o, 'barns') + Math.floor(w.clans[o].bonus.fertile * RESOURCES.fertile.pop)
-  + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].pop, 0))));
+export function popCap(w, o) {
+  const cap = Math.min(POP_MAX, Math.floor(hunger(w) * (4 + tech(w, o, 'barns') + Math.floor(w.clans[o].bonus.fertile * RESOURCES.fertile.pop)
+    + townsOf(w, o).reduce((s, t) => s + LEVELS[t.level].pop, 0))));
+  return Math.min(cap, Math.max(DUEL.floor, cap - maimed(w, o))); // as derrotas no holmgang do Ragnarök encolhem o limite
+}
 export const popUsed = (w, o) => w.units.reduce((s, u) => s + (u.owner === o ? spaceOf(u.cargo ?? [u]) : 0), 0)
   + townsOf(w, o).reduce((s, t) => s + spaceOf(t.queue.filter((q) => q.type !== 'ship')), 0);
 export const seats = (ship) => UNITS.ship.cap + ship.hull * RESEARCH.hull.gain;
@@ -461,7 +465,7 @@ export function damage(w, target, amount, from) {
   else { kill(w, target, from.owner); credit(w, from.unit ?? from); }
 }
 
-function kill(w, u, by) {
+export function kill(w, u, by) {
   const lost = 1 + (u.cargo?.length ?? 0);
   u.hp = 0;
   for (const o of [by, u.owner]) addFaith(w, o, lost * FAITH.battle);
@@ -790,9 +794,10 @@ function heal(w, u) {
 }
 
 export function tick(w) {
-  if (w.winner !== null) return;
+  if (w.winner !== null || w.duel) return;
   w.time += DT;
   tickWeather(w);
+  tickDares(w);
   tickDiplomacy(w, DT);
   tickEconomy(w, DT);
   tickRites(w);

@@ -17,7 +17,7 @@ export function initEconomy(w) {
 
 // ---------- estoque ----------
 export const have = (w, o, k) => (k === 'silver' ? w.clans[o].silver : w.clans[o].stock[k]);
-const add = (w, o, k, n) => { if (k === 'silver') w.clans[o].silver += n; else w.clans[o].stock[k] += n; };
+export const add = (w, o, k, n) => { if (k === 'silver') w.clans[o].silver += n; else w.clans[o].stock[k] += n; };
 const basic = (n) => (n ? BASIC.first + (n - 1) * BASIC.more : 0);
 export const yieldOf = (w, o, k) => (worked(w, o, k) * RATE + basic(w.towns.filter((t) => t.owner === o).length)) * w.clans[o].boost * (k === 'fertile' ? WEATHER[w.weather.type].food ?? 1 : 1);
 
