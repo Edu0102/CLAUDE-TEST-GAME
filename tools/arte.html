@@ -15,6 +15,7 @@
 <script type="module">
   import * as S from '../src/sprites.js';
   import { makeFlames, burn } from '../src/flames.js';
+  import { RARE } from '../src/especiais.js';
   import { makeMap, hash2, idx, deposits, SHAPES } from '../src/map.js';
   import { TILE, W, H, FOREST, ROCK } from '../src/config.js';
 
@@ -91,7 +92,7 @@
 
   // ?forma=fiorde desenha todas as ilhas comuns com um formato só; ?tudo mostra o mapa inteiro
   function scene(form = q.get('forma') ?? undefined, whole = q.has('tudo')) {
-    const map = makeMap(+(q.get('seed') ?? 7), form), z = +(q.get('z') ?? 2);
+    const map = makeMap(+(q.get('seed') ?? 7), form, q.get('rara') ?? undefined), z = +(q.get('z') ?? 2);
     let t = performance.now();
     const ground = S.buildTerrain(map);
     info.textContent = `buildTerrain ${(performance.now() - t).toFixed(0)} ms`;

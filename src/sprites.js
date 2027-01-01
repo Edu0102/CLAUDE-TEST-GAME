@@ -1,5 +1,6 @@
 import { TILE, W, H, SAND, GRASS, FOREST, ROCK, clanOf } from './config.js';
 import { hash2, noise, idx, inside } from './map.js';
+import { RARE } from './especiais.js';
 import { flowField, nextStep } from './path.js';
 
 // ---------------------------------------------------------------- paleta (rampas do escuro ao claro)
@@ -1480,6 +1481,10 @@ const crossed = (b, axe, x, y) => {
   });
 };
 const ICONS = {
+  chart(b) { // mapa enrolado com uma ilha e a rota
+    b.rect(2, 3, 12, 10, (x, y) => CREAM[y === 3 ? 4 : 3]); for (const x of [1, 13]) { b.rect(x, 2, 2, 12, CREAM[2]); b.rect(x, 2, 1, 12, CREAM[4]); }
+    b.ell(6.5, 8.5, 2.6, 2.2, LEAF[3]); b.set(5, 8, LEAF[4]); for (const [x, y] of [[9, 7], [10, 6], [11, 5], [12, 5], [11, 9], [12, 10], [12, 8], [11, 10]]) b.set(x, y, FIRE[1]);
+  },
   silver(b) {
     b.ell(7.5, 8.5, 6.4, 6.4, STEEL[0]); b.ell(7.5, 7.5, 6.4, 6.4, STEEL[1]); b.ell(7.5, 7.5, 5.4, 5.4, (x, y) => STEEL[x + y < 13 ? 4 : 3]);
     b.rect(7, 4, 1, 8, STEEL[0]); b.line(8, 4, 10, 6, STEEL[0]); b.line(8, 7, 10, 9, STEEL[0]);
@@ -1618,6 +1623,26 @@ export const jarlFlag = (o) => memo('jarl flag' + o, () => {
   b.art(1, 1, ['G.......', 'PLLLLLLL', 'PCCCCCC.', 'PCCCCC..', 'PCCCCCC.', 'PGGGGGGG', 'P.......', 'P.......', 'P.......', 'P.......'], { G: GOLD[3], P: CREAM[4], L: c[3], C: c[2] });
   b.outline();
   return b.sprite(1, 10);
+});
+// a ilha especial no dicionário: o desenho dela em miniatura, com o raso em volta
+export const isleSprite = (id) => memo('ilha ' + id, () => {
+  const { art, towns } = RARE[id], Z = 4, wide = Math.max(...art.map((r) => r.length)), n = Math.max(wide, art.length) + 6, b = new Pix(n * Z, n * Z);
+  const ox = (n - wide) >> 1, oy = (n - art.length) >> 1, at = (x, y) => art[y - oy]?.[x - ox] ?? '.', ground = { '#': LEAF, g: LEAF, t: LEAF, s: BEACH, r: STEEL };
+  const wet = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r && at(x + i, y + j) !== '.') return true; return false; };
+  b.rect(0, 0, n * Z, n * Z, '#152542');
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const c = at(x, y), edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => at(x + i, y + j) === '.');
+    if (c === '.') { if (wet(x, y, 2)) b.rect(x * Z, y * Z, Z, Z, wet(x, y, 1) ? '#3f8a98' : '#235a78'); }
+    else b.rect(x * Z, y * Z, Z, Z, (px, py) => { const v = hash2(px, py, 3); return edge || c === 's' ? BEACH[v < 0.2 ? 2 : 3] : ground[c][v < 0.25 ? 1 : 2]; });
+  }
+  // mata e pedra saem do tile, como no mapa; a terra livre ganha árvores esparsas
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const c = at(x, y), X = x * Z, Y = y * Z;
+    if (c === 't' || (c === '#' && hash2(x >> 2, y >> 2, 8) < 0.16 && [-1, 0, 1].every((i) => [-1, 0, 1].every((j) => at(x + i, y + j) === '#')))) b.poly([[X + 1, Y - 3], [X + 3, Y + 3], [X - 1, Y + 3]], (px) => LEAF[px > X + 1 ? 0 : 1]);
+    if (c === 'r') b.poly([[X + 2, Y - 3], [X + 4, Y + 3], [X, Y + 3]], (px) => STEEL[px > X + 2 ? 2 : 4]);
+  }
+  for (const [x, y] of towns) { const X = (x + ox) * Z, Y = (y + oy) * Z; b.rect(X - 5, Y, 13, 7, WOOD[2]); b.poly([[X + 1, Y - 7], [X + 8, Y], [X - 6, Y]], (px) => THATCH[px > X + 1 ? 2 : 4]); }
+  return b.sprite(0, 0).canvas;
 });
 export function iconSprite(name) {
   return memo('icon ' + name, () => {

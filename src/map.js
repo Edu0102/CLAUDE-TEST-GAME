@@ -1,4 +1,5 @@
 import { W, H, DEEP, SHALLOW, SAND, GRASS, FOREST, ROCK, NEUTRAL, RESOURCES } from './config.js';
+import { RARE } from './especiais.js';
 
 // mulberry32
 export function makeRng(seed) {
@@ -69,6 +70,7 @@ export const SHAPES = {
   grande: { lobes: [[0, -0.71, 0.9], [-0.84, 0.52, 0.9], [0.84, 0.52, 0.9], [0, 0.13, 0.65]], spine: [[0, -0.9], [0, 0.13], [-0.97, 0.58], [0, 0.13], [0.97, 0.58]], towns: [[0, -0.9], [-0.97, 0.58], [0.97, 0.58]], sites: [[0, 0.85], [0.8, -0.35]] },
 };
 const COMMON = Object.keys(SHAPES).filter((k) => k !== 'grande' && k !== 'ilhota'), SINGLE = ['redonda', 'comprida', 'fiorde']; // os que cabem em ilha de uma cidade
+const BEND = 5.5; // quanto o ruído entorta a ilha especial, em tiles de ponta a ponta
 const SPINE = 3.2; // meia largura da passagem, em tiles
 const far = (x, y) => Math.sqrt(x * x + y * y); // bem mais rápido que Math.hypot, e aqui são milhões
 const turn = ([x, y], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
@@ -77,6 +79,51 @@ const onMap = (is, p) => { const [x, y] = turn(p, is.a); return [is.x + x * is.r
 function toLine(x, y, [ax, ay], [bx, by]) {
   const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
   return far(x - ax - t * dx, y - ay - t * dy);
+}
+
+// Ilha especial em tiles, a partir do centro do desenho: as partes de terra, cada uma com seus tiles, cidades, recursos
+// e os círculos que a cobrem, para medir a distância até as outras ilhas
+const traced = new Map();
+function trace(id) {
+  if (traced.has(id)) return traced.get(id);
+  const { art, towns, sites, marks = [] } = RARE[id], ox = Math.max(...art.map((r) => r.length)) >> 1, oy = art.length >> 1;
+  const land = new Map(art.flatMap((row, y) => [...row].flatMap((c, x) => (c === '.' ? [] : [[`${x - ox},${y - oy}`, { x: x - ox, y: y - oy, c }]])))), at = ([x, y]) => [x - ox, y - oy];
+  const parts = [];
+  for (const left = new Map(land); left.size;) {
+    const cells = [left.values().next().value], has = ([x, y]) => cells.some((c) => c.x === x && c.y === y);
+    left.delete(`${cells[0].x},${cells[0].y}`);
+    for (const { x, y } of cells) for (const [dx, dy] of N4) { const k = `${x + dx},${y + dy}`; if (left.has(k)) { cells.push(left.get(k)); left.delete(k); } }
+    if (!towns.map(at).some(has)) continue; // ilhotinha do contorno real
+    const shore = cells.flatMap(({ x, y }) => N4.map(([dx, dy]) => [x + dx, y + dy]).filter((p) => !land.has(p.join())));
+    const room = cells.map((c) => ({ ...c, r: Math.min(...shore.map(([x, y]) => far(x - c.x, y - c.y))) })).sort((a, b) => b.r - a.r), lobes = [];
+    for (const { x, y, r } of room) if (!lobes.some(([a, b, q]) => far(a - x, b - y) < q + 1)) lobes.push([x, y, r]);
+    parts.push({ cells, lobes, towns: towns.map(at).filter(has), sites: sites.map(at).filter(has), spine: [[0, 0]], calm: [...towns, ...sites].map(at), marks: marks.map(at) });
+  }
+  const shape = { parts, lobes: parts.flatMap((p) => p.lobes) };
+  traced.set(id, shape);
+  return shape;
+}
+
+// O desenho fica inteiro só no dicionário. No mapa, um ruído entorta costas, matas e pedras juntas, diferente a cada semente:
+// tudo ondula sem rasgar, e menos nas marcas de cada uma, como olhos e boca, que ficam limpas (k). Cidades e recursos não saem do lugar.
+function weathered({ cells, calm, marks }, ox, oy, seed) {
+  const drawn = new Map(cells.map((c) => [`${c.x},${c.y}`, c.c])), out = [], xs = cells.map((c) => c.x), ys = cells.map((c) => c.y);
+  for (let y = Math.min(...ys) - 4; y <= Math.max(...ys) + 4; y++) for (let x = Math.min(...xs) - 4; x <= Math.max(...xs) + 4; x++) {
+    const X = x + ox, Y = y + oy, from = (list, free) => Math.max(0, Math.min(1, (Math.min(...list.map(([a, b]) => far(a - x, b - y))) - free) / 5)), mark = from(marks, 4);
+    const k = Math.min(from(calm, 6), 0.35 + 0.65 * mark);
+    const push = (s) => k * ((noise(X / 7, Y / 7, seed + s) - 0.5) * BEND + (noise(X / 2.5, Y / 2.5, seed + s + 1) - 0.5) * 2.4);
+    const c = drawn.get(`${Math.round(x + push(50))},${Math.round(y + push(52))}`);
+    if (c && inside(X, Y)) out.push({ x: X, y: Y, c: c === 't' ? (noise(X / 3, Y / 3, seed + 54) > 0.66 ? 'g' : c) : mark < 0.4 && '#g'.includes(c) ? 'k' : c });
+  }
+  // a boca da serpente se fechou, ou uma ponta sumiu: melhor outra semente
+  if (Math.abs(out.length / cells.length - 1) > 0.15) throw new Cramped('ilha especial deformada demais');
+  return out;
+}
+
+// a ilha especial do mapa e onde ficam as cidades dela, ou undefined
+export function rareOf({ islands }) {
+  const is = islands.find((i) => RARE[i.form]);
+  return is && { id: is.form, spots: trace(is.form).parts.flatMap((p) => p.towns).map(([x, y]) => [is.x + x, is.y + y]) };
 }
 
 // ---------- posição das ilhas ----------
@@ -118,17 +165,19 @@ function pose(is) {
 
 // 4 ilhas natais com a mesma forma e o mesmo tamanho, de 2 a 5 livres e até duas ilhotas. Parte de posições sorteadas e move
 // uma ilha por vez, ficando só com o que melhora, até estarem afastadas e o começo ser justo.
-function layout(rng, only) {
+function layout(rng, only, rare) {
   const int = (a, b) => a + ((rng() * (b - a + 1)) | 0), pick = (list) => only ?? list[(rng() * list.length) | 0];
   const make = (form, r, owner, rich, towns) => ({ form, r, owner, rich, towns });
-  const home = int(16, 18), form = pick(COMMON), count = int(2, 5);
+  // a especial é grande: sobra mar para menos ilhas livres, e natais um pouco menores
+  const home = int(16, rare ? 17 : 18), form = pick(COMMON), count = rare ? int(1, 3) : int(2, 5);
   const isles = [0, 1, 2, 3].map((o) => make(form, home, o, 1, 2));
-  isles.push(rng() < 0.4 && !only ? make('grande', int(15, 16), NEUTRAL, 3, 3) : make(pick(COMMON), int(15, 16), NEUTRAL, 3, 2));
+  // a especial toma o lugar da mais rica
+  isles.push(rare ? make(rare, 1, NEUTRAL, 3, 0) : rng() < 0.4 && !only ? make('grande', int(15, 16), NEUTRAL, 3, 3) : make(pick(COMMON), int(15, 16), NEUTRAL, 3, 2));
   for (let i = 1; i < count; i++) {
     const r = int(10, 15);
     isles.push(r > 14 ? make(pick(COMMON), r, NEUTRAL, 2, 2) : make(only && SINGLE.includes(only) ? only : SINGLE[(rng() * SINGLE.length) | 0], r, NEUTRAL, r < 12 ? 1 : 2, 1));
   }
-  const put = (is) => pose({ ...is, shape: SHAPES[is.form], a: rng() * Math.PI * 2, x: int(is.r + 5, W - is.r - 6), y: int(is.r + 4, H - is.r - 5) });
+  const put = (is) => pose({ ...is, shape: SHAPES[is.form] ?? trace(is.form), a: SHAPES[is.form] ? rng() * Math.PI * 2 : 0, x: int(is.r + 5, W - is.r - 6), y: int(is.r + 4, H - is.r - 5) });
   // pior que limit já basta: o aperto entre ilhas é barato de medir, e a justiça, cara
   const cost = (list, gaps, limit = Infinity) => {
     let crowd = 0;
@@ -138,12 +187,12 @@ function layout(rng, only) {
   let tight = 0;
   for (let round = 0; round < 24; round++) {
     // não coube: tira uma ilha livre e tenta de novo
-    if (round && round % 4 === 0 && isles.length > 6) isles.pop();
+    if (round && round % 4 === 0 && isles.length > (rare ? 5 : 6)) isles.pop();
     let now = isles.map(put), gaps = gapsOf(now), c = cost(now, gaps);
     for (let i = 0, stale = 0; i < 1200 && c > 0 && stale < STALE; i++) {
       // às vezes pula para longe, em geral só dá um passo curto
       const k = (rng() * now.length) | 0, is = now[k];
-      const q = rng() > 0.15 ? pose({ ...is, a: is.a + rng() - 0.5, x: is.x + int(-6, 6), y: is.y + int(-6, 6) }) : put(is);
+      const q = rng() > 0.15 ? pose({ ...is, a: is.shape.parts ? 0 : is.a + rng() - 0.5, x: is.x + int(-6, 6), y: is.y + int(-6, 6) }) : put(is);
       const row = now.map((o, j) => (j === k ? Infinity : between(q, o))), next = now.with(k, q);
       const moved = gaps.map((g, j) => { if (j === k) return row; const o = g.slice(); o[k] = row[j]; return o; }), d = cost(next, moved, c);
       stale = d < c ? 0 : stale + 1;
@@ -171,20 +220,31 @@ function scatter(isles, put) {
 }
 
 // poucas sementes dão uma ilha sem lugar para tudo: aí vale o mapa de outra, longe, para as vizinhas não se repetirem
-// form: todas as ilhas comuns com um formato só, para os testes
-export function makeMap(seed, form) {
+// form: todas as ilhas comuns com um formato só, para os testes; rare: a ilha especial do mapa, ver draw em especiais.js
+export function makeMap(seed, form, rare) {
   for (;; seed = (seed + 0x9e3779b9) | 0) {
-    try { return drawMap(seed, form); } catch (e) { if (!(e instanceof Cramped)) throw e; }
+    try { return drawMap(seed, form, rare); } catch (e) { if (!(e instanceof Cramped)) throw e; }
   }
 }
 class Cramped extends Error {}
 
-function drawMap(seed, form) {
+function drawMap(seed, form, rare) {
   const rng = makeRng(seed);
   const tiles = new Uint8Array(W * H).fill(DEEP);
   const blocked = new Uint8Array(W * H);
-  const islands = layout(rng, form);
+  // cada parte da especial é uma ilha: o yin yang são duas
+  const islands = layout(rng, form, rare).flatMap(({ shape: { parts }, ...is }) => (parts
+    ? parts.map((p) => ({ ...is, shape: p, towns: p.towns.length, rich: parts.length > 1 ? 2 : is.rich, lobes: p.lobes.map(([x, y, r]) => [is.x + x, is.y + y, r]) }))
+    : [{ ...is, shape: SHAPES[is.form] }]));
   const own = new Int8Array(W * H).fill(-1); // de que ilha o tile pode ser; -1 é sempre mar
+  const paint = new Map(); // o desenho da especial, por tile
+  const wild = !!rare && RARE[rare].group !== 'reais'; // as ilhas reais ficam como no desenho, sem ruído
+  const moat = new Uint8Array(W * H), ring = wild ? 3 : 0; // mar em volta da especial, que nenhuma vizinha ocupa
+  islands.forEach(({ x, y, shape }, i) => shape.cells && (wild ? weathered(shape, x, y, seed) : shape.cells.map((c) => ({ x: x + c.x, y: y + c.y, c: c.c }))).forEach((c) => {
+    const n = idx(c.x, c.y);
+    own[n] = i; tiles[n] = GRASS; paint.set(n, c.c);
+    for (let b = -ring; b <= ring; b++) for (let a = -ring; a <= ring; a++) if (inside(c.x + a, c.y + b)) moat[idx(c.x + a, c.y + b)] = 1;
+  }));
 
   const spines = islands.map((is) => is.shape.spine.map((p) => onMap(is, p)));
   const along = (i, x, y) => { let m = Infinity; for (let k = 1; k < spines[i].length; k++) m = Math.min(m, toLine(x, y, spines[i][k - 1], spines[i][k])); return m; };
@@ -198,6 +258,7 @@ function drawMap(seed, form) {
       for (const [a, b, r] of lobes) d = Math.min(d, far(x - a, y - b) - edge * r);
       if (d < near) { next = near; near = d; i = k; } else if (d < next) next = d;
     });
+    if (islands[i].shape.cells || moat[idx(x, y)]) continue;
     const cut = cuts[i];
     // o fiorde serpenteia um pouco, sem estreitar
     const sway = (s) => (noise(x / 7, y / 7, seed + s) - 0.5) * 5;
@@ -219,7 +280,7 @@ function drawMap(seed, form) {
     isleOf.push(i);
   };
   islands.forEach((is, i) => {
-    const spots = is.towns === 1 && is.form !== 'fiorde' ? [[0, 0]] : is.shape.towns.slice(0, is.towns);
+    const spots = is.towns === 1 && is.form !== 'fiorde' && !is.shape.cells ? [[0, 0]] : is.shape.towns.slice(0, is.towns);
     if (is.owner !== NEUTRAL && rng() < 0.5) spots.reverse(); // em que ponta o clã começa
     spots.forEach((p, k) => addTown(...onMap(is, p), k ? NEUTRAL : is.owner, i));
   });
@@ -240,17 +301,21 @@ function drawMap(seed, form) {
     return false;
   };
   const isWater = (t) => t === DEEP || t === SHALLOW;
+  const clear = (x, y, r = 7) => towns.every((t) => Math.abs(t.x - x) > r || Math.abs(t.y - y) > r);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = idx(x, y);
-    if (tiles[i] === GRASS && near(x, y, noise(x / 5, y / 5, seed + 7) > 0.45 ? 2 : 1, isWater)) tiles[i] = SAND;
+    if (tiles[i] === GRASS && near(x, y, noise(x / 5, y / 5, seed + 7) > (!paint.has(i) ? 0.45 : wild && clear(x, y) ? 0.6 : 1) ? 2 : 1, isWater)) tiles[i] = SAND;
     else if (tiles[i] === DEEP && near(x, y, 2, (t) => !isWater(t))) tiles[i] = SHALLOW;
   }
 
-  const clear = (x, y) => towns.every((t) => Math.abs(t.x - x) > 7 || Math.abs(t.y - y) > 7);
+  const LOOK = { g: GRASS, k: GRASS, s: SAND, t: FOREST, r: ROCK };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = idx(x, y);
-    if (tiles[i] !== GRASS || !clear(x, y)) continue;
-    if (noise(x / 4, y / 4, seed + 20) > 0.7) { if (own[i] < 0 || (islands[own[i]].towns && along(own[i], x, y) >= SPINE)) tiles[i] = ROCK; }
+    if (tiles[i] !== GRASS) continue;
+    const grove = wild && paint.get(i) === 'g' && clear(x, y) && noise(x / 4, y / 4, seed + 31) > 0.7, look = grove ? FOREST : LOOK[paint.get(i)];
+    if (look) { if (look < FOREST || clear(x, y, 6)) tiles[i] = look; continue; }
+    if (!clear(x, y)) continue;
+    if (noise(x / 4, y / 4, seed + 20) > 0.7) { if (own[i] < 0 || (paint.has(i) ? !near(x, y, 5, isWater) : islands[own[i]].towns && along(own[i], x, y) >= SPINE)) tiles[i] = ROCK; }
     else if (noise(x / 5, y / 5, seed + 30) > 0.52 && hash2(x, y, seed) > 0.2) tiles[i] = FOREST;
   }
 
@@ -261,7 +326,7 @@ function drawMap(seed, form) {
     if (t.plots.length < 5) throw new Cramped('cidade sem espaço para casas');
     for (const [x, y] of t.plots) for (const a of [0, 1]) for (const b of [0, 1]) blocked[idx(x + a, y + b)] = 1;
   }
-  const sites = islands.map((is, i) => is.shape.sites.map((p) => placeSite(onMap(is, p).map(Math.round), (n, x, y) => own[n] === i && along(i, x, y) > 1.5, tiles, blocked)));
+  const sites = islands.map((is, i) => is.shape.sites.map((p) => placeSite(onMap(is, p).map(Math.round), (n, x, y) => own[n] === i && (paint.has(n) || along(i, x, y) > 1.5), tiles, blocked)));
   for (const t of towns) t.pads = placePads(t, towns, tiles, blocked, flood(idx(t.x, t.y + 2), (n) => !blocked[n] && tiles[n] !== ROCK && !isWater(tiles[n])).seen, seed);
   for (let i = 0; i < tiles.length; i++) if (tiles[i] === ROCK || isWater(tiles[i])) blocked[i] = 1;
 
@@ -283,7 +348,7 @@ function drawMap(seed, form) {
   const isles = [];
   islands.forEach((is, i) => {
     const home = is.owner !== NEUTRAL, [site, second] = sites[i];
-    const region = is.towns ? towns[isleOf.indexOf(i)].region : claim(idx(site.x, site.y + 2)), kind = home ? kinds[i] : kinds[(rng() * 4) | 0];
+    const region = is.towns ? towns[isleOf.indexOf(i)].region : claim(idx(site.x, site.y + 2)), kind = RARE[is.form]?.kind ?? (home ? kinds[i] : kinds[(rng() * 4) | 0]);
     isles[region] = { region, home: is.owner, kind, rich: is.rich, site, more: [] };
     if (second) isles[region].more.push({ kind: kinds[(kinds.indexOf(kind) + 1 + ((rng() * 3) | 0)) % 4], rich: 2, site: second });
   });

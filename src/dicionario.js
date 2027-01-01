@@ -14,6 +14,7 @@ import { FIRE } from './fire.js';
 import { PANIC } from './panic.js';
 import { PLUNDER } from './plunder.js';
 import { SPOT } from './stealth.js';
+import { RARE, found } from './especiais.js';
 import { tr, num } from './lang.js';
 
 const pct = (n) => `${Math.round(n * 100)}%`;
@@ -128,5 +129,9 @@ export const CHAPTERS = [
       { icon: 'holmgang', name: tr('Holmgang no Ragnarök', 'Holmgang during Ragnarök'), text: tr(`Não há trégua: a guerra continua. O jarl que perde morre, e o clã dele perde ${DUEL.maim} espaços do limite de tropas para sempre, a cada derrota, até sobrarem ${DUEL.floor}. O vencedor leva o mesmo prêmio. Recusar custa também ${pct(DUEL.toll)} do ferro, da madeira e da comida, que vão para quem desafiou.`, `There is no truce: the war goes on. The losing jarl dies, and their clan loses ${DUEL.maim} spaces of its troop limit forever, with every defeat, down to ${DUEL.floor}. The winner takes the same prize. Refusing also costs ${pct(DUEL.toll)} of your iron, timber and food, which go to the challenger.`) },
       { icon: 'time', name: 'Ragnarök', text: tr(`Aos ${RAGNAROK / 60} minutos os pactos caem, todos entram em guerra, as muralhas enfraquecem e o limite de tropas encolhe. No Viking, guerras e muralhas fracas valem desde o começo; as pazes com todos os rivais o encerram por ${RAGNAROK / 60} minutos, e o próximo é definitivo. No definitivo, só há acordos enquanto existir um Grande Salão.`, `At ${RAGNAROK / 60} minutes pacts collapse, everyone goes to war, walls weaken and the troop limit shrinks. On Viking, the wars and weak walls apply from the start; making peace with every rival ends it for ${RAGNAROK / 60} minutes, and the next one is final. In the final one, deals exist only while a Great Hall stands.`) },
     ],
+  },
+  {
+    get name() { return `${tr('Ilhas', 'Islands')} ${found.size}/${Object.keys(RARE).length}`; }, icon: 'chart',
+    get entries() { return Object.entries(RARE).map(([id, r]) => (found.has(id) ? { isle: id, name: r.name, text: r.story } : { isle: '', name: '?', text: tr('Ainda não avistada.', 'Not sighted yet.') })); },
   },
 ];

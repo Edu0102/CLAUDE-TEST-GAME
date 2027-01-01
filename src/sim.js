@@ -29,8 +29,8 @@ const REPAIR_DELAY = 8;
 const GUARD_RANGE = 4;
 const BOARD_WAIT = 40;
 
-export function createWorld(seed, form) {
-  const map = makeMap(seed, form);
+export function createWorld(seed, form, rare) {
+  const map = makeMap(seed, form, rare);
   const w = {
     seed, map, rng: makeRng(seed ^ 0x5eed), time: 0, nextId: 1, units: [], camps: [], arrows: [], events: [],
     fields: new Map(), winner: null,

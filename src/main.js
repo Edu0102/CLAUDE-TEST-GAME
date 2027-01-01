@@ -14,7 +14,8 @@ import { wear } from './themes/wear.js';
 import { createSound } from './sound.js';
 import { onTouch } from './touch.js';
 import { wooded, orderBurn, torches } from './fire.js';
-import { idx, inside } from './map.js';
+import { idx, inside, rareOf } from './map.js';
+import { RARE, draw, discover, found } from './especiais.js';
 import { HALL, victors } from './hall.js';
 import { visible } from './stealth.js';
 import { foe, relation, sealed, GELD } from './diplomacy.js';
@@ -637,7 +638,17 @@ function onEvent(e) {
 }
 
 // ---------- partida ----------
-const newWorld = (seed) => enter(createWorld(seed));
+const newWorld = (seed) => enter(createWorld(seed, undefined, draw(seed, new Date())));
+// a ilha especial na tela e fora da névoa entra no dicionário
+function sight() {
+  const rare = rareOf(game.w.map);
+  if (!rare || found.has(rare.id)) return;
+  const spot = rare.spots.find(([x, y]) => { const [px, py] = r.toScreen(x, y); return px > 0 && py > 0 && px < innerWidth && py < innerHeight && (!game.fog || game.fog.known(x, y)); });
+  if (!spot) return;
+  discover(rare.id);
+  hud.toast(tr(`Ilha descoberta: ${RARE[rare.id].name}`, `Island discovered: ${RARE[rare.id].name}`), { x: spot[0], y: spot[1], color: '#f0c463' });
+  game.sound.play('levelup');
+}
 function enter(w) {
   game.w = w;
   actions.freeze(false);
@@ -790,6 +801,7 @@ function frame(now) {
       game.sound.play('levelup');
       if (!STEPS[game.w.guide]) hud.toast(tr('Agora derrube os três clãs rivais', 'Now bring down the three rival clans'), { color: '#f0c463', life: 10000 });
     }
+    if (playing) sight();
     hud.update();
     pings = pings.filter((p) => p.until > now);
     r.drawMini(mini.getContext('2d'), pings, now / 1000);
