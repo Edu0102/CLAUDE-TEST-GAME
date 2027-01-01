@@ -1090,6 +1090,100 @@ export function unitSprite(type, owner, frame, flip, rank = 0, look = 0) {
   });
 }
 
+// ---------- holmgang ----------
+// O jarl de perto, com escudo. pose: 'ready', 'high' e 'low' (golpe), 'up' e 'down' (escudo), 'won', 'hurt'. armed: ainda tem escudo
+export const duelist = (owner, pose, armed, flip) => memo(`duelo,${owner},${pose},${armed},${flip}`, () => {
+  const c = clanRamp(owner), b = new Pix(56, 44), ax = 24, F = 39, hit = pose === 'high' || pose === 'low', down = pose === 'hurt';
+  const lean = hit ? 2 : pose === 'up' || pose === 'down' ? -1 : down ? -2 : 0, y = F - 16 + (down ? 1 : 0), x = ax - 7 + lean;
+  const key = {
+    h: STEEL[2], H: STEEL[4], k: STEEL[1], G: GOLD[3], g: GOLD[1], S: SKIN[2], e: INK, B: BEARD.jarl[2], b: BEARD.jarl[1], F: '#a58a6c', f: '#735a4b',
+    C: c[2], c: c[1], L: c[3], W: WOOD[1], w: WOOD[0], M: STEEL[2], m: STEEL[1], P: '#5c5468', p: '#423c51', O: WOOD[2], o: WOOD[1],
+  };
+  for (let j = y + 11; j < F - 1; j++) b.rect(x - (hit ? 1 : 0), j, 11, 1, (i) => c[i < x + 1 ? 3 : i < x + 3 ? 2 : i > x + 9 ? 0 : 1]); // manto
+  if (!down) b.art(ax - 5, F - 3, hit ? ['...PPPPPp...', '..PP...Ppp..', '.OOO....OOo.'] : ['..PP..Pp..', '.PP...Ppp.', '.OOo..OOo.'], key);
+  if (down) { // cabeça baixa, um joelho no chão, o outro pé à frente e o manto caído para trás
+    b.art(x, y + 7, BODY.jarl.slice(7), key);
+    b.over((t) => t.art(x + 1, y + 1, BODY.jarl.slice(0, 7), key));
+    b.over((t) => t.art(x - 3, F - 7, ['...LC............', '..LCCc...........', '..LCCc...........', '.LCCCc......PPPp.', '.LCCCc.....PPPPp.', 'LCCCcPPPp.....Pp.', 'LCCcOOPPp....OOOo'], key));
+  } else b.art(x, y, BODY.jarl, key);
+  const sword = (x0, y0, x1, y1) => b.over((t) => { // lâmina larga, guarda e pomo de ouro
+    const n = Math.hypot(x1 - x0, y1 - y0), u = (x1 - x0) / n, v = (y1 - y0) / n, steep = Math.abs(v) > Math.abs(u);
+    t.line(x0, y0, x1, y1, STEEL[4]);
+    t.line(x0 + (steep ? 1 : 0), y0 + (steep ? 0 : 1), x1 - u * 2 + (steep ? 1 : 0), y1 - v * 2 + (steep ? 0 : 1), STEEL[2]);
+    t.line(x0 - v * 2, y0 + u * 2, x0 + v * 2, y0 - u * 2, GOLD[3]);
+    t.line(x0 - u, y0 - v, x0 - u * 2, y0 - v * 2, WOOD[3]); t.set(x0 - u * 3, y0 - v * 3, GOLD[2]);
+    t.rect(Math.round(x0 - u * 2), Math.round(y0 - v * 2), 2, 2, SKIN[2]);
+  });
+  const guard = (cx, cy) => armed && b.over((t) => {
+    shield(t, cx, cy, 5.2, c);
+    for (let a = 0; a < 6.2; a += 0.785) t.set(cx + Math.cos(a) * 5, cy + Math.sin(a) * 5, STEEL[3]); // rebites do aro
+  });
+  if (pose === 'high') { guard(x + 1, y + 10); sword(x + 12, y + 3, x + 26, y + 2); }
+  else if (pose === 'low') { guard(x + 1, y + 7); sword(x + 12, y + 11, x + 25, y + 13); }
+  else if (pose === 'up') { sword(x, y + 10, x - 9, y + 13); guard(x + 11, y + 2); }
+  else if (pose === 'down') { sword(x, y + 7, x - 7, y - 2); guard(x + 11, y + 12); }
+  else if (pose === 'won') { guard(x + 1, y + 10); sword(x + 12, y + 3, x + 13, y - 12); }
+  else if (down) { // apoiado na espada
+    sword(x + 15, y + 9, x + 15, F);
+    b.over((t) => t.art(x + 9, y + 7, ['....cS', '.CCCc.', 'CCcc..', 'cc....'], key)); b.set(x + 15, y + 7, SKIN[2]); // o braço liga o ombro à mão
+  }
+  else if (armed) { sword(x, y + 8, x - 4, y - 6); guard(x + 11, y + 8); }
+  else sword(x + 10, y + 9, x + 15, y - 5); // sem escudo, a espada vai à frente do corpo
+  b.outline();
+  if (hit) b.under(() => { // rastro do golpe: de cima para baixo ou rente ao chão
+    const [cx, cy, from, to] = pose === 'high' ? [x + 8, y + 8, -1.9, -0.35] : [x + 8, y + 7, 1.35, 0.4];
+    const n = 40; for (let i = 0; i <= n; i++) for (const r of [17, 18, 19]) { const a = from + ((to - from) * i) / n; if (i > (r - 17) * 9) b.set(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.9, r === 18 ? 0xddf2f6f2 : 0x88f2f6f2); }
+  });
+  b.under(() => b.ell(ax + 0.5, F, hit ? 10 : 8, 2, SHADOW));
+  if (flip) b.flip();
+  return b.sprite(flip ? b.w - 1 - ax : ax, F);
+});
+
+// escudo solto, para contar os que restam; split: quebrado ao meio
+export const duelShield = (owner, split) => memo(`escudo,${owner},${split}`, () => {
+  const b = new Pix(15, 14), c = clanRamp(owner);
+  shield(b, 7, 7, 5.2, split ? [WOOD[1], WOOD[1], WOOD[1], WOOD[2]] : c, split ? [WOOD[0], WOOD[0], WOOD[1], WOOD[2]] : CREAM);
+  if (split) { // rachado de cima a baixo
+    const half = new Pix(15, 14);
+    for (let y = 0; y < 14; y++) for (let x = 0; x < 15; x++) { const v = b.get(x, y), r = x > 7 + [0, 1, 0, -1][y & 3]; if (v) half.set(x + (r ? 1 : -1), y + (r ? 1 : 0), v); }
+    b.d = half.d;
+  }
+  b.outline();
+  return b.sprite(7, 7);
+});
+
+// O lugar do duelo: um manto preso ao chão, três sulcos em volta, varas de aveleira nos cantos e corda entre elas
+export const ARENA = { w: 142, h: 64, left: 27, right: 115, top: 33, base: 57 };
+export const arenaSprite = (doom) => memo('arena' + doom, () => {
+  const { w, h, left: l, right: r, top: t, base: g } = ARENA, b = new Pix(w, h), cloth = CREAM;
+  b.rect(0, 0, w, h, (x, y) => { const n = noise(x / 11, y / 8, 31) * 0.6 + noise(x / 4, y / 3, 32) * 0.4 + bayer(x, y) * 0.22; return LEAF[n < 0.36 ? 1 : n < 0.58 ? 2 : 3]; });
+  for (let i = 0; i < 70; i++) { // tufos e flores
+    const x = (hash2(i, 1, 33) * w) | 0, y = (hash2(i, 2, 33) * h) | 0;
+    b.set(x, y, LEAF[4]); b.set(x + 1, y + 1, LEAF[0]); if (i % 9 === 0) b.set(x, y - 1, i % 2 ? CREAM[4] : GOLD[3]);
+  }
+  for (const k of [10, 6.5, 3]) { // sulcos cavados à mão, com a terra virada na beira
+    const [x0, x1, y0, y1] = [l - k * 1.5, r + k * 1.5, t - k, g + k * 0.6], dig = (x, y) => { const j = noise(x / 3, y / 3, 35) > 0.55 ? 1 : 0; b.set(x + j, y + j, EARTH[0]); b.set(x + j, y + j + 1, EARTH[hash2(x | 0, y | 0, 36) > 0.5 ? 1 : 2]); };
+    for (let x = x0; x <= x1; x++) { dig(x, y0); dig(x, y1); }
+    for (let y = y0; y <= y1; y++) { dig(x0, y); dig(x1, y); }
+  }
+  b.rect(l, t, r - l, g - t, (x, y) => { const n = noise(x / 9, y / 4, 34) + bayer(x, y) * 0.3; return cloth[n < 0.3 ? 1 : n < 0.72 ? 2 : 3]; });
+  b.rect(l, t, r - l, 1, cloth[4]); b.rect(l, g - 1, r - l, 1, cloth[0]);
+  for (let x = l + 2; x < r - 2; x++) for (const y of [t + 2, g - 4]) b.set(x, y, FIRE[x % 4 < 2 ? 0 : 1]), x % 4 === 1 && b.set(x, y + 1, FIRE[0]); // barra tecida
+  for (let y = t + 3; y < g - 4; y++) for (const x of [l + 2, r - 3]) b.set(x, y, FIRE[y % 4 < 2 ? 0 : 1]);
+  for (const [x, y] of [[l, t], [r - 1, t], [l, g - 1], [r - 1, g - 1]]) b.stamp((s) => s.rect(x - 1, y - 1, 2, 2, WOOD[4])); // estacas que prendem o pano
+  if (doom) b.d.forEach((v, i) => { const s = (k) => (v >> k) & 255; b.d[i] = (0xff000000 | (s(16) * 0.5) << 16 | (s(8) * 0.6) << 8 | Math.min(255, s(0) * 0.78 + 8)) >>> 0; });
+  return b.sprite(0, 0);
+});
+// vara de aveleira, com a ponta cortada e uma fita
+export const poleSprite = () => memo('aveleira', () => {
+  const b = new Pix(9, 26);
+  b.rect(4, 3, 1, 21, WOOD[4]); b.rect(5, 3, 1, 21, WOOD[2]); b.rect(4, 2, 2, 1, CREAM[3]);
+  for (const [x, y, k] of [[6, 7, 4], [7, 6, 4], [3, 12, 4], [2, 11, 3]]) b.set(x, y, LEAF[k]);
+  b.outline();
+  b.under(() => b.ell(4.5, 24, 3, 1, SHADOW));
+  return b.sprite(4, 24);
+});
+
 // cidadão: roupa de linho com faixa na cor do clã; look 0 enxada, 1 cesto, 2 picareta
 const FOLK = [
   ['..hHHh....', '.hHHHHh...', '.hSSeSe...', '..SSSSS...', '..sSSS....', '.NnnnnNm..', '.nnnnnnm..', '.CCCCCCc..', '.nnnnnmm..'],
@@ -1375,6 +1469,16 @@ const ICONS = {
   },
   danegeld(b) { // balança de pesar prata; o prato cheio desce
     b.art(1, 1, ['......gG......', '......GG...GGG', '...GGGGGGGGGg.', 'GGGgggGgggg.c.', '.c....Gg...c.c', '.c....Gg...c.c', 'c.c...Gg..GGGG', 'c.c...Gg...gg.', '.lS...Gg......', 'llsS..Gg......', 'GGGGG.Gg......', '.ggg..Gg......', '....GGGGGG....', '....gggggg....'], { G: GOLD[3], g: GOLD[1], c: CREAM[2], l: STEEL[4], s: STEEL[3], S: STEEL[2] });
+  },
+  holmgang(b) { // duas espadas que se cruzam
+    for (const f of [true, false]) { // a de trás é o espelho, um tom mais escura
+      const n = f ? 1 : 0;
+      b.over((t) => {
+        t.line(4, 11, 14, 1, STEEL[4 - n]); t.line(4, 10, 13, 1, STEEL[3 - n]); t.line(5, 11, 14, 2, STEEL[2 - n]);
+        t.line(1, 8, 7, 14, GOLD[3 - n]); t.line(2, 8, 7, 13, GOLD[4 - n]); t.line(1, 14, 3, 12, WOOD[3]); t.rect(0, 14, 2, 2, GOLD[2]);
+        if (f) t.flip();
+      });
+    }
   },
   rally(b) { // estandarte fincado num monte, com o pano ao vento
     b.ell(6, 13, 5, 1.8, (x, y) => EARTH[y < 13 ? 4 : 1]); b.rect(5, 2, 1, 11, WOOD[4]); b.rect(6, 2, 1, 11, WOOD[2]); b.rect(5, 1, 2, 1, GOLD[4]);

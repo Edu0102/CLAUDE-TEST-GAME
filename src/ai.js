@@ -4,6 +4,7 @@ import { foe, others, wars, pacts, allyOf, leader, relation, declareWar, propose
 import { visible } from './stealth.js';
 import { manage, missing, refuses, priceToBuy, buy, have, locked } from './economy.js';
 import { topHall, hallOf, menace, raiseHall } from './hall.js';
+import { seekDuel } from './holmgang.js';
 import { build, nextTower, towersOf, ALTAR } from './towers.js';
 import { FIRE, wooded, orderBurn } from './fire.js';
 import { orderRaid, flee, standing, housesOf, PLUNDER } from './plunder.js';
@@ -336,6 +337,7 @@ function politics(w, me, st) {
     return r.state === 'war' && w.time - r.since > 90 && mine > power(c) * 1.5 && mine < power(c) * 3 && w.clans[c].silver >= geld(w, c);
   }) : undefined;
   if (debtor !== undefined) deal(debtor, 'levy');
+  seekDuel(w, me, at, power);
 
   if (allyOf(w, me) === undefined && (threat || at.length)) {
     const wish = (c) => willing(w, me, c, 'ally');

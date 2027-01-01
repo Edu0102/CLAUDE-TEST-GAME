@@ -126,6 +126,17 @@ Cada clã começa com um jarl, que não custa prata, não se recruta e não ocup
 - Se ele cai, ou afunda com o drakkar, todos os clãs ficam sabendo e o bônus acaba. Em 2 minutos o veterano com mais abates herda o posto; sem veterano, chega outro na cidade mais forte.
 - Os rivais seguem as mesmas regras e recuam o jarl deles, quando há cidade na ilha, ao perder 40% da vida.
 
+## Holmgang
+
+Duelo entre os jarls de dois clãs em guerra, até o primeiro sangue. Escolha um clã no topo e use **Holmgang**, ou responda ao desafio de um rival. A partida para enquanto o duelo acontece.
+
+- **Golpes:** cada jarl tem 3 escudos, o desafiado bate primeiro e os golpes se alternam, no alto ou embaixo. Escudo no lado certo segura; no errado, quebra. Sem escudos, o próximo erro é sangue. No teclado, as setas para cima e para baixo escolhem o lado.
+- **Ler o rival:** cada jarl rival dá 65% dos golpes no lado preferido, e guarda mais o lado que você repete. **Deixar com o jarl** resolve o resto na sorte.
+- **Resultado:** o perdedor entrega até 200 de prata e metade do ferro, da madeira e da comida, e o jarl dele fica com 30% da vida. O vencedor ganha 10 de honra. A trégua dura 1 minuto e meio, só entre os dois clãs, e rompê-la custa 40 de honra.
+- **Recusar:** custa 20 de honra, menos para o dono de um Grande Salão. Deixar o desafio passar é recusar. O mesmo clã só desafia o mesmo rival de novo depois de 5 minutos.
+- **No Ragnarök:** a guerra continua, o jarl que perde morre, e o clã dele perde 7 espaços do limite de tropas para sempre, a cada derrota, até sobrarem 10. Recusar também entrega um quarto do ferro, da madeira e da comida a quem desafiou.
+- **Os rivais** desafiam quando a guerra está equilibrada e se arrasta, ou quando lutam em duas frentes; no Ragnarök, quando estão perdendo. Recusam se têm 1,5 vez a força do desafiante, ou se a trégua ajudaria o dono do Grande Salão. Entre si, resolvem na sorte e você só recebe o aviso.
+
 ## Veteranos
 
 Cada tropa ganha experiência. O próprio desenho mostra o nível, e cada uma sai diferente: o formato dos chifres, os cortes e o enfeite da arma são sorteados.
@@ -289,6 +300,7 @@ Os clãs começam neutros. O painel `C` mostra todas as guerras e pactos. Clique
 - Atacar sem aviso (`A` e clique no alvo) custa 25 de honra; romper um pacto custa 40.
 - **Aliança** é um pacto em que cada um entra nas guerras do outro: quando um está em guerra, o aliado entra 20 segundos depois, com aviso a todos. Cada clã tem um aliado por vez. Quem tem pacto com o inimigo do outro não pode se aliar, e quem firmou pacto com os dois lados fica de fora. Romper custa o mesmo que um pacto, e o Ragnarök desfaz todas.
 - Quando um clã dispara na frente (35% acima da média dos outros), os rivais tendem a fazer as pazes entre si, buscar aliados e declarar guerra a ele. Vale também para você.
+- **[Holmgang](#holmgang)** é um duelo entre jarls que vale uma trégua curta e parte dos recursos.
 - **Danegeld** é prata por uma trégua de 3 minutos. O primeiro pagamento de um clã custa 200, e cada um encarece o próximo dele em 50%. Os rivais aceitam o seu, menos quando precisam derrubar o seu Grande Salão ou o do seu aliado. Só aceita ser cobrado quem está perdendo ou luta em duas frentes. Eles também oferecem e cobram. Romper a trégua custa 40 de honra, menos contra o dono de um Grande Salão. No Ragnarök não existe, então no Viking só dá para usá-lo depois de encerrar o primeiro.
 - Pactos rendem prata. Com honra baixa, ninguém aceita pacto e os clãs se voltam contra você.
 

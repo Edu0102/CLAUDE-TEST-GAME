@@ -9,6 +9,7 @@ import { lengthOf, lineup } from './formation.js';
 import { clearSprites } from './sprites.js';
 import { createRenderer } from './render.js';
 import { createHud } from './hud.js';
+import { createArena } from './arena.js';
 import { wear } from './themes/wear.js';
 import { createSound } from './sound.js';
 import { onTouch } from './touch.js';
@@ -183,7 +184,7 @@ const actions = {
     r.center(lead.x, lead.y);
   },
 };
-const hud = createHud(game, actions);
+const hud = createHud(game, actions), arena = createArena(game);
 
 function alertAtPlace(text, x, y, color) {
   hud.toast(text, { x, y, color });
@@ -431,7 +432,7 @@ mini.addEventListener('pointermove', (e) => { if (e.buttons & 1) r.center(...min
 // ---------- teclado ----------
 addEventListener('keydown', (e) => {
   if (e.key === 'Shift') game.showOrders = true;
-  if (!game.started || game.over || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!game.started || game.over || game.w.duel || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyO' && !e.repeat) return actions.pause();
   if (e.code === 'KeyM' && !e.repeat) return actions.mute();
   if (game.paused) { if (e.key === 'Escape') actions.pause(); return; }
@@ -495,6 +496,9 @@ const NEWS = {
   refuse: (e) => (e.a === 0 ? tr(`${who(e.b)} recusou sua proposta`, `${who(e.b)} turned down your offer`) : null),
   tribute: (e) => (e.b === 0 ? tr(`${who(e.a)} enviou tributo a você`, `${who(e.a)} sent you tribute`) : e.a === 0 ? tr(`${who(e.b)} recebeu seu tributo`, `${who(e.b)} received your tribute`) : null),
   geld: (e) => tr(`${who(e.a)} pagou ${e.m} de prata ${e.b === 0 ? 'a você' : `ao ${who(e.b)}`} por uma trégua de ${GELD.truce / 60} minutos`, `${who(e.a)} paid ${e.b === 0 ? 'you' : `the ${who(e.b)}`} ${e.m} silver for a ${GELD.truce / 60}-minute truce`),
+  // quem recusa entre dois rivais não vira notícia
+  holmgang: (e) => (e.now === 'refused' ? (e.a === 0 ? tr(`${who(e.b)} recusou o holmgang`, `${who(e.b)} refused the holmgang`) : e.b === 0 ? tr('Você recusou o holmgang', 'You refused the holmgang') : null)
+    : e.now === 'begin' ? null : `${e.a === 0 ? tr(`Seu jarl venceu o do ${who(e.b)} no holmgang`, `Your jarl beat the ${who(e.b)} jarl in holmgang`) : tr(`O jarl do ${who(e.a)} venceu ${e.b === 0 ? 'o seu' : `o do ${who(e.b)}`} no holmgang`, `The ${who(e.a)} jarl beat ${e.b === 0 ? 'yours' : `the ${who(e.b)} jarl`} in holmgang`)}${e.doom ? '' : tr(': trégua', ': truce')}`),
   offer: (e) => (e.b === 0 ? '' : null),
   trade: (e) => {
     if (e.a !== 0 && e.b !== 0) return null;
@@ -586,7 +590,8 @@ function onEvent(e) {
   } else if (NEWS[e.type]) {
     const text = NEWS[e.type](e);
     if (text) hud.toast(text, { color: clanOf(e.a || e.b).color, life: 9000 });
-    if (e.a === 0 || e.b === 0) sound.play({ declare: 'horn', war: 'horn', surprise: 'horn', betray: 'lost', refuse: 'error', peace: 'capture', pact: 'capture', ally: 'capture', geld: 'capture', join: 'horn', offer: 'select', tribute: 'build', trade: 'build' }[e.type] ?? 'order');
+    if (e.type === 'holmgang' && (e.a === 0 || e.b === 0)) sound.play(e.now === 'begin' ? 'horn' : e.now === 'refused' ? (e.a === 0 ? 'error' : 'lost') : e.a === 0 ? 'capture' : 'lost');
+    else if (e.a === 0 || e.b === 0) sound.play({ declare: 'horn', war: 'horn', surprise: 'horn', betray: 'lost', refuse: 'error', peace: 'capture', pact: 'capture', ally: 'capture', geld: 'capture', join: 'horn', offer: 'select', tribute: 'build', trade: 'build' }[e.type] ?? 'order');
   } else if (e.type === 'ragnarok') {
     hud.toast(e.final ? tr('Ragnarök: todos os pactos caíram, todos estão em guerra, as muralhas enfraquecem e o limite de tropas encolhe aos poucos', 'Ragnarök: every pact has collapsed, everyone is at war, walls weaken and the troop limit slowly shrinks') : tr('Ragnarök: todos em guerra desde já. Faça as pazes com os três clãs para encerrá-lo', 'Ragnarök: everyone is at war from the start. Make peace with all three clans to end it'), { life: 12000 });
     sound.play('horn');
@@ -731,13 +736,13 @@ function frame(now) {
     // tropa embarcada: a seleção passa para o navio dela
     if (game.sel.some((e) => e.aboard)) game.sel = [...new Set(game.sel.map((e) => e.aboard || e))];
     game.sel = game.sel.filter((e) => e.kind === 'town' || e.kind === 'tower' || e.hp > 0);
-    game.sound.setMood(game.w.time - battle < 6 ? 'battle' : 'calm');
+    game.sound.setMood(game.w.duel ? 'duel' : game.w.time - battle < 6 ? 'battle' : 'calm');
 
     const pace = (dt * 900) / r.view.zoom;
     const edge = mouse.in && !pan && !game.path && !game.drag?.live;
     const dx = keys.has('ArrowRight') || (edge && mouse.x > innerWidth - 4) ? 1 : keys.has('ArrowLeft') || (edge && mouse.x < 4) ? -1 : 0;
     const dy = keys.has('ArrowDown') || (edge && mouse.y > innerHeight - 4) ? 1 : keys.has('ArrowUp') || (edge && mouse.y < 4) ? -1 : 0;
-    if (dx || dy) { r.view.x += dx * pace; r.view.y += dy * pace; r.clamp(); }
+    if ((dx || dy) && !game.w.duel) { r.view.x += dx * pace; r.view.y += dy * pace; r.clamp(); }
     // embalo: a câmera desliza depois do arrasto e para em cerca de meio segundo
     if (glide) {
       r.view.x -= (glide.vx * dt * 1000) / r.view.zoom;
@@ -758,6 +763,7 @@ function frame(now) {
   const aim = game.rite === 'corvo' ? crewAt() : at && { x: at[0], y: at[1] };
   const [land, men] = game.path ? drawable(troopsSel()) : [0, []];
   r.draw({ ...game, aim, slots: men.length && game.path.length > 1 ? lineup(game.w.map, land, men, game.path).flat() : [], showOrders: game.showOrders || game.chain || game.frozen, drag: game.drag?.live ? game.drag : null }, playing ? acc / DT : 1, dt, scene);
+  arena.draw(dt);
   hudT -= dt;
   if (hudT <= 0 && game.started) {
     hudT = 0.12;
