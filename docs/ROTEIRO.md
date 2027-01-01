@@ -4,7 +4,7 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
-- **Acampamento de guerra e ilhotas** (01/01/2027): cura, recrutas e o recurso de ilhotas sem cidade. Três desenhos para escolher. Botão rosa "Testar acampamento", em `src/testar.js`, sai antes da main.
+- **Acampamento de guerra e ilhotas** (01/01/2027): cura, recrutas e o recurso de ilhotas sem cidade. Desenho escolhido: tenda grande. Botão rosa "Testar acampamento", em `src/testar.js`, sai antes da main.
 
 ## Ideias para depois
 

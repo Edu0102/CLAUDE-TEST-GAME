@@ -1,9 +1,7 @@
-// Só para testar o acampamento antes de aprovar: apagar este arquivo, a chamada em main.js e campLook em sprites.js antes de juntar na main
+// Só para testar o acampamento antes de aprovar: apagar este arquivo e a chamada em main.js antes de juntar na main
 import { createWorld, spawn } from './sim.js';
 import { campSpot, islet, CAMP } from './camp.js';
-import { campLook } from './sprites.js';
 
-const LOOKS = { tenda: 'Desenho 1: tenda', bando: 'Desenho 2: bando', casco: 'Desenho 3: casco' };
 export function testar(game, enter, look) {
   const bar = document.createElement('div');
   bar.style.cssText = 'position:fixed;top:46%;right:8px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:5;max-width:70vw';
@@ -46,6 +44,5 @@ export function testar(game, enter, look) {
   };
   add('Acampar em uma ilhota', () => begin(false), list);
   add('Derrubar acampamento rival', () => begin(true), list);
-  add(LOOKS.tenda, (b) => { const all = Object.keys(LOOKS); campLook.now = all[(all.indexOf(campLook.now) + 1) % all.length]; b.textContent = LOOKS[campLook.now]; }, list);
   document.body.append(bar);
 }
