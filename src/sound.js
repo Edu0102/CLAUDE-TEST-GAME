@@ -131,6 +131,17 @@ const EFFECTS = {
     v.noise(t, 0.45, 0.6, { attack: 0.02, cut: 1700 * p, cutEnd: 300 });
     v.tone('sine', 260 * p, t + 0.05, 0.12, 0.2, { to: 520 * p });
   },
+  // gelo que se abre: estalo seco, rachaduras correndo e a água que sobe
+  crack(v, t, p) {
+    v.tone('sine', 120 * p, t, 0.3, 0.7, { to: 38 });
+    v.noise(t, 0.05, 1, { cut: 3600 * p, kind: 'bandpass', q: 1.5 });
+    for (let i = 0; i < 9; i++) {
+      const at = t + 0.03 + i * 0.03 + rand(0, 0.03);
+      v.noise(at, 0.03, 0.7 - i * 0.05, { cut: rand(2200, 5200), kind: 'bandpass', q: 4 });
+      v.tone('triangle', rand(900, 2100) * p, at, 0.05, 0.1, { to: 500 });
+    }
+    v.noise(t + 0.24, 0.6, 0.5, { attack: 0.06, cut: 1500 * p, cutEnd: 260 });
+  },
   error(v, t, p) {
     v.tone('square', 150 * p, t, 0.09, 0.35, { cut: 700 });
     v.tone('square', 120 * p, t + 0.1, 0.14, 0.35, { cut: 700 });

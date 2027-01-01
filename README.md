@@ -282,6 +282,14 @@ A pasta `android/` é um projeto do Android Studio: abra essa pasta, espere a si
 
 O painel `T` divide um pedido entre todas as suas cidades: peso 3 para foco Militar, 2 para Defesa e 1 para Economia. O que não cabe na fila de uma cidade (10 tropas) passa para as outras, na mesma ordem.
 
+## Mar congelado
+
+- Três minutos antes do Ragnarök, os canais de até 8 tiles congelam, da praia para o meio. O aviso sai um minuto antes. No Viking, congelam aos 5 minutos e derretem quando a trégua recua o Ragnarök.
+- No gelo, as tropas atravessam a pé e lutam como em terra. Um drakkar não passa por ele. Nenhum porto nem ilha perde a saída para o mar aberto.
+- Drakkar parado no canal fica **preso**: não navega, mas ainda atira. Tropas do clã a até 2,5 tiles abrem o gelo em 12 segundos, divididos entre até quatro. Os rivais atacam os presos e soltam os deles.
+- Dez segundos depois de o gelo estalar, ele derrete. Tropas paradas saem sozinhas; quem ficar em cima afunda.
+- A neve cobre o chão, as construções, as árvores e as serras, e a chuva cai em flocos. Só visual: o tempo vale as mesmas regras.
+
 ## Acampamento de guerra
 
 Tropas que somem 4 espaços, em uma ilha onde você não tem cidade, erguem um acampamento com `K` (ou **Acampar** no painel): 80 de prata, 20 de madeira e 12 s com elas paradas ao lado. Ele tem 200 de vida, enxerga 10 tiles na névoa e cura 2% da vida por segundo de quem está a até 8 tiles, 8 s depois do último golpe que a tropa levou.

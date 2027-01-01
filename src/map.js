@@ -364,7 +364,9 @@ function drawMap(seed, form, rare) {
       if (region[idx(x + dx, y + dy)] === 0) coast[r].push({ lx: x, ly: y, wx: x + dx, wy: y + dy });
     }
   }
-  const map = { seed, islands: islands.map(({ x, y, r, owner, rich, form, lobes }) => ({ x, y, r, owner, rich, form, lobes })), tiles, blocked, region, coast, towns, isles };
+  // walk e root mudam quando o mar congela (src/ice.js): walk é a região de cada tile para quem anda, e root leva
+  // cada ilha ao número do grupo ligado a ela pelo gelo. era conta as mudanças, para refazer caminhos guardados
+  const map = { seed, islands: islands.map(({ x, y, r, owner, rich, form, lobes }) => ({ x, y, r, owner, rich, form, lobes })), tiles, blocked, region, walk: region.slice(), root: coast.map((_, r) => r), era: 0, coast, towns, isles };
   for (const t of towns) t.dock = nearestCoast(map, t.region, t.x, t.y);
   return map;
 }
@@ -419,11 +421,18 @@ function placePads(t, towns, tiles, blocked, reach, seed) {
   });
 }
 
+// dá para ir a pé de uma ilha à outra
+export const joined = (map, a, b) => map.root[a] === map.root[b];
+// mar congelado no tile i
+export const iced = (map, i) => map.region[i] === 0 && map.walk[i] > 0;
+// praias da ilha que ainda dão para a água
+export const shores = (map, region) => (map.coast[region] ?? []).filter((c) => !iced(map, idx(c.wx, c.wy)));
+
 export function nearestCoast(map, region, x, y) {
   let best = null, bd = Infinity;
   for (const c of map.coast[region] ?? []) {
     const d = (c.lx - x) ** 2 + (c.ly - y) ** 2;
-    if (d < bd) { bd = d; best = c; }
+    if (d < bd && !iced(map, idx(c.wx, c.wy))) { bd = d; best = c; }
   }
   return best;
 }

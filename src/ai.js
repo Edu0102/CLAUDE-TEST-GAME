@@ -1,10 +1,12 @@
 import { CLANS, W, H, UNITS, POP_MAX, NEUTRAL, LEVELS, FOCUS, MODES, spaceOf, fitting } from './config.js';
-import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, orderStop, alive, costOf, gap, seats, lengthen, maxHp } from './sim.js';
+import { siege, townsOf, popCap, popUsed, recruit, setFocus, orderMove, orderAttack, orderStop, alive, costOf, gap, seats, lengthen, maxHp, afoot, give, unloadOrder } from './sim.js';
 import { foe, others, wars, pacts, allyOf, leader, relation, declareWar, propose, willing, sealed, truced, geld, DISHONOR } from './diplomacy.js';
 import { visible } from './stealth.js';
 import { manage, missing, refuses, priceToBuy, buy, have, locked } from './economy.js';
 import { topHall, hallOf, menace, raiseHall } from './hall.js';
 import { seekDuel } from './holmgang.js';
+import { ICE, stuck } from './ice.js';
+import { iced, idx, joined } from './map.js';
 import { build, nextTower, towersOf, ALTAR } from './towers.js';
 import { FIRE, wooded, orderBurn } from './fire.js';
 import { orderRaid, flee, standing, housesOf, PLUNDER } from './plunder.js';
@@ -85,6 +87,7 @@ export function think(w, me) {
   smokeOut(w, me, troops, foes, fog);
   burnShips(w, me, troops, foes);
 
+  icecraft(w, me, towns, mine, troops, foes);
   seafare(w, me, st, towns, mine, foes, fog);
   keepHall(w, me, troops);
   const held = encamp(w, me, st, towns, troops, foes, raids);
@@ -181,6 +184,36 @@ function keepHall(w, me, troops) {
   if (!pack.length) return;
   orderMove(w, pack, t.x, t.y + 4, { attack: true });
   for (const u of pack) if (u.order) u.order.guard = true;
+}
+
+// O gelo: quebra a placa com inimigos, tira os drakkars do canal, solta os presos e ataca os presos dos outros.
+// reach: até onde um drakkar ou as tropas vão por isso; prey: espaços de tropas que valem uma placa
+const FLOES = { reach: 26, help: 16, prey: 4 };
+function icecraft(w, me, towns, mine, troops, foes) {
+  const { ice, map } = w, tile = (u) => idx(u.x | 0, u.y | 0), ships = mine.filter((u) => u.type === 'ship'), { wx, wy } = towns[0].dock;
+  if (ice.now !== 'coming' && ice.now !== 'shut') return;
+  // canal que vai congelar, ou buraco que vai fechar: quem está parado sai
+  const risky = new Set(ice.now === 'coming' ? ice.tiles : ice.holes.flatMap((h) => h.tiles));
+  orderMove(w, ships.filter((s) => !s.order && !stuck(s) && risky.has(tile(s))), wx, wy);
+  if (ice.now !== 'shut') return;
+  for (const s of ships.filter(stuck)) {
+    if (s.cargo.length && !s.order) give(s, unloadOrder(w, towns[0].region, s.x, s.y, null));
+    const near = troops.filter((u) => joined(map, u.region, s.region) && dist(u, s) < FLOES.help && !u.target && (!u.order || u.order.dig || u.order.defend)).sort((a, b) => dist(a, s) - dist(b, s)).slice(0, ICE.crew);
+    for (const u of near) {
+      const at = { type: 'move', attack: true, dig: true, x: s.x, y: s.y, fx: s.x | 0, fy: s.y | 0 };
+      if (gap(u, s) > 1 && !u.order?.dig) give(u, at);
+    }
+  }
+  for (const s of foes.filter(stuck)) orderAttack(w, troops.filter((u) => !u.order && u.type !== 'skadi' && joined(map, u.region, s.region) && dist(u, s) < FLOES.help), s);
+  const plate = (u) => idx((u.x | 0) & ~1, (u.y | 0) & ~1), onIce = w.units.filter((u) => u.type !== 'ship' && iced(map, tile(u)));
+  const spared = new Set(onIce.filter((u) => !foe(w, me, u.owner)).map(plate));
+  const prey = [...Map.groupBy(foes.filter((u) => onIce.includes(u)), plate)].filter(([p, men]) => !spared.has(p) && spaceOf(men) >= FLOES.prey).map(([, men]) => men[0]);
+  for (const s of ships) {
+    if (stuck(s) || s.cargo.length || s.loot || s.order?.gentle || (s.order && s.order.type !== 'ram')) continue;
+    const goal = s.hp > s.maxHp / 2 && prey.filter((u) => dist(u, s) < FLOES.reach).sort((a, b) => dist(a, s) - dist(b, s))[0];
+    if (goal) give(s, { type: 'ram', x: (goal.x | 0) + 0.5, y: (goal.y | 0) + 0.5, next: s.order?.next });
+    else if (s.order) orderMove(w, [s], wx, wy);
+  }
 }
 
 const HUNT = 45; // até onde, em tiles, um drakkar sai atrás de um ladrão ou de um baú
@@ -539,7 +572,7 @@ function chooseTarget(w, me, st, towns, troops, foes, raids) {
       if (rival && !foe(w, me, t.owner) && w.clans[me].ambush !== t.owner) continue;
       if (w.time < GRACE * MODES[w.mode].rush && (map.some((h) => h.region === t.region && h.owner !== me && h.owner !== NEUTRAL && !foe(w, me, h.owner)))) continue;
       const need = needFor(w, me, t, foes);
-      const sea = t.region !== region;
+      const sea = !afoot(w, group[0], t.region, t.x, t.y);
       // acabar com um clã quase caído vale a viagem
       const finish = rival ? Math.max(0, 4 - map.filter((v) => v.owner === t.owner).length) * 12 : 0;
       // contra o Grande Salão os clãs esperam a mesma maré e chegam juntos: aos poucos, morreriam nas torres

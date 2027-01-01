@@ -1,5 +1,6 @@
 import { NEUTRAL, RAGNAROK, spaceOf } from './config.js';
 import { topHall, hallOf } from './hall.js';
+import { thaw } from './ice.js';
 import { tr } from './lang.js';
 
 // Relação entre dois clãs: 'neutral' | 'war' | 'pact'. warAt marca guerra declarada que ainda vai começar.
@@ -266,6 +267,7 @@ export function tickDiplomacy(w, dt) {
     if (!unsettled(w).length) {
       // a trégua dura o mesmo que uma partida normal; o próximo Ragnarök é definitivo
       Object.assign(w, { doom: false, doomAt: w.time + RAGNAROK });
+      thaw(w);
       say(w, 'truce', {});
     }
   }

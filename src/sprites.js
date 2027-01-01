@@ -31,6 +31,13 @@ const memo = (key, make) => {
   if (!s) memoAll.set(key, (s = make()));
   return s;
 };
+// inverno: dentro de winter(true, ...), construções, lotes, árvores e cais saem cobertos de neve, guardados à parte
+let cold = false;
+export function winter(on, draw) {
+  cold = on;
+  try { return draw(); } finally { cold = false; }
+}
+const frosty = (key, make) => memo(cold ? key + ' neve' : key, make);
 const colors = new Map();
 function rgba(c) {
   let v = colors.get(c);
@@ -190,7 +197,7 @@ function shield(b, cx, cy, r, ramp, alt = CREAM) {
 
 // casa de cumeeira horizontal; base = linha do chão
 function sideHouse(b, x, base, w, wallH, roofH, wall, roof, opt = {}) {
-  const { lift = 2, trim = WOOD, snow = 0 } = opt;
+  const { lift = 2, trim = WOOD } = opt, snow = cold ? 0.62 : opt.snow ?? 0;
   b.rect(x + 2, base - wallH, w - 4, wallH, wall);
   if (opt.foot) b.rect(x + 2, base - 3, w - 4, 3, opt.foot);
   for (const px of [x + 2, x + w - 3]) b.rect(px, base - wallH, 1, wallH, WOOD[1]);
@@ -215,7 +222,7 @@ function sideHouse(b, x, base, w, wallH, roofH, wall, roof, opt = {}) {
 
 // salão com a empena de frente; depth = quanto o telhado recua para cima
 function gableHouse(b, cx, base, hw, wallH, roofH, depth, wall, roof, opt = {}) {
-  const { trim = WOOD, snow = 0 } = opt;
+  const { trim = WOOD } = opt, snow = cold ? 0.72 : opt.snow ?? 0;
   const apex = base - wallH - roofH;
   const slope = (d) => Math.round(roofH * Math.pow(d / hw, 0.88));
   b.rect(cx - hw + 2, base - wallH, hw * 2 - 3, wallH, wall);
@@ -273,7 +280,7 @@ function tower(b, x, base, w, h, ramp, roofH, opt = {}) {
       }
     }
     b.rect(cx, top - 3, 1, 4, GOLD[3]);
-    if (opt.snow) for (let y = 0; y < 5; y++) for (let d = -y >> 1; d <= y >> 1; d++) if (rnd(d + 9, y, x) > 0.2) b.set(cx + d, top + y, SNOW[d < 0 ? 4 : 3]);
+    if (opt.snow || cold) for (let y = 0; y < (cold ? 9 : 5); y++) for (let d = -y >> 1; d <= y >> 1; d++) if (rnd(d + 9, y, x) > (y > 5 ? 0.45 : 0.2)) b.set(cx + d, top + y, SNOW[d < 0 ? 4 : 3]);
   }
 }
 
@@ -305,14 +312,31 @@ function logs(b, x, y, n = 3) {
   }
 }
 
+// Neve do inverno sobre um desenho já contornado: um dedo em cima de cada tora, pedra, muro e palha, e o chão do lote salpicado.
+// Pano, escudo, gente, fogo e ouro ficam limpos, para o clã continuar fácil de ler
+const catches = new Set([WOOD, THATCH, STONE, LEAF, BEACH, SCREE].flatMap((ramp) => ramp.map(rgba)));
+function frost(b) {
+  if (!cold) return;
+  const src = b.d.slice(), ink = rgba(INK), { w } = b;
+  for (let y = 1; y < b.h; y++) for (let x = 0; x < w; x++) {
+    const p = y * w + x, above = src[p - w];
+    if (!catches.has(src[p]) || (above && above !== ink)) continue;
+    b.d[p] = rgba(SNOW[rnd(x >> 1, y, 21) > 0.3 ? 4 : 3]);
+    if (catches.has(src[p + w]) && rnd(x >> 1, y, 22) > 0.45) b.d[p + w] = rgba(SNOW[2]);
+  }
+}
+// manchas de neve no chão do lote, da mina ou do acampamento; null onde o chão aparece
+const drift = (x, y) => (cold && noise(x / 6, y / 4, 23) + bayer(x, y) * 0.2 > 0.36 ? SNOW[noise(x / 9, y / 6, 24) > 0.5 ? 3 : 2] : null);
+
 // ---------------------------------------------------------------- cidades
 // wear: estrago à mostra, de 0 a 3
 export function townSprite(level, owner, frame = 0, wear = 0) {
-  return memo(`town${level},${owner},${frame},${wear}`, () => {
+  return frosty(`town${level},${owner},${frame},${wear}`, () => {
     const b = new Pix(80, 96), c = clanRamp(owner), X = 40, F = 87;
     [camp, village, hall, fortress, greatHall][level](b, c, X, F, frame);
     BREACH[level].slice(0, wear * 2).forEach(([x, y, r], i) => breach(b, X + x, F + y, r, i));
     b.outline();
+    frost(b);
     if (wear) rubble(b, X, F, wear);
     b.under(() => b.ell(X + 3, F - 4, level === 4 ? 36 : 31, 7, SHADOW));
     return b.sprite(X, F - 24);
@@ -493,10 +517,11 @@ function greatHall(b, c, X, F, f) {
 // ---------------------------------------------------------------- torres
 // level 0: só a base de pedra, à espera da obra
 export function towerSprite(level, owner, frame = 0) {
-  return memo(`tower${level},${level && owner},${level && frame}`, () => {
+  return frosty(`tower${level},${level && owner},${level && frame}`, () => {
     const b = new Pix(48, 92), X = 24, F = 82, c = clanRamp(owner);
     [footing, watchtower, logTower, stoneTower][level](b, c, X, F, frame);
-    if (level) { b.outline(); b.under(() => b.ell(X + 2, F - 3, 17, 5, SHADOW)); }
+    if (!level) frost(b);
+    if (level) { b.outline(); frost(b); b.under(() => b.ell(X + 2, F - 3, 17, 5, SHADOW)); }
     return b.sprite(X, F - 12);
   });
 }
@@ -541,7 +566,7 @@ function parapet(b, x, y, w, c) {
   b.stamp((t) => { t.rect(x, y - 6, w, 6, mat(WOOD, 'plank', 1)); t.rect(x, y - 6, w, 1, WOOD[4]); t.rect(x, y - 3, w, 2, (i) => c[(i - x) % 6 < 3 ? 2 : 3]); t.rect(x - 1, y, w + 2, 1, WOOD[1]); });
 }
 function canopy(b, X, top, hw, h, paint) {
-  b.stamp((t) => { for (let y = 0; y < h; y++) { const w = Math.round(((y + 1) / h) * hw); for (let d = -w; d <= w; d++) t.set(X + d, top + y, paint(d / (w || 1), X + d, top + y)); } });
+  b.stamp((t) => { for (let y = 0; y < h; y++) { const w = Math.round(((y + 1) / h) * hw); for (let d = -w; d <= w; d++) t.set(X + d, top + y, cold && y < h * (0.45 + rnd(d >> 1, 3, h) * 0.3) && Math.abs(d) < w ? SNOW[d < -1 ? 4 : d < w * 0.5 ? 3 : 2] : paint(d / (w || 1), X + d, top + y)); } });
 }
 const roofing = (ramp, tex) => (u, x, y) => ramp[clamp(TEX[tex](x, y) + (u < -0.35 ? 1 : u > 0.35 ? -1 : 0), 0, 4)];
 
@@ -589,7 +614,7 @@ function stoneTower(b, c, X, F, f) {
 // ---------------------------------------------------------------- altar
 const RUNES = [['#..', '##.', '#.#', '#..', '#..'], ['#.#', '#.#', '###', '#.#', '#.#'], ['.#.', '###', '#.#', '.#.', '.#.'], ['#..', '##.', '#.#', '##.', '#..']];
 export function altarSprite(owner, frame = 0) {
-  return memo(`altar${owner},${frame}`, () => {
+  return frosty(`altar${owner},${frame}`, () => {
     const b = new Pix(48, 60), X = 24, F = 50, c = clanRamp(owner);
     b.ell(X, F - 7, 17, 9, mat(STONE, 'brick', -1));
     b.ell(X, F - 9, 15, 7, mat(STONE, 'brick', 1));
@@ -602,6 +627,7 @@ export function altarSprite(owner, frame = 0) {
     b.stamp((t) => { t.rect(X - 7, F - 9, 15, 6, STONE[2]); t.rect(X - 8, F - 11, 17, 3, STONE[4]); t.rect(X - 4, F - 11, 9, 9, (x) => c[x < X ? 3 : x > X + 2 ? 1 : 2]); t.rect(X - 4, F - 2, 9, 1, GOLD[2]); });
     b.stamp((t) => t.art(X - 1, F - 18, BLAZE[frame], { y: FIRE[3], o: FIRE[2], r: FIRE[1], W: FIRE[4] }));
     b.outline();
+    frost(b);
     b.under(() => b.ell(X + 2, F - 4, 18, 6, SHADOW));
     return b.sprite(X, F - 12);
   });
@@ -610,11 +636,12 @@ export function altarSprite(owner, frame = 0) {
 // ---------------------------------------------------------------- acampamento de guerra
 // built false: o monte de varas e pano, de onde a tenda sobe
 export function campSprite(owner, frame = 0, built = true) {
-  return memo(`camp${owner},${built && frame}`, () => {
+  return frosty(`camp${owner},${built && frame}`, () => {
     const b = new Pix(64, 64), X = 32, F = 50, c = clanRamp(owner);
     if (built) tentCamp(b, c, X, F, frame); else bundle(b, c, X, F);
     b.outline();
-    b.under(() => trodden(b, X, F));
+    frost(b);
+    b.under(() => { trodden(b, X, F); });
     b.under(() => b.ell(X + 2, F - 1, 23, 7, SHADOW));
     return b.sprite(X, F - 12);
   });
@@ -622,7 +649,7 @@ export function campSprite(owner, frame = 0, built = true) {
 // relva pisada em volta, mais escura na sombra da tenda
 const trodden = (b, X, F) => b.rect(X - 28, F - 16, 57, 28, (x, y) => {
   const d = 1.1 - Math.hypot((x - X) / 27, (y - F + 2) / 12) - noise(x / 3, y / 3, 71) * 0.3 + bayer(x, y) * 0.12;
-  return d > 0 ? EARTH[(d < 0.1 ? 1 : noise(x / 5, y / 4, 73) > 0.6 ? 3 : 2) - (Math.hypot((x - X - 2) / 23, (y - F + 1) / 7) < 1 ? 1 : 0)] : null;
+  return d > 0 ? drift(x, y) ?? EARTH[(d < 0.1 ? 1 : noise(x / 5, y / 4, 73) > 0.6 ? 3 : 2) - (Math.hypot((x - X - 2) / 23, (y - F + 1) / 7) < 1 ? 1 : 0)] : null;
 });
 function bundle(b, c, X, F) {
   for (const [x, y, n] of [[-17, -2, 30], [-15, -5, 27], [-12, -8, 22]]) { b.rect(X + x, F + y, n, 2, WOOD[3]); b.rect(X + x, F + y, n, 1, WOOD[4]); b.rect(X + x + n - 2, F + y, 2, 2, THATCH[4]); }
@@ -664,7 +691,7 @@ function tentCamp(b, c, X, F, f) {
 
 // ---------------------------------------------------------------- casas e lotes
 export function houseSprite(variant, level) {
-  return memo(`house${variant},${level}`, () => {
+  return frosty(`house${variant},${level}`, () => {
     const b = new Pix(40, 48), x0 = 4, y0 = 14, F = y0 + 30, cx = x0 + 16;
     const wall = level < 2 ? mat(CREAM, 'daub', variant % 2 ? -1 : 0) : mat(WOOD, level < 3 ? 'log' : 'plank', 1);
     const ramp = level < 2 ? THATCH : level < 3 ? WOOD : SLATE, tex = level < 2 ? 'thatch' : 'shingle';
@@ -699,6 +726,7 @@ export function houseSprite(variant, level) {
       b.rect(hx, hy, 4, 7, mat(STONE, 'brick', 1)); b.rect(hx, hy, 4, 1, STONE[4]); b.rect(hx + 1, hy, 2, 1, INK);
     }
     b.outline();
+    frost(b);
     b.under(() => b.ell(cx + 2, F - 2, 16, 4, SHADOW));
     return b.sprite(x0, y0);
   });
@@ -706,7 +734,7 @@ export function houseSprite(variant, level) {
 
 // casa derrubada: vigas queimadas sobre o chão batido, no mesmo lote
 export function ruinSprite(look) {
-  return memo('ruin' + look, () => {
+  return frosty('ruin' + look, () => {
     const b = new Pix(40, 48), F = 44;
     b.rect(8, F - 6, 24, 4, mat(STONE, 'brick', -1));
     for (const [x, h] of look ? [[9, 13], [20, 7], [29, 10]] : [[10, 8], [17, 12], [30, 6]]) { b.rect(x, F - 4 - h, 3, h, WOOD[1]); b.rect(x, F - 4 - h, 1, h, WOOD[2]); b.rect(x, F - 5 - h, 3, 2, WOOD[0]); }
@@ -714,6 +742,7 @@ export function ruinSprite(look) {
     b.line(16, F - 9, 31, F - 3, WOOD[3]); b.line(16, F - 8, 31, F - 2, WOOD[1]);
     for (let i = 0; i < 14; i++) b.rect(8 + rnd(i, look) * 23, F - 3 + rnd(look, i) * 3, 2, 1, i % 3 ? THATCH[1] : STONE[1]);
     b.outline();
+    frost(b);
     b.under(() => b.ell(20, F - 2, 17, 5, (x, y) => (rnd(x, y) > 0.35 ? EARTH[0] : EARTH[1])));
     return b.sprite(4, 14);
   });
@@ -779,11 +808,11 @@ function garden(b, x, y) {
 }
 export function plotSprite(variant, frame = 0) {
   if (variant < 2) frame = 0;
-  return memo(`plot${variant},${frame}`, () => {
+  return frosty(`plot${variant},${frame}`, () => {
     const b = new Pix(36, 38), x0 = 2, y0 = 4;
     const soil = (r) => (x, y) => { // borda irregular, sem cara de quadrado
       const d = Math.min(x - x0, y - y0, x0 + 31 - x, y0 + 31 - y) - noise(x / 4, y / 4, variant) * 4;
-      return d < 0 ? null : r(x, y);
+      return d < 0 ? null : (variant !== 2 && drift(x, y)) || r(x, y); // no curral a neve some com as ovelhas
     };
     if (variant < 2) {
       const furrow = (x, y) => (y - y0 + Math.round(noise(x / 9, y / 9, 31) * 2)) % 5;
@@ -824,6 +853,7 @@ export function plotSprite(variant, frame = 0) {
       b.rect(x0, y0, 32, 32, soil((x, y) => (noise(x / 5, y / 5, 8) > 0.4 ? EARTH[rnd(x, y) > 0.85 ? 4 : 3] : null)));
       b.blit(s, 0, 0);
     }
+    frost(b);
     return b.sprite(x0, y0);
   });
 }
@@ -984,14 +1014,15 @@ const SITES = {
   },
 };
 export function resourceSprite(kind, richness, frame = 0) {
-  return memo(`site${kind},${richness},${frame}`, () => {
+  return frosty(`site${kind},${richness},${frame}`, () => {
     const b = new Pix(64, 72), x0 = 8, y0 = 38, F = y0 + 31;
     SITES[kind](b, richness, x0, F, frame);
+    frost(b);
     const [ramp, k] = { iron: [RUST, 0.45], silver: [SCREE, 0], timber: [EARTH, 0], fertile: [LEAF, 0.75] }[kind];
     b.under(() => {
       for (let y = y0 - 2; y < 72; y++) for (let x = x0 - 4; x < x0 + 52; x++) {
         const d = Math.min(x - x0 + 4, y - y0 + 2, x0 + 51 - x, 71 - y) - noise(x / 5, y / 5, 50) * 8 + bayer(x, y) * 3;
-        if (d > 0) b.set(x, y, mix((kind === 'silver' ? SCREE : EARTH)[noise(x / 6, y / 5, 51) + bayer(x, y) * 0.3 > 0.5 ? 3 : 2], ramp[2], k));
+        if (d > 0) b.set(x, y, drift(x, y) ?? mix((kind === 'silver' ? SCREE : EARTH)[noise(x / 6, y / 5, 51) + bayer(x, y) * 0.3 > 0.5 ? 3 : 2], ramp[2], k));
       }
     });
     return b.sprite(x0, y0);
@@ -1002,7 +1033,7 @@ export function resourceSprite(kind, richness, frame = 0) {
 // lean: quantos pixels a copa pende para o lado do vento
 // grow: tamanho da muda que rebrota no chão queimado, ao lado do toco; 1 é a árvore inteira
 export function treeSprite(variant, lean = 0, grow = 1) {
-  return memo(`tree${variant} ${lean} ${grow}`, () => {
+  return frosty(`tree${variant} ${lean} ${grow}`, () => {
     const b = new Pix(24, 34), cx = 11, F = 30;
     const [h, hw, tiers, snow] = [[25, 8, 4, 0], [20, 8, 3, 0], [26, 8, 4, 1], [18, 7, 3, 1]][variant].map((v, i) => (i < 2 ? v * grow : i > 2 && grow < 1 ? 0 : v));
     b.rect(cx, F - 4, 2, 4, WOOD[2]); b.rect(cx + 1, F - 4, 1, 4, WOOD[1]);
@@ -1020,7 +1051,8 @@ export function treeSprite(variant, lean = 0, grow = 1) {
           if (rnd(d + 20, y, variant) > 0.8) i++;
           let c = PINE[clamp(i, 0, 4)];
           if (edge && d < 0 && v < 0.8) c = PINE[4];
-          if (snow && v < 0.3 + rnd(d + 20, t, 3) * 0.4 && d < w * 0.6) c = SNOW[d < -1 ? 3 : d < 1 ? 2 : 0];
+          if (cold && v < 0.42 + rnd(d + 20, t, 3) * 0.4 && d < w * 0.75) c = SNOW[d < -1 ? 4 : d < 2 ? 3 : 1];
+          else if (snow && v < 0.3 + rnd(d + 20, t, 3) * 0.4 && d < w * 0.6) c = SNOW[d < -1 ? 3 : d < 1 ? 2 : 0];
           b.set(cx + d + Math.round(lean * ((F - y) / 26) ** 1.5), y, c);
         }
       }
@@ -1045,7 +1077,7 @@ const SNAGS = [ // topo quebrado em relação ao pé e galhos [altura, dx, dy]
   { top: 13, tilt: 1, arms: [[6, -5, 3], [9, 5, 4]] },
 ];
 export function charredSprite(variant, hot) {
-  return memo(`charred${variant} ${hot}`, () => {
+  return frosty(`charred${variant} ${hot}`, () => {
     const b = new Pix(24, 34), cx = 11, F = 30, { top, tilt, arms } = SNAGS[variant];
     const lean = (h) => Math.round((tilt * h) / 12);
     for (const [h, dx, dy] of arms) { b.line(cx + lean(h), F - h, cx + lean(h) + dx, F - h - dy, WOOD[dx < 0 ? 1 : 0]); b.set(cx + lean(h) + dx, F - h - dy - 1, WOOD[0]); }
@@ -1056,6 +1088,7 @@ export function charredSprite(variant, hot) {
     }
     b.set(cx + lean(top), F - top - 1, WOOD[0]); // lasca do topo
     b.outline('#13212b');
+    frost(b);
     b.under(() => {
       ashes(b, cx, F, variant);
       if (hot) for (let i = 0; i < 7; i++) b.set(cx - 6 + rnd(i, variant, 2) * 15, F - 3 + rnd(i, variant, 3) * 4, FIRE[i % 3 + 1]);
@@ -1075,7 +1108,7 @@ function rowboat(b, x, y, f) {
   });
 }
 export function dockSprite(dx, dy, frame = 0) {
-  return memo(`dock${dx},${dy},${frame}`, () => {
+  return frosty(`dock${dx},${dy},${frame}`, () => {
     const b = new Pix(80, 88), X = 40, Y = 44, L = 34;
     const post = (x, y) => { b.rect(x, y - 5, 2, 8, WOOD[3]); b.rect(x + 1, y - 5, 1, 8, WOOD[1]); b.rect(x, y - 6, 2, 1, SNOW[3]); };
     if (dx) {
@@ -1095,6 +1128,7 @@ export function dockSprite(dx, dy, frame = 0) {
       torch(b, X - 4, Y + dy * 31 + 2, 9, frame);
     }
     b.outline();
+    frost(b);
     b.under(() => (dx ? b.rect(X + (dx > 0 ? 6 : -L), Y + 8, L - 5, 3, SHADOW) : b.rect(X + 7, Y + (dy > 0 ? 6 : -L + 3), 3, L - 5, SHADOW)));
     if (dx) rowboat(b, X + dx * 26, Y + 16, frame); else rowboat(b, X + 19, Y + dy * 26, frame);
     return b.sprite(X, Y);
@@ -1481,6 +1515,11 @@ const crossed = (b, axe, x, y) => {
   });
 };
 const ICONS = {
+  floe(b) { // placa de gelo rachada sobre a água
+    b.rect(1, 11, 14, 3, (x, y) => SEA[y === 11 ? 4 : 3]);
+    b.poly([[2, 5], [6, 2], [13, 3], [14, 8], [9, 11], [3, 10]], (x, y) => SNOW[y > 8 ? 1 : x + y < 11 ? 4 : 3]);
+    for (const [x, y] of [[9, 3], [8, 4], [8, 5], [7, 6], [8, 7], [9, 8], [9, 9], [6, 7], [5, 8]]) b.set(x, y, SEA[3]);
+  },
   chart(b) { // mapa enrolado com uma ilha e a rota
     b.rect(2, 3, 12, 10, (x, y) => CREAM[y === 3 ? 4 : 3]); for (const x of [1, 13]) { b.rect(x, 2, 2, 12, CREAM[2]); b.rect(x, 2, 1, 12, CREAM[4]); }
     b.ell(6.5, 8.5, 2.6, 2.2, LEAF[3]); b.set(5, 8, LEAF[4]); for (const [x, y] of [[9, 7], [10, 6], [11, 5], [12, 5], [11, 9], [12, 10], [12, 8], [11, 10]]) b.set(x, y, FIRE[1]);
@@ -2054,8 +2093,8 @@ export function buildMountains(map) {
         const n = rnd(x >> 1, v >> 1, seed + 87), dt = bayer(x, v);
         const lum = 2.15 + hx * 1.25 - Math.max(0, -hx) * 0.2 - hy * 0.12 + (n - 0.5) * 0.7 + dt * 0.45;
         let c;
-        const cold = h + (noise(x / 5, v / 7, seed + 88) - 0.5) * 13 + (hx > 0 ? 2 : -3);
-        if (cold > 32) c = snow[clamp(Math.round(lum + 1.1), 0, 4)];
+        const chill = (cold ? 22 : 0) + h + (noise(x / 5, v / 7, seed + 88) - 0.5) * 13 + (hx > 0 ? 2 : -3);
+        if (chill > 32) c = snow[clamp(Math.round(lum + 1.1), 0, 4)];
         else if (d < 11 && !(tiny[p] && h > 4) && noise(x / 5, v / 4, seed + 89) + dt * 0.25 > 0.42 + d * 0.035) c = leaf[clamp(Math.round(lum), 0, 3)];
         else if (h < (tiny[p] ? 3 : 9)) c = scree[clamp(Math.round(lum), 0, 4)];
         else c = stone[clamp(Math.round(lum), 0, 4)];
@@ -2287,6 +2326,102 @@ export function drawWater(ctx, map, view, time) {
       ctx.fillRect(x + 4, y + 1, len, 1);
     }
   }
+}
+
+// Neve sobre a terra, por cima de buildTerrain: rareia nos caminhos, na praia e no pé das serras, e deixa a grama à vista em falhas
+export function buildSnow(map) {
+  const { land, dist } = shoreOf(map), { crag, high, dist: far } = rangesOf(map), dirt = dirtMask(map), { seed } = map;
+  const px = new Uint32Array(PW * PH), ramp = SNOW.map(rgba), sunk = rgba(mix(SNOW[1], SNOW[2], 0.5));
+  for (let y = 1; y < PH; y++) for (let x = 0; x < PW; x++) {
+    const p = y * PW + x;
+    if (!land[p] || dist[p] < 7) continue;
+    const dt = bayer(x, y), n = noise(x / 23, y / 14, seed + 120) * 0.6 + noise(x / 7, y / 5, seed + 121) * 0.4;
+    const thin = Math.max(dirt[p] / 330, crag[p] ? 0.3 : 0, (1 - dist[p] / 26) * 0.5);
+    if (n + dt * 0.12 < 0.2 + thin) continue;
+    px[p] = ramp[n > 0.6 + dt * 0.1 ? 4 : n > 0.36 + dt * 0.12 ? 3 : 2];
+    if (!px[p - PW]) px[p] = ramp[4]; // beirada de cima pega a luz
+    // sombra das serras, como no chão sem neve
+    if (!crag[p] && far[p] <= 66 && x >= 24 && y >= 8) for (let k = 3; k <= 21; k += 3) if (high[p - k - (k >> 2) * PW] > k * 1.5) { px[p] = ramp[1]; break; }
+  }
+  for (let p = PW * (PH - 1) - 1; p > PW; p--) if (px[p] && land[p + PW] && !px[p + PW]) px[p] = sunk; // espessura da camada, embaixo
+  const canvas = newCanvas(PW, PH);
+  canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer), PW, PH), 0, 0);
+  return canvas;
+}
+
+// O gelo que se fecha em volta do casco de um drakkar preso
+export const collarSprite = (long = 0) => memo('gelo no casco' + long, () => {
+  const w = 24 + STRETCH * long, b = new Pix(w * 2 + 8, 20), X = w + 4;
+  b.rect(0, 0, b.w, 20, (x, y) => {
+    const e = Math.hypot((x - X) / w, (y - 9) / 8) + (noise(x / 4, y / 3, 140) - 0.5) * 0.35;
+    const inner = Math.hypot((x - X) / (w - 5), (y - 3) / 8);
+    return e > 1 || inner < 1 ? null : SNOW[inner < 1.13 ? 1 : e > 0.9 ? 2 : noise(x / 5, y / 3, 141) > 0.5 ? 4 : 3];
+  });
+  return b.sprite(X, 5);
+});
+
+// Mar congelado. tiles é o gelo de w.ice. draw desenha, da praia para o meio do canal, a fração k do gelo; crack, de 0 a 1,
+// abre as rachaduras de quando ele vai derreter; holes são as placas quebradas, que se fecham da borda para o meio
+export function buildIce(map, tiles) {
+  const { land, dist } = shoreOf(map), set = new Set(tiles), { seed } = map;
+  const mask = raster((x, y) => set.has(idx(x, y)) || map.tiles[idx(x, y)] >= SAND, 0.5, seed + 110);
+  const ramp = [mix(SEA[4], SNOW[1], 0.6), SNOW[1], mix(SNOW[1], SNOW[2], 0.6), SNOW[2], SNOW[3], SNOW[4]];
+  // uma volta de tiles a mais: a borda do gelo balança e passa do tile
+  const near = new Set(tiles.flatMap((t) => [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => t + dy * W + dx))));
+  const frozen = (p) => mask[p] && !land[p];
+  const px = [], cracks = [];
+  let far = 1;
+  for (const t of tiles) far = Math.max(far, dist[(((t / W) | 0) * TILE + 8) * PW + (t % W) * TILE + 8]);
+  for (const t of near) for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) {
+    const x = (t % W) * TILE + i, y = ((t / W) | 0) * TILE + j, p = y * PW + x;
+    if (x < 2 || y < 2 || x >= PW - 2 || y >= PH - 2 || !frozen(p)) continue;
+    // placas: a emenda é onde o ruído largo cruza o meio; a luz vem de cima, à esquerda
+    const seam = noise(x / 19, y / 13, seed + 111) - 0.5, slab = noise(x / 27 + 40, y / 18, seed + 112), dt = bayer(x, y);
+    const line = Math.abs(seam) < 0.018;
+    let c = clamp(Math.floor(1.9 + slab * 3.1 + (noise(x / 7, y / 4, seed + 113) - 0.5) * 1.6 + dt * 0.9), 2, 5);
+    if (line) c = 1; else if (Math.abs(noise(x / 19, (y - 1) / 13, seed + 111) - 0.5) < 0.018) c = 5;
+    if (!frozen(p - PW) && !land[p - PW]) c = 5;
+    if (!frozen(p + PW) && !land[p + PW]) c = 0; else if (!frozen(p + 2 * PW) && !land[p + 2 * PW]) c = 1;
+    px.push({ x, y, c: ramp[c], at: clamp(dist[p] / far, 0, 1) * 0.85 + noise(x / 6, y / 6, seed + 114) * 0.15 });
+    if (Math.abs(noise(x / 9, y / 9, seed + 115) - 0.5) < 0.022 || line) cracks.push({ x, y, c: SEA[3], at: noise(x / 30, y / 30, seed + 116) });
+  }
+  const layer = (list) => {
+    list.sort((a, b) => a.at - b.at);
+    const canvas = newCanvas(PW, PH), ctx = canvas.getContext('2d');
+    let n = 0;
+    return { canvas, to: (k) => { for (; n < list.length && list[n].at <= k; n++) { ctx.fillStyle = list[n].c; ctx.fillRect(list[n].x, list[n].y, 1, 1); } } };
+  };
+  const sheet = layer(px), rifts = layer(cracks), pen = sheet.canvas.getContext('2d');
+  const byTile = Map.groupBy(px, (q) => idx(q.x >> 4, q.y >> 4));
+  let shown = '', open = [];
+  const paint = (q, c) => { pen.fillStyle = c; pen.fillRect(q.x, q.y, 1, 1); };
+  // refaz os buracos: devolve o gelo dos antigos e recorta os de agora
+  function pierce(holes) {
+    for (const h of open) for (const q of h.list) paint(q, q.c);
+    const gone = new Set(holes.flatMap((h) => h.tiles)), firm = (x, y) => set.has(idx(x, y)) && !gone.has(idx(x, y));
+    open = holes.map((h) => {
+      // a sobra do gelo que passava para a água livre some junto
+      const list = [...new Set(h.tiles.flatMap((t) => [t, ...[-1, 1, -W, W].map((d) => t + d).filter((n) => !set.has(n))]))].flatMap((t) => byTile.get(t) ?? []).flatMap((q) => {
+        const x = q.x >> 4, y = q.y >> 4, i = q.x & 15, j = q.y & 15;
+        const d = Math.min(firm(x - 1, y) ? i : 99, firm(x + 1, y) ? 15 - i : 99, firm(x, y - 1) ? j : 99, firm(x, y + 1) ? 15 - j : 99) - noise(q.x / 3, q.y / 3, seed + 117) * 5;
+        return d < 0 ? [] : [{ ...q, d: Math.min(d, 14), wall: firm(x, y - 1) ? j - noise(q.x / 3, q.y / 3, seed + 117) * 5 : 99 }];
+      });
+      for (const q of list) if (q.wall < 3) paint(q, q.wall < 1.5 ? ramp[0] : SEA[3]); else pen.clearRect(q.x, q.y, 1, 1);
+      return { ...h, list, left: list.toSorted((a, b) => b.d - a.d) };
+    });
+  }
+  return { draw(ctx, k, crack, holes, now, sway) {
+    sheet.to(k);
+    const key = holes.map((h) => h.tiles[0] + ' ' + h.until).join();
+    if (key !== shown) { shown = key; pierce(holes); }
+    for (const h of open) { const edge = (1 - (h.until - now) / 4) * 15; while (h.left.length && h.left.at(-1).d < edge) { const q = h.left.pop(); paint(q, q.c); } }
+    ctx.drawImage(sheet.canvas, 0, 0);
+    // cacos boiando
+    for (const h of open) if (h.until - now > 2) h.tiles.forEach((t, i) => {
+      const x = (t % W) * TILE + 4 + ((hash2(t, i, 118) * 7) | 0), y = ((t / W) | 0) * TILE + 6 + ((hash2(t, i, 119) * 6) | 0) + Math.round(Math.sin(sway * 2 + t));
+      ctx.fillStyle = ramp[1]; ctx.fillRect(x, y + 1, 5, 2); ctx.fillStyle = ramp[5]; ctx.fillRect(x, y, 5, 1); ctx.fillStyle = ramp[4]; ctx.fillRect(x + 1, y + 1, 3, 1);
+    });
+    if (crack > 0) { rifts.to(crack); ctx.drawImage(rifts.canvas, 0, 0); } } };
 }
 
 // ferramentas de desenho, para os temas da interface

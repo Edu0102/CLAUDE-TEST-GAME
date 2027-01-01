@@ -12,6 +12,7 @@ import { FIRE } from './fire.js';
 import { housesOf, fallen, PLUNDER } from './plunder.js';
 import { makeFlames, burn, still, strength } from './flames.js';
 import { RITES, WARN } from './rituals.js';
+import { ICE, canals, stuck as frozen } from './ice.js';
 import { JARL, jarlOf } from './jarl.js';
 import { wear, stick, stuck } from './scars.js';
 import { lookOf } from './veterans.js';
@@ -80,9 +81,10 @@ export function createRenderer(canvas, overlay) {
   const g = canvas.getContext('2d', { alpha: false });
   const o = overlay.getContext('2d');
   const view = { x: 0, y: 0, zoom: innerWidth > 1700 ? 3 : innerHeight < 520 ? 1.5 : 2, w: 0, h: 0 };
-  let world, terrain, scenery, mini, shake = 0, fog = null, veil, haze, mist;
+  let peaks, world, terrain, scenery, mini, shake = 0, fog = null, veil, haze, mist;
   let wet = 0, gust = 0, soak = 0, damp; // 0 a 1: quanto aparece agora de chuva, vento e chão molhado
   let bits = [], ghosts = [], marks = [], stains = [], sacks = []; // sacks: prata voando de um lugar a outro
+  let ice = null, white = null, snowed = 0; // desenhos do gelo e da neve, feitos quando o aviso chega; snowed, de 0 a 1: quanto já nevou
   let scars = new Map(); // cidade -> flechas cravadas nela
   const RED = ['#8f1f28', '#b52a2c', '#d8413a'];
   let works = new Map(); // cidade ou lote -> obra em andamento { level, at }
@@ -191,8 +193,12 @@ export function createRenderer(canvas, overlay) {
     terrain = art.buildTerrain(w.map);
     damp = art.buildWet(w.map);
     wet = gust = soak = 0;
+    ice = white = null;
+    canals(w.map); // a conta pesa: fica para a entrada na partida, não para o meio dela
+    snowed = w.ice.now === 'cracking' ? 0 : icy();
     scenery = Array.from({ length: H }, () => []);
-    for (const m of art.buildMountains(w.map)) scenery[Math.floor(m.y / TILE)].push(m);
+    peaks = art.buildMountains(w.map);
+    for (const m of peaks) scenery[Math.floor(m.y / TILE)].push(m);
     for (const { site, kind, rich } of w.map.isles.filter(Boolean).flatMap(deposits)) scenery[site.y + 1].push({ s: art.resourceSprite(kind, rich), site: [kind, rich], x: site.x * TILE, y: site.y * TILE, z: (site.y + 2) * TILE - 2 });
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (w.map.tiles[idx(x, y)] !== FOREST) continue;
@@ -204,6 +210,22 @@ export function createRenderer(canvas, overlay) {
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { c.fillStyle = colors[w.map.tiles[idx(x, y)]] ?? '#5d8350'; c.fillRect(x, y, 1, 1); }
     });
   }
+
+  // de 0 a 1: quanto dos canais o gelo já cobriu
+  const icy = () => (world.ice.now === 'coming' ? Math.max(0, 1 - (world.ice.at - world.time) / ICE.warn) : world.ice.now === 'open' ? 0 : 1);
+
+  // A neve chega com o gelo e some uns segundos depois dele. Cada desenho pesado sai em um quadro, para não travar
+  function snow(dt) {
+    const goal = world.ice.now === 'cracking' ? 0 : icy();
+    snowed = goal > snowed ? Math.min(goal, snowed + dt / 6) : Math.max(goal, snowed - dt / 20);
+    if (world.ice.now === 'open') ice = null;
+    else if (!ice) return (ice = art.buildIce(world.map, world.ice.tiles));
+    if (!snowed && world.ice.now === 'open') white = null;
+    else if (!white) white = { ground: art.buildSnow(world.map) };
+    else if (!white.peaks) { white.peaks = true; art.winter(true, () => art.buildMountains(world.map)).forEach((m, i) => { peaks[i].cold = m.s; }); }
+  }
+  // construções e árvores embranquecem uma a uma
+  const clad = (x, y, draw) => art.winter(snowed > 0.15 + hash2(x | 0, y | 0, 14) * 0.8, draw);
 
   // ---------- partículas ----------
   // sangue de tropas e cidadãos; drakkars e cidades não sangram
@@ -226,7 +248,7 @@ export function createRenderer(canvas, overlay) {
   function onEvent(e) {
     if (fog && e.x !== undefined && !fog.sees(e.x, e.y)) return;
     const body = e.type === 'hit' ? e.target : e.type === 'death' ? e.unit : e.type === 'slain' ? e.folk : null;
-    if (body && !solid(body) && body.type !== 'ship') bleed(e, e.type !== 'hit');
+    if (body && !solid(body) && body.type !== 'ship') { if (world.map.walk[idx(e.x | 0, e.y | 0)]) bleed(e, e.type !== 'hit'); } // quem se afoga não deixa sangue
     if (e.type === 'hit' && e.target.kind === 'town' && e.from.unit) {
       const t = e.target, u = e.from.unit;
       if (!scars.has(t)) scars.set(t, []);
@@ -265,7 +287,10 @@ export function createRenderer(canvas, overlay) {
       for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * radius * TILE; bits.push({ x: e.x * TILE + Math.cos(a) * d, y: e.y * TILE + Math.sin(a) * d, vx: 0, vy: -18 - Math.random() * 20, g: 0, t: 0, life: 0.7 + Math.random() * 0.7, c: Math.random() < 0.3 ? '#ffffff' : color, s: Math.random() < 0.4 ? 2 : 1 }); }
     } else if (e.type === 'flown') burst(e.x, e.y, 40, [RITES.corvo.color, '#2a2f45', '#fff6dc'], 60, 1, 30);
     else if (e.type === 'splash') burst(e.x, e.y, 8, ['#d9f0ee', '#7fb6bf'], 36, 0.5);
-    else if (e.type === 'house') {
+    else if (e.type === 'crack') {
+      burst(e.x, e.y + 0.4, 34, ['#f8fbf7', '#cddde4', '#a5c0d2', '#66a5a1'], 62, 0.9);
+      if (seen(e.x, e.y) && !calm.matches && e.sunk) shake = 0.25;
+    } else if (e.type === 'house') {
       if (!calm.matches) works.set(e.plot, { at: world.time });
       burst(e.x, e.y, 14, ['#d9c9a4', '#a58d68'], 34, 0.7, 20);
     }
@@ -335,10 +360,10 @@ export function createRenderer(canvas, overlay) {
     const { burn: whole, bare } = FIRE.tree, left = world.ash[s.tile] - world.time;
     if (!t && left < 20) { // a mata rebrota
       const grow = left < 10 ? 0.7 : 0.4;
-      return items.push({ ...s, s: art.treeSprite(s.tree, 0, grow), grow });
+      return items.push({ ...s, s: clad(s.x, s.y, () => art.treeSprite(s.tree, 0, grow)), grow });
     }
     const hot = left > bare - 30;
-    items.push(t && t.fire > whole / 2 ? s : { s: art.charredSprite(s.tree, hot), x: s.x, y: s.y });
+    items.push(t && t.fire > whole / 2 ? s : { s: clad(s.x, s.y, () => art.charredSprite(s.tree, hot)), x: s.x, y: s.y });
     if (!t) {
       if (hot && !calm.matches && Math.random() < 0.01) bits.push({ x: s.x, y: s.y - 6, vx: 3 + gust * 50, vy: -10, g: 0, t: 0, life: 2, c: '#4a4650', s: 1, smoke: true });
       return;
@@ -349,7 +374,7 @@ export function createRenderer(canvas, overlay) {
   }
 
   // Pilhagem sem palavras: o que dá para roubar e quanto já está no navio
-  const purse = art.iconSprite('tribute');
+  const purse = art.iconSprite('tribute'), floe = art.iconSprite('floe');
   function plunder(state, allUnits, allTowns, dt, time) {
     const hop = (i) => (calm.matches ? 0 : Math.round(Math.abs(Math.sin(time * 3 + i)) * 4));
     const ships = allUnits.filter((u) => u.type === 'ship');
@@ -392,7 +417,7 @@ export function createRenderer(canvas, overlay) {
     if (world.time - f.hurt < 0.08) g.drawImage(silhouette(s.canvas), Math.round(x) - s.ax, Math.round(y) - s.ay);
   }
 
-  const bobOf = (u, time) => (u.type === 'ship' ? Math.round(Math.sin(time * 1.8 + u.id)) : 0);
+  const bobOf = (u, time) => (u.type === 'ship' && !frozen(u) ? Math.round(Math.sin(time * 1.8 + u.id)) : 0);
   function drawUnit(u, k, time) {
     g.globalAlpha = u.hidden && u.owner === 0 ? 0.55 : 1; // sua tropa escondida fica translúcida
     const x = (u.px + (u.x - u.px) * k) * TILE, y = (u.py + (u.y - u.py) * k) * TILE;
@@ -403,6 +428,7 @@ export function createRenderer(canvas, overlay) {
     const bob = bobOf(u, time);
     put(s, x, y + bob);
     if (world.time - u.hurt < 0.08) g.drawImage(silhouette(s.canvas), Math.round(x) - s.ax, Math.round(y + bob) - s.ay);
+    if (ship && frozen(u)) put(art.collarSprite(long(u)), x, y);
     // o ladrão leva o saco erguido e pinga moedas; no navio, um saco no convés a cada terço da carga
     if (u.loot && ship) for (let i = 0; i < Math.ceil(Math.min(3, (u.loot * 3) / PLUNDER.hold)); i++) put(purse, x - 14 + i * 13, y + bob - 6);
     else if (u.loot) put(purse, x, y - 40);
@@ -446,7 +472,17 @@ export function createRenderer(canvas, overlay) {
 
   // pingos caindo e rajadas de vento, por cima de tudo
   function drawSky(vx, vy, time) {
-    if (wet) {
+    if (snowed) {
+      // flocos presos ao mapa, que voltam pelo lado oposto; com a chuva, a neve engrossa
+      const w = view.w + 20, h = view.h + 20, wrap = (v, size) => ((v % size) + size) % size;
+      g.fillStyle = '#f8fbf7';
+      g.globalAlpha = 0.85 * snowed;
+      for (let i = 0; i < ((view.w * view.h) / 2600) * (0.3 + wet); i++) {
+        const fall = 16 + hash2(i, 5) * 16, x = hash2(i, 6) * w + Math.sin(time * 0.9 + i) * 7 + time * (4 + gust * 90), y = hash2(i, 7) * h + time * fall, s = i % 5 ? 1 : 2;
+        g.fillRect(vx + Math.round(wrap(x - vx, w)) - 10, vy + Math.round(wrap(y - vy, h)) - 10, s, s);
+      }
+    }
+    if (wet && snowed < 0.5) {
       g.globalAlpha = 0.5;
       g.fillStyle = '#b9d6ea';
       eachDrop(vx, vy, time, (x, y, t) => {
@@ -490,18 +526,25 @@ export function createRenderer(canvas, overlay) {
     g.translate(-vx, -vy);
     g.drawImage(terrain, 0, 0);
     art.drawWater(g, world.map, box, time);
+    snow(dt);
+    ice?.draw(g, icy(), world.ice.now === 'cracking' ? 1 - (world.ice.thawAt - world.time) / ICE.thaw : 0, world.ice.holes, world.time, calm.matches ? 0 : time);
+    if (white && snowed) {
+      g.globalAlpha = snowed;
+      g.drawImage(white.ground, 0, 0);
+      g.globalAlpha = 1;
+    }
     // a chuva e o vento chegam e vão embora aos poucos
     const ease = (v, on) => Math.max(0, Math.min(1, v + (on ? dt : -dt) / 2));
     wet = ease(wet, world.weather.type === 'rain');
     gust = ease(gust, world.weather.type === 'wind');
     soak = Math.max(0, Math.min(1, soak + (world.weather.type === 'rain' ? dt / 10 : -dt / 35))); // molha em 10 s, seca em 35
-    if (soak) {
-      g.globalAlpha = soak;
+    if (soak && snowed < 1) {
+      g.globalAlpha = soak * (1 - snowed);
       g.drawImage(damp.canvas, 0, 0);
       g.globalAlpha = 1;
     }
 
-    for (const t of allTowns) if (seen(t.dock.lx, t.dock.ly, 4)) put(art.dockSprite(t.dock.wx - t.dock.lx, t.dock.wy - t.dock.ly, toil(time, 8, t.id * 5)), t.dock.lx * TILE + 8, t.dock.ly * TILE + 8);
+    for (const t of allTowns) if (seen(t.dock.lx, t.dock.ly, 4)) put(clad(t.dock.lx, t.dock.ly, () => art.dockSprite(t.dock.wx - t.dock.lx, t.dock.wy - t.dock.ly, toil(time, 8, t.id * 5))), t.dock.lx * TILE + 8, t.dock.ly * TILE + 8);
 
     stains = stains.filter((m) => world.time - m.at < STAIN_LIFE);
     if (settings.blood) for (const m of stains) {
@@ -511,7 +554,7 @@ export function createRenderer(canvas, overlay) {
     }
     g.globalAlpha = 1;
 
-    if (wet && !calm.matches) drawHits(vx, vy, time);
+    if (wet && snowed < 0.5 && !calm.matches) drawHits(vx, vy, time);
 
     // sombras de nuvem
     g.globalAlpha = 0.11;
@@ -536,7 +579,7 @@ export function createRenderer(canvas, overlay) {
           const goal = q.target ?? q.tree;
           const tx = goal?.x ?? (q.pair ? q.pair.wx + 0.5 : q.x), ty = goal?.y ?? (q.pair ? q.pair.wy + 0.5 : q.y);
           const n = Math.hypot(tx - x, ty - y) * 2;
-          g.fillStyle = goal || q.attack ? '#ff8a6a' : '#fff0b8';
+          g.fillStyle = goal || q.attack || (q.type === 'ram' && !q.gentle) ? '#ff8a6a' : '#fff0b8';
           for (let i = 1; i < n; i++) g.fillRect(Math.round((x + ((tx - x) * i) / n) * TILE), Math.round((y + ((ty - y) * i) / n) * TILE), dot, dot);
           if (state.frozen) g.fillRect(Math.round(tx * TILE) - 2, Math.round(ty * TILE) - 2, 5, 5);
           [x, y] = [tx, ty];
@@ -637,18 +680,18 @@ export function createRenderer(canvas, overlay) {
       const work = works.get(real(t)), p = work?.level === t.level ? progress(work) : 1, tier = tierOf(t);
       t.plots.forEach((plot, i) => {
         const [x, y] = plot, look = i === t.plots.length - 1 ? 4 : (i + t.id) % 4, at = { x: x * TILE, y: y * TILE, z: (y + 2) * TILE - 2 };
-        const field = art.plotSprite(look, toil(time, look === 2 ? 3 : 8, i * 5 + t.id));
+        const field = clad(x, y, () => art.plotSprite(look, toil(time, look === 2 ? 3 : 8, i * 5 + t.id)));
         if (i >= n) return items.push({ s: field, ...at });
-        if (fallen(t, i)) return items.push({ s: art.ruinSprite(i % 2), ...at, smoke: Math.random() < 0.03 });
+        if (fallen(t, i)) return items.push({ s: clad(x, y, () => art.ruinSprite(i % 2)), ...at, smoke: Math.random() < 0.03 });
         // casa nova sobe do lote; casa antiga é reformada junto com a cidade
-        const q = progress(works.get(plot)), old = q < 1 ? field : p < 1 && art.houseSprite(look, t.level - 1);
-        items.push({ s: art.houseSprite(look, t.level), old, p: q < 1 ? q : p, yard: YARD.house, ...at, smoke: !old && Math.random() < 0.012 });
+        const q = progress(works.get(plot)), old = q < 1 ? field : p < 1 && clad(x, y, () => art.houseSprite(look, t.level - 1));
+        items.push({ s: clad(x, y, () => art.houseSprite(look, t.level)), old, p: q < 1 ? q : p, yard: YARD.house, ...at, smoke: !old && Math.random() < 0.012 });
       });
       const beat = calm.matches ? 0 : Math.floor(time * 6 + t.id * 1.37) % art.BEATS;
       const frac = t.hp / maxHp(t), hurt = wear(frac), arrows = stuck(scars.get(real(t)) ?? [], frac);
       if (arrows.length) scars.set(real(t), arrows); else scars.delete(real(t));
       const q = t.hall?.work ? 1 - t.hall.work / HALL.time : p;
-      items.push({ s: art.townSprite(tier, t.owner, beat, hurt), arrows, level: tier, p: q, old: q < 1 && art.townSprite(tier - 1, t.owner, beat, hurt), yard: tier === 4 ? YARD.hall : YARD.town, x: t.x * TILE, y: t.y * TILE, z: (t.y + 1.5) * TILE, flash: world.time - t.hurt < 0.07 });
+      items.push({ s: clad(t.x, t.y, () => art.townSprite(tier, t.owner, beat, hurt)), arrows, level: tier, p: q, old: q < 1 && clad(t.x, t.y, () => art.townSprite(tier - 1, t.owner, beat, hurt)), yard: tier === 4 ? YARD.hall : YARD.town, x: t.x * TILE, y: t.y * TILE, z: (t.y + 1.5) * TILE, flash: world.time - t.hurt < 0.07 });
       if (!t.real) {
         const part = t.fire / FIRE.max, houses = Math.floor(part * n);
         flames(items, t, FLAMES.town, t.x * TILE, t.y * TILE, (t.y + 1.5) * TILE + 0.1, part, dt);
@@ -661,14 +704,14 @@ export function createRenderer(canvas, overlay) {
     for (const t of allTowers) {
       if (!seen(t.x, t.y, 5)) continue;
       const beat = calm.matches ? 0 : Math.floor(time * 6 + t.id * 1.37) % art.BEATS, next = nextTower(t);
-      items.push({ s: t.altar ? art.altarSprite(t.owner, beat) : art.towerSprite(t.work ? t.level + 1 : t.level, t.owner, beat), old: t.work && art.towerSprite(t.level, t.owner, beat), p: t.work && 1 - t.work / next.time, yard: YARD.tower, x: t.x * TILE, y: t.y * TILE, z: (t.y + (t.hp ? 0.8 : 0)) * TILE, flash: world.time - t.hurt < 0.07 });
+      items.push({ s: clad(t.x, t.y, () => (t.altar ? art.altarSprite(t.owner, beat) : art.towerSprite(t.work ? t.level + 1 : t.level, t.owner, beat))), old: t.work && clad(t.x, t.y, () => art.towerSprite(t.level, t.owner, beat)), p: t.work && 1 - t.work / next.time, yard: YARD.tower, x: t.x * TILE, y: t.y * TILE, z: (t.y + (t.hp ? 0.8 : 0)) * TILE, flash: world.time - t.hurt < 0.07 });
       if (!t.real) flames(items, t, FLAMES[t.altar ? 'altar' : 'tower'], t.x * TILE, t.y * TILE, (t.y + 0.8) * TILE + 0.1, t.fire / FIRE.max, dt);
       if (t.hp && t.hp < maxHp(t) * 0.5 && !t.work && Math.random() < 0.2) bits.push({ x: t.x * TILE + (Math.random() - 0.5) * 18, y: t.y * TILE - 20 - Math.random() * 14, vx: 3, vy: -20, g: 0, t: 0, life: 0.8, c: Math.random() < 0.5 ? '#ff9a3d' : '#ffd36b', s: 2 });
     }
     for (const c of allCamps) {
       if (!seen(c.x, c.y, 4)) continue;
       const beat = calm.matches ? 0 : Math.floor(time * 6 + c.id * 1.37) % art.BEATS;
-      items.push({ s: art.campSprite(c.owner, beat), old: c.work && art.campSprite(c.owner, 0, false), p: 1 - c.work / CAMP.time, yard: YARD.camp, x: c.x * TILE, y: c.y * TILE, z: (c.y + 0.8) * TILE, flash: world.time - c.hurt < 0.07 });
+      items.push({ s: clad(c.x, c.y, () => art.campSprite(c.owner, beat)), old: c.work && clad(c.x, c.y, () => art.campSprite(c.owner, 0, false)), p: 1 - c.work / CAMP.time, yard: YARD.camp, x: c.x * TILE, y: c.y * TILE, z: (c.y + 0.8) * TILE, flash: world.time - c.hurt < 0.07 });
       if (!c.real) flames(items, c, FLAMES.camp, c.x * TILE, c.y * TILE, (c.y + 0.8) * TILE + 0.1, c.fire / FIRE.max, dt);
       if (!c.work && Math.random() < 0.05) bits.push({ x: c.x * TILE - 6, y: c.y * TILE + 8, vx: 4, vy: -11, g: 0, t: 0, life: 2.2, c: '#c9ccd2', s: 2, smoke: true });
     }
@@ -684,14 +727,17 @@ export function createRenderer(canvas, overlay) {
     const sway = (i) => Math.round(gust * (calm.matches ? 2 : 2 + 1.6 * Math.sin(time * 3.2 - i.x * 0.03 + i.y * 0.02)));
     for (const i of items) {
       if (gust && i.tree !== undefined) {
-        put(art.treeSprite(i.tree, sway(i), i.grow), i.x, i.y);
+        put(clad(i.x, i.y, () => art.treeSprite(i.tree, sway(i), i.grow)), i.x, i.y);
         if (!calm.matches && Math.random() < 0.004 * gust) bits.push({ x: i.x, y: i.y - 14, vx: 60 + Math.random() * 40, vy: -4, g: 12, t: 0, life: 1.6, c: Math.random() < 0.5 ? '#5f8f5a' : '#3f6d4c', s: 1 });
         continue;
       }
       if (i.u) { drawUnit(i.u, k, time); continue; }
       if (i.f) { drawFolk(i.f, k, time); continue; }
-      if (i.site) i.s = art.resourceSprite(...i.site, toil(time, 8, i.x));
-      if (i.old) raise(i); else put(i.s, i.x, i.y);
+      if (i.site) i.s = clad(i.x, i.y, () => art.resourceSprite(...i.site, toil(time, 8, i.x)));
+      let { s } = i;
+      if (snowed && i.tree !== undefined) s = clad(i.x, i.y, () => art.treeSprite(i.tree, 0, i.grow));
+      else if (i.cold && snowed > 0.15 + hash2(i.x, i.y, 14) * 0.8) s = i.cold;
+      if (i.old) raise(i); else put(s, i.x, i.y);
       if (i.flash) g.drawImage(silhouette(i.s.canvas), Math.round(i.x) - i.s.ax, Math.round(i.y) - i.s.ay);
       if (i.arrows && !i.old) for (const a of i.arrows) { const [x, y] = art.skinSpot(i.level, a); put(art.stuckSprite(a.big, a.owner, a.dir), Math.round(i.x) + x, Math.round(i.y) + y); }
       if (i.smoke) bits.push({ x: i.x + 9, y: i.y + 2, vx: 4, vy: -9, g: 0, t: 0, life: 2.4, c: '#c9ccd2', s: 2, smoke: true });
@@ -791,6 +837,12 @@ export function createRenderer(canvas, overlay) {
       const ship = u.type === 'ship';
       bar(u.x * TILE, u.y * TILE - (ship ? 42 : 23), ship ? 26 + 2 * art.STRETCH * long(u) : 12, u.hp / u.maxHp, hp(u));
     }
+    // drakkar preso: o aviso em cima e, com as tropas em volta, quanto falta para soltar
+    for (const u of allUnits) {
+      if (!frozen(u) || u.owner !== 0 || !seen(u.x, u.y, 4)) continue;
+      put(floe, u.x * TILE, u.y * TILE - 56);
+      if (u.dig) bar(u.x * TILE, u.y * TILE - 47, 26, u.dig, '#a5d8ee');
+    }
     for (const t of allTowns) if (seen(t.x, t.y, 4) && (t.hp < maxHp(t) - 1 || real(t) === hover || selected.has(real(t)))) bar(t.x * TILE, t.y * TILE - TOP[tierOf(t)], 40, t.hp / maxHp(t), hp(t));
 
     for (const t of world.towns) if (seen(t.x, t.y, 9)) for (const h of t.huts) if (h.hp > 0 && h.hp < h.maxHp && (!fog || fog.sees(h.x, h.y))) bar(h.x * TILE, h.y * TILE - 24, 18, h.hp / h.maxHp, hp(h));
@@ -881,6 +933,10 @@ export function createRenderer(canvas, overlay) {
 
   function drawMini(m, pings, time) {
     m.drawImage(mini, 0, 0);
+    const { tiles } = world.ice;
+    m.fillStyle = '#dcebf0';
+    const gone = new Set(world.ice.holes.flatMap((h) => h.tiles));
+    for (let i = 0; i < tiles.length * icy(); i++) if (!gone.has(tiles[i])) m.fillRect(tiles[i] % W, (tiles[i] / W) | 0, 1, 1);
     if (fog) m.drawImage(veil, 0, 0);
     // um losango por ilha, na cor do recurso, com um ponto por riqueza
     for (const { site, kind, rich } of isles()) {

@@ -1,6 +1,6 @@
 import { DT, SAND, GRASS, NEUTRAL, spaceOf } from './config.js';
 import { idx, inside, deposits } from './map.js';
-import { alive, gap, orderMove, orderStop, ferry, freeShips, updateBonus } from './sim.js';
+import { afoot, alive, gap, orderMove, orderStop, freeShips, updateBonus } from './sim.js';
 import { foe } from './diplomacy.js';
 import { missing, pay } from './economy.js';
 import { tr } from './lang.js';
@@ -104,7 +104,7 @@ function shuttle(w, c) {
   for (const u of all) if (u.order && !u.order.yard) u.muster = 0; // recebeu outra ordem
   for (const men of Map.groupBy(all.filter((u) => u.muster && !u.order), (u) => u.region).values()) {
     if (spaceOf(men) < MUSTER.space && !men.some((u) => w.time - u.muster > MUSTER.wait)) continue;
-    if (freeShips(w, c.owner).length) ferry(w, men, c.region, c.x, c.y + 1, null);
+    if (freeShips(w, c.owner).length || afoot(w, men[0], c.region, c.x, c.y)) orderMove(w, men, c.x, c.y + 1);
   }
 }
 

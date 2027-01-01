@@ -4,12 +4,12 @@ import { idx, inside } from './map.js';
 const N8 = [[1, 0, 10], [-1, 0, 10], [0, 1, 10], [0, -1, 10], [1, 1, 14], [1, -1, 14], [-1, 1, 14], [-1, -1, 14]];
 export const FAR = 65535;
 
-// Campo de fluxo: custo de cada tile até o alvo. Um campo serve o grupo inteiro.
-export function flowField(map, region, seeds) {
+// Campo de fluxo: custo de cada tile até o alvo. Um campo serve o grupo inteiro. toll: quanto custa pisar em cada tile
+export function flowField(map, region, seeds, toll = (m) => (map.tiles[m] === FOREST ? 1.6 : 1)) {
   const cost = new Uint16Array(W * H).fill(FAR);
   const buckets = [];
   const push = (n, c) => { cost[n] = c; (buckets[c] ??= []).push(n); };
-  for (const [x, y] of seeds) if (inside(x, y) && map.region[idx(x, y)] === region) push(idx(x, y), 0);
+  for (const [x, y] of seeds) if (inside(x, y) && map.walk[idx(x, y)] === map.root[region]) push(idx(x, y), 0);
   for (let c = 0; c < buckets.length; c++) {
     if (!buckets[c]) continue;
     for (const n of buckets[c]) {
@@ -19,7 +19,7 @@ export function flowField(map, region, seeds) {
         const nx = x + dx, ny = y + dy;
         if (!canStep(map, region, x, y, dx, dy)) continue;
         const m = idx(nx, ny);
-        const nc = c + (map.tiles[m] === FOREST ? w * 1.6 | 0 : w);
+        const nc = c + (w * toll(m) | 0);
         if (nc < cost[m]) push(m, nc);
       }
     }
@@ -29,7 +29,7 @@ export function flowField(map, region, seeds) {
 }
 
 export function canStep(map, region, x, y, dx, dy) {
-  const ok = (a, b) => inside(a, b) && map.region[idx(a, b)] === region;
+  const land = map.root[region], ok = (a, b) => inside(a, b) && map.walk[idx(a, b)] === land;
   return ok(x + dx, y + dy) && (!dx || !dy || (ok(x + dx, y) && ok(x, y + dy)));
 }
 
@@ -48,7 +48,7 @@ export function lineClear(map, region, x0, y0, x1, y1) {
   const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 4) || 1;
   for (let i = 0; i <= n; i++) {
     const x = Math.floor(x0 + ((x1 - x0) * i) / n), y = Math.floor(y0 + ((y1 - y0) * i) / n);
-    if (!inside(x, y) || map.region[idx(x, y)] !== region) return false;
+    if (!inside(x, y) || map.walk[idx(x, y)] !== map.root[region]) return false;
   }
   return true;
 }
@@ -58,7 +58,7 @@ export function lineClear(map, region, x0, y0, x1, y1) {
 export function overWater(map, a, b) {
   const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 2);
   let wet = 0;
-  for (let i = 1; i < n; i++) if (map.region[idx((a.x + ((b.x - a.x) * i) / n) | 0, (a.y + ((b.y - a.y) * i) / n) | 0)] === 0 && ++wet > 4) return true;
+  for (let i = 1; i < n; i++) if (map.walk[idx((a.x + ((b.x - a.x) * i) / n) | 0, (a.y + ((b.y - a.y) * i) / n) | 0)] === 0 && ++wet > 4) return true;
   return false;
 }
 
@@ -68,7 +68,7 @@ export function spots(map, region, x, y, count) {
   for (let r = 0; r < 14 && out.length < count; r++) {
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-      if (inside(x + dx, y + dy) && map.region[idx(x + dx, y + dy)] === region) out.push([x + dx, y + dy]);
+      if (inside(x + dx, y + dy) && map.walk[idx(x + dx, y + dy)] === map.root[region]) out.push([x + dx, y + dy]);
     }
   }
   return out.slice(0, count);

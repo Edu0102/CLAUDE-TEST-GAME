@@ -1,5 +1,6 @@
 import { DT, UNITS, LEVELS, NEUTRAL, PORT, fitting } from './config.js';
 import { foe, like } from './diplomacy.js';
+import { idx, iced, joined, shores } from './map.js';
 import { statsOf } from './towers.js';
 import { tr } from './lang.js';
 import { townsOf, freeShips, sendCrew, unloadOrder, give, goTo, fight, finish, hostile, nearestEnemy, orderMove, gap, alive, seats, later } from './sim.js';
@@ -78,7 +79,7 @@ function landing(w, town, o) {
   const towers = w.towers.filter((t) => t.region === town.region && t.level && !t.altar && foe(w, o, t.owner));
   const far = (c, e) => Math.hypot(c.wx + 0.5 - e.x, c.wy + 0.5 - e.y);
   const safe = (c) => Math.min(...towns.map((t) => far(c, t) - CLEAR), ...towers.map((t) => far(c, t) - statsOf(t).range - 1));
-  const coast = w.map.coast[town.region], ok = coast.filter((c) => safe(c) >= 0);
+  const coast = shores(w.map, town.region), ok = coast.filter((c) => safe(c) >= 0);
   return ok.length ? ok.reduce((a, b) => (far(b, town) < far(a, town) ? b : a)) : coast.reduce((a, b) => (safe(b) > safe(a) ? b : a));
 }
 
@@ -114,7 +115,7 @@ export function startRaid(w, ship, crew, town, pair) {
 }
 
 const homeOf = (w, u) => townsOf(w, u.owner).reduce((a, b) => (a && Math.hypot(a.x - u.x, a.y - u.y) <= Math.hypot(b.x - u.x, b.y - u.y) ? a : b), null);
-const inRaid = (ship) => ship.order.crew.filter((u) => alive(u) && u.region === ship.order.town.region);
+const inRaid = (w, ship) => ship.order.crew.filter((u) => alive(u) && joined(w.map, u.region, ship.order.town.region));
 
 // Navios que podem fugir: os que esperam um bando, os que vão pilhar e os que levam prata
 export const raiders = (units) => [...new Set(units.map((u) => (u.order?.type === 'raid' ? u.order.ship : u)))]
@@ -124,7 +125,7 @@ export const raiders = (units) => [...new Set(units.map((u) => (u.order?.type ==
 export function flee(w, ship) {
   const home = homeOf(w, ship);
   if (!home) return;
-  const { pair } = ship.order ?? {}, crew = ship.order?.type === 'haven' ? inRaid(ship) : [];
+  const { pair } = ship.order ?? {}, crew = ship.order?.type === 'haven' ? inRaid(w, ship) : [];
   const then = { ...unloadOrder(w, home.region, home.x, home.y, null), pair: home.dock, home };
   if (ship.loot || crew.some((u) => u.loot)) w.events.push({ type: 'escape', x: ship.x, y: ship.y, by: ship.owner, robbed: ship.robbed ?? crew.find((u) => u.loot).robbed, n: ship.loot + crew.reduce((s, u) => s + u.loot, 0) });
   if (!crew.length) return give(ship, then);
@@ -144,7 +145,7 @@ export function raid(w, u, o) {
   if (!hostile(w, u, u.target) || gap(u, u.target) > GUARDS + 1) u.target = null;
   if (!u.target && w.time >= u.scan) {
     u.scan = w.time + 0.35;
-    u.target = nearestEnemy(w, u, GUARDS, (e) => e.kind === 'unit' && e.region === u.region);
+    u.target = nearestEnemy(w, u, GUARDS, (e) => e.kind === 'unit' && joined(w.map, e.region, u.region));
   }
   if (u.target && fight(w, u, (u.chase ??= {}), u.target)) return;
   if (!(o.hut?.hp > 0)) {
@@ -171,7 +172,7 @@ export function haven(w, s, o) {
     const e = nearestEnemy(w, s, UNITS.ship.range, () => true);
     if (e) fight(w, s, (s.chase ??= {}), e);
   }
-  const crew = inRaid(s), idle = !standing(o.town).length && !crew.some((u) => u.loot);
+  const crew = inRaid(w, s), idle = !standing(o.town).length && !crew.some((u) => u.loot);
   if (crew.length && s.loot < PLUNDER.hold && !idle && foe(w, s.owner, o.town.owner)) return;
   if (s.loot || crew.length) flee(w, s); else finish(s);
 }
@@ -183,7 +184,8 @@ export function tickPlunder(w) {
     const ship = u.type === 'ship';
     // o porto de destino caiu no caminho: procura outro
     if (ship && u.order?.home && u.order.home.owner !== u.owner) flee(w, u);
-    if (ship) for (const c of w.chests) if (Math.hypot(c.x - u.x, c.y - u.y) < 2.5) {
+    // baú sobre o gelo: quem chegar a pé também leva
+    for (const c of w.chests) if ((ship || iced(w.map, idx(c.x | 0, c.y | 0))) && Math.hypot(c.x - u.x, c.y - u.y) < 2.5) {
       u.loot += c.silver;
       u.robbed = c.robbed;
       w.events.push({ type: 'stow', x: u.x, y: u.y, owner: u.owner, ship: u, n: c.silver, from: c });
