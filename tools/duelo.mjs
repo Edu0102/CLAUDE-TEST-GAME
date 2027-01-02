@@ -32,7 +32,7 @@ function field(seed) {
   if (!at) {
     const t = w.towns[0];
     at = [W / 2, H / 2];
-    for (let j = -10; j <= 10; j++) for (let i = -16; i <= 16; i++) { const k = idx(at[0] + i, at[1] + j); w.map.tiles[k] = GRASS; w.map.region[k] = t.region; }
+    for (let j = -10; j <= 10; j++) for (let i = -16; i <= 16; i++) { const k = idx(at[0] + i, at[1] + j); w.map.tiles[k] = GRASS; w.map.region[k] = w.map.walk[k] = t.region; }
   }
   w.towns = []; w.towers = []; w.units = []; w.folk = [];
   for (const c of w.clans) c.style = null;
@@ -52,8 +52,9 @@ function duel(a, b, seed) {
     }
     sides.push(men);
   });
-  sides.forEach((men, o) => orderMove(w, men, x + (o ? -1 : 1) * flip * 4, y, true));
+  sides.forEach((men, o) => orderMove(w, men, x + (o ? -1 : 1) * flip * 4, y, { attack: true }));
   for (let i = 0; i < 20 * 120 && sides.every((m) => m.some((u) => u.hp > 0)); i++) { tick(w); w.events.length = 0; }
+  if (sides.flat().every((u) => u.hp === u.maxHp)) throw new Error(`ninguém se feriu na luta ${seed}: o campo do duelo não combina mais com o jogo`);
   return (worth(sides[0]) - worth(sides[1])) / SILVER;
 }
 
