@@ -260,7 +260,10 @@ export function answer(w, offer, yes) {
 
 export function tickDiplomacy(w, dt) {
   // sem Salão, o Ragnarök definitivo desfaz os acordos que ele permitiu
-  if (sealed(w)) return allWar(w);
+  if (sealed(w)) {
+    w.offers = w.offers.filter((f) => f.kind === 'holmgang'); // o único que ainda vale, e quem o vence é tickDares
+    return allWar(w);
+  }
   if (!w.doom && w.time >= w.doomAt) return startDoom(w, true);
   if (w.doom && !w.final) {
     for (const o of CLANS4) addHonor(w, o, -dt / 12);

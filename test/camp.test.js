@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, spawn, tick, townsOf, orderAttack, orderMove, recruit, income } from '../src/sim.js';
+import { createWorld, setMode, spawn, tick, townsOf, orderAttack, orderMove, recruit, income } from '../src/sim.js';
 import { CAMP, campOf, campSpot, pitch, gather, gathers, islet, held } from '../src/camp.js';
 import { SAND } from '../src/config.js';
+import { spots } from '../src/path.js';
 import { yieldOf } from '../src/economy.js';
 import { ignite } from '../src/fire.js';
 import { createFog } from '../src/fog.js';
@@ -168,4 +169,25 @@ test('numa ilhota, o acampamento não fica com o pé na água', () => {
       for (const i of [-1, 0, 1, 2]) for (const j of [0, 1, 2]) assert.ok(tiles[(b + j) * 144 + a + i] >= SAND, `semente ${seed}: ${a}, ${b}`);
     }
   }
+});
+
+test('rival que lembra de um acampamento já desmontado vai até o lugar e o esquece, em vez de travar', () => {
+  const { w } = calm(3), home = townsOf(w, 1)[0];
+  setMode(w, 'normal', true);
+  war(w, 0, 1);
+  w.clans[1].style = 'agressivo';
+  w.time = 400;
+  const { lx: x, ly: y } = w.map.coast[home.region].reduce((a, b) => (Math.hypot(b.lx - home.x, b.ly - home.y) > Math.hypot(a.lx - home.x, a.ly - home.y) ? b : a));
+  const camp = { id: w.nextId++, kind: 'camp', type: 'camp', owner: 0, region: home.region, tx: x, ty: y, x: x + 1, y: y + 1, hp: CAMP.hp, maxHp: CAMP.hp, work: 0, hurt: -9, lastHit: -99, fire: 0 };
+  w.camps = [camp];
+  spawn(w, 'axe', 1, x + 0.5, y + 0.5);
+  w.fog[1].update();
+  w.units = [];
+  w.fog[1].update();
+  camp.hp = 0;
+  w.camps = [];
+  assert.equal(w.fog[1].camps().length, 1);
+  for (const [a, b] of spots(w.map, home.region, home.tx, home.ty + 3, 12)) spawn(w, 'axe', 1, a + 0.5, b + 0.5);
+  run(w, 60);
+  assert.equal(w.fog[1].camps().length, 0);
 });

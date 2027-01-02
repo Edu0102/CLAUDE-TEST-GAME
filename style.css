@@ -102,7 +102,7 @@ kbd { font: 700 11px/1 monospace; background: var(--ink); color: var(--gold); pa
 
 button:disabled { opacity: .45; cursor: default; }
 #panel p i[data-icon] { width: 18px; height: 18px; vertical-align: -4px; }
-#side { position: fixed; top: 66px; right: 8px; bottom: 232px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+#side { position: fixed; z-index: 1; top: 66px; right: 8px; bottom: 232px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
 #halls { display: grid; gap: 6px; flex: none; justify-items: end; }
 #halls button { display: flex; align-items: center; gap: 8px; padding: 5px 10px 8px; border-left: 5px solid var(--c); text-align: left; }
 #halls small { display: block; }
@@ -307,7 +307,7 @@ body:not(.touch) #nav .only-touch, .touch kbd { display: none; }
   #panel .hire { margin-top: 0; }
   .isle { display: none; }
   #idle { position: fixed; right: max(4px, env(safe-area-inset-right)); top: 54px; }
-  #side { z-index: 1; top: 52px; bottom: 6px; right: max(4px, env(safe-area-inset-right)); }
+  #side { top: 52px; bottom: 6px; right: max(4px, env(safe-area-inset-right)); }
   #sheet { padding: 6px 10px 10px; max-width: calc(100vw / var(--ui) - 100px); }
   #toasts { top: 54px; left: calc(max(4px, env(safe-area-inset-left)) + 92px); width: 270px; font-size: 12px; }
   #guide { top: 54px; left: calc(max(4px, env(safe-area-inset-left)) + 92px); padding: 2px 9px 5px 4px; }

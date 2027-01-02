@@ -255,3 +255,38 @@ test('outro drakkar que quebra a placa solta o preso, de qualquer clã; parado a
   assert.ok(run(w, ICE.hole + 1, () => stuck(held)));
   assert.equal(held.cargo[0], u);
 });
+
+test('drakkar solto no meio do gelo sai para o mar antes de obedecer, e só desembarca quando chega', () => {
+  const w = quiet(1), probe = quiet(1);
+  freeze(probe);
+  // um tile cercado de gelo por todos os lados
+  const i = probe.ice.tiles.find((n) => [-2, -1, 0, 1, 2, 3].every((b) => [-2, -1, 0, 1, 2, 3].every((a) => {
+    const m = idx(((n % W) & ~1) + a, (((n / W) | 0) & ~1) + b);
+    return probe.map.region[m] !== 0 || iced(probe.map, m);
+  })));
+  w.time = w.ice.at - ICE.warn; tick(w);
+  const s = spawn(w, 'ship', 0, (i % W) + 0.5, ((i / W) | 0) + 0.5);
+  w.time = w.ice.at; tick(w);
+  const c = spawn(w, 'axe', 0, s.x, s.y);
+  w.units.pop();
+  c.aboard = s;
+  s.cargo.push(c);
+  for (let n = 0; n < 4; n++) spawn(w, 'axe', 0, s.x, s.y);
+  assert.ok(stuck(s));
+  assert.ok(run(w, 8, () => !stuck(s)));
+  const far = w.towns.toSorted((a, b) => Math.hypot(b.x - s.x, b.y - s.y) - Math.hypot(a.x - s.x, a.y - s.y))[0];
+  orderMove(w, [s], far.x, far.y + 3);
+  assert.ok(run(w, 90, () => !c.aboard));
+  assert.ok(!stuck(s), 'preso de novo');
+  assert.ok(Math.hypot(c.x - s.x, c.y - s.y) < 8, 'a tropa pulou o mar');
+  assert.equal(c.region, far.region);
+});
+
+test('cidadão não pega atalho pelo gelo', () => {
+  let w = createWorld(102);
+  for (const c of w.clans) c.style = null;
+  w.units = [];
+  freeze(w);
+  w = unpack(structuredClone(pack({ w }))).w; // a partida lida refaz os caminhos, já com o gelo
+  assert.ok(!run(w, 60, () => w.folk.some((f) => w.map.region[idx(f.x | 0, f.y | 0)] === 0)));
+});

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, RAGNAROK } from '../src/config.js';
 import { createWorld, setMode, tick, townsOf, damage, spawn } from '../src/sim.js';
-import { propose, callTruce, willing, allyOf, foe } from '../src/diplomacy.js';
-import { HALL, raiseHall, topHall, menace } from '../src/hall.js';
+import { propose, startDoom, callTruce, willing, allyOf, foe } from '../src/diplomacy.js';
+import { HALL, raiseHall, fellHall, topHall, menace } from '../src/hall.js';
 import { barredDuel } from '../src/holmgang.js';
 import { think } from '../src/ai.js';
 import { pack, unpack } from '../src/partida.js';
@@ -150,4 +150,15 @@ test('partida salva com um Salão e um aliado: o dono passa a enfrentar todos', 
   bond(w, 0, 2, true);
   const { w: v } = unpack(pack({ w }));
   for (const c of [1, 2, 3]) assert.ok(foe(v, 0, c));
+});
+
+test('quando o Salão cai no Ragnarök, as propostas que ele permitia somem da tela', () => {
+  const [w, t] = rich(2);
+  startDoom(w, true);
+  assert.equal(raiseHall(w, t), null);
+  assert.equal(propose(w, 1, 0, true), null);
+  assert.equal(w.offers.length, 1);
+  fellHall(w, t, 2, 1);
+  tick(w);
+  assert.equal(w.offers.length, 0);
 });
