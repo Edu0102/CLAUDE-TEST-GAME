@@ -137,6 +137,8 @@ function crack(w, s, i, gentle) {
   const tiles = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => idx(x + a, y + b)).filter((n) => iced(map, n));
   const men = w.units.filter((u) => u.type !== 'ship' && alive(u) && tiles.includes(here(u)));
   w.ice.holes.push({ tiles, until: w.time + ICE.hole });
+  // drakkar preso na placa, de qualquer clã, volta a boiar com a carga e as ordens que tinha
+  for (const u of w.units) if (stuck(u) && tiles.includes(here(u))) u.region = u.dig = 0;
   regroup(w);
   w.events.push({ type: 'crack', x: x + 1, y: y + 1, owner: s.owner, sunk: gentle ? 0 : men.length });
   if (gentle) {

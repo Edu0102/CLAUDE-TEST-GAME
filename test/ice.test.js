@@ -240,3 +240,18 @@ test('tropa ilhada entre buracos não trava o degelo', () => {
   tick(w);
   assert.equal(w.ice.now, 'cracking');
 });
+
+test('outro drakkar que quebra a placa solta o preso, de qualquer clã; parado ali, ele fica preso de novo', () => {
+  const { w, i, at, man, ship } = scene(), held = spawn(w, 'ship', 1, at.x, at.y), s = ship(0);
+  w.ice.holes = [{ tiles: [], until: w.time }];
+  tick(w);
+  assert.ok(stuck(held));
+  const u = man(1); u.aboard = held; w.units = w.units.filter((v) => v !== u); held.cargo.push(u);
+  held.dig = 0.5; held.hp = held.maxHp = s.hp = s.maxHp = 1e9;
+  orderMove(w, [s], i % W, (i / W) | 0, { attack: true });
+  assert.ok(run(w, 60, () => !stuck(held)));
+  assert.ok(held.region === 0 && held.dig === 0 && held.cargo[0] === u && !held.order);
+  orderMove(w, [s], 1, 1);
+  assert.ok(run(w, ICE.hole + 1, () => stuck(held)));
+  assert.equal(held.cargo[0], u);
+});

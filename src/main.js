@@ -269,7 +269,7 @@ function command(x, y, queue, attack) {
   }
   if (t && t.owner !== 0 && t.hp > 0) { err = orderAttack(w, units, t, queue); color = '#ff7a5c'; }
   else if (t?.type === 'ship' && units.some((u) => u.type !== 'ship')) err = orderBoard(w, units, t, null, queue);
-  else { err = orderMove(w, units, x, y, { attack, queue }); if (attack) color = '#ff7a5c'; }
+  else { err = orderMove(w, units, ...(t?.type === 'ship' ? [t.x, t.y] : [x, y]), { attack, queue }); if (attack) color = '#ff7a5c'; }
   r.mark(t ? t.x : x, t ? t.y : y, color);
   if (err) hud.say(err); else sound.play('order');
 }
