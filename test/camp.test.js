@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, setMode, spawn, tick, townsOf, orderAttack, orderMove, recruit, income } from '../src/sim.js';
+import { createWorld, setMode, spawn, tick, townsOf, orderAttack, orderMove, recruit, income, landAt } from '../src/sim.js';
 import { CAMP, campOf, campSpot, pitch, gather, gathers, islet, held } from '../src/camp.js';
 import { SAND } from '../src/config.js';
 import { spots } from '../src/path.js';
@@ -190,4 +190,29 @@ test('rival que lembra de um acampamento já desmontado vai até o lugar e o esq
   for (const [a, b] of spots(w.map, home.region, home.tx, home.ty + 3, 12)) spawn(w, 'axe', 1, a + 0.5, b + 0.5);
   run(w, 60);
   assert.equal(w.fog[1].camps().length, 0);
+});
+
+test('rival atravessa até a ilhota onde lembra de um acampamento já caído e o esquece', () => {
+  const { w } = calm(3), home = townsOf(w, 1)[0];
+  // o pior caso: logo abaixo do acampamento já é mar
+  const camp = w.map.isles.filter((i) => i && islet(w, i.region)).flatMap((i) => (w.map.coast[i.region] ?? []).map(({ lx, ly }) => campSpot(w, 0, i.region, lx, ly, 30)).filter(Boolean).map(([a, b]) => ({ id: w.nextId++, kind: 'camp', type: 'camp', owner: 0, region: i.region, tx: a, ty: b, x: a + 1, y: b + 1, hp: CAMP.hp, maxHp: CAMP.hp, work: 0, hurt: -9, lastHit: -99, fire: 0 })))
+    .find((c) => landAt(w, c.x, c.y + 3) === 0);
+  assert.ok(camp);
+  setMode(w, 'normal', true);
+  war(w, 0, 1);
+  w.clans[1].style = 'agressivo';
+  w.time = 400;
+  w.camps = [camp];
+  spawn(w, 'axe', 1, camp.x, camp.y);
+  w.fog[1].update();
+  w.units = [];
+  w.fog[1].update();
+  camp.hp = 0;
+  w.camps = [];
+  assert.equal(w.fog[1].camps().length, 1);
+  for (const [a, b] of spots(w.map, home.region, home.tx, home.ty + 3, 12)) spawn(w, 'axe', 1, a + 0.5, b + 0.5);
+  for (let i = 0; i < 3; i++) spawn(w, 'ship', 1, home.dock.wx + 0.5, home.dock.wy + 0.5);
+  run(w, 90);
+  // o clã pode ter erguido ali o próprio acampamento
+  assert.deepEqual(w.fog[1].camps().filter((c) => c.owner === 0), []);
 });

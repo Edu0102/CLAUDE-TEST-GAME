@@ -116,8 +116,9 @@ export function think(w, me) {
     if (free.length < wantShips) return;
     plan.group = fitting(plan.group, free.reduce((s, v) => s + seats(v), 0));
   }
-  if (plan.target.owner !== plan.owner || plan.target.hp <= 0) {
-    // mudou de dono ou caiu sem o clã saber: vai até lá e descobre
+  if (plan.target.kind === 'camp') return assail(w, plan.group, plan.target);
+  if (plan.target.owner !== plan.owner) {
+    // mudou de dono sem o clã saber: vai até lá e descobre
     orderMove(w, plan.group, plan.target.x, plan.target.y + 3, { attack: true });
     return;
   }
