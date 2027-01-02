@@ -17,6 +17,7 @@ import { wooded, orderBurn, torches } from './fire.js';
 import { idx, inside, rareOf } from './map.js';
 import { RARE, draw, discover, found } from './especiais.js';
 import { HALL } from './hall.js';
+import { testar } from './testar.js';
 import { visible } from './stealth.js';
 import { foe, relation, sealed, GELD } from './diplomacy.js';
 import { pitch, campOf, gather, gatherFrom } from './camp.js';
@@ -677,6 +678,7 @@ function enter(w) {
   const home = townsOf(game.w, 0)[0];
   r.center(home.x, home.y);
 }
+testar(game, hud); // só para o teste: sai antes da main
 // veste o jogador com as cores do clã; true se mudou
 function dress(house) {
   if (house === CLANS[0].id) return false;
@@ -778,7 +780,9 @@ function frame(now) {
     // tropa embarcada: a seleção passa para o navio dela
     if (game.sel.some((e) => e.aboard)) game.sel = [...new Set(game.sel.map((e) => e.aboard || e))];
     game.sel = game.sel.filter((e) => e.kind === 'town' || e.kind === 'tower' || e.hp > 0);
-    game.sound.setMood(game.w.duel ? 'duel' : game.w.time - battle < 6 ? 'battle' : 'calm');
+    // três minutos antes do Ragnarök definitivo a música dele começa a ser composta; até ficar pronta, segue a da batalha
+    const doom = (game.w.final || (!game.w.doom && game.w.time > game.w.doomAt - 180)) && game.sound.brew() && game.w.final;
+    game.sound.setMood(game.w.duel ? 'duel' : doom ? 'doom' : game.w.time - battle < 6 ? 'battle' : 'calm');
 
     const pace = (dt * 900) / r.view.zoom;
     const edge = mouse.in && !pan && !game.path && !game.drag?.live;

@@ -39,7 +39,7 @@ As partidas ficam no aparelho. Uma versão nova do jogo que muda o que a partida
 
 Opcional no menu e sempre ligada no Viking. Você só vê o que está perto das suas tropas, navios e cidades. Lugares já visitados ficam escurecidos, com as cidades como você as viu pela última vez. Os rivais seguem a mesma regra: precisam explorar para achar você e decidem pelo que viram por último.
 
-Quando o Ragnarök definitivo começa, todos os menus e painéis ficam vermelhos até o fim da partida.
+Quando o Ragnarök definitivo começa, todos os menus e painéis ficam vermelhos e a música muda até o fim da partida.
 
 ## Clãs
 
@@ -368,6 +368,7 @@ Cada tema é um par de arquivos em `src/themes/`: o `.js` desenha as molduras e 
 | `especiais.js` | Ilhas especiais: desenho, história e sorteio |
 | `sim.js`, `formation.js`, `diplomacy.js`, `economy.js`, `folk.js`, `stealth.js`, `weather.js`, `towers.js`, `camp.js`, `fire.js`, `rituals.js`, `ai.js` | Regras, formações, relações, estoque e pesquisas, cidadãos, emboscadas, clima, torres, acampamento, fogo, rituais e clãs de IA, sem depender do navegador |
 | `sprites.js`, `sound.js` | Arte e som gerados por código |
+| `ragnarok.js` | Música do Ragnarök, composta em segundo plano três minutos antes dele |
 | `mascote-viking.js` | Mascote da tela de vitória |
 | `fog.js` | O que o jogador enxerga com a névoa |
 | `themes/` | Temas da interface: `wear.js` troca o tema, `paint.js` tem as ferramentas de desenho |

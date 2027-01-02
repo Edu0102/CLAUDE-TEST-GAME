@@ -1,4 +1,5 @@
 import { settings } from './settings.js';
+import { record } from './ragnarok.js';
 
 const D3 = 146.83;
 const STEP = 0.19; // semicolcheia: a mesma grade serve lira e tambor, então o crossfade nunca desalinha
@@ -14,9 +15,10 @@ const DORIAN = [0, 2, 3, 5, 7, 9, 10];
 const AEOLIAN = [0, 2, 3, 5, 7, 8, 10];
 const DRUM_CHANCE = [1, 0, 0, 0.35, 0.8, 0, 0.5, 0, 1, 0, 0.25, 0, 0.8, 0, 0.5, 0.3];
 const MOODS = {
-  calm: { calm: 1, battle: 0, duel: 0, melody: 1.5 },
-  battle: { calm: 0.45, battle: 1, duel: 0, melody: 1.5 },
-  duel: { calm: 0, battle: 0, duel: 1, melody: 0 },
+  calm: { calm: 1, battle: 0, duel: 0, doom: 0, melody: 1.5 },
+  battle: { calm: 0.45, battle: 1, duel: 0, doom: 0, melody: 1.5 },
+  duel: { calm: 0, battle: 0, duel: 1, doom: 0, melody: 0 },
+  doom: { calm: 0, battle: 0, duel: 0, doom: 1.4, melody: 0 },
 };
 
 // Música do holmgang: dois compassos por trecho, uma camada por letra. Mais rápida que a da partida e sempre igual
@@ -181,6 +183,7 @@ export function createSound() {
   let scale = DORIAN;
   let motif = null;
   let phrase = { steps: [], bowed: false };
+  let recording = null, song = null, playing = null, fading = null; // Ragnarök: pedido da gravação, a gravação, o que toca e o que está sumindo
 
   function makeBuffer(seconds, channels, fill) {
     const buffer = ctx.createBuffer(channels, Math.ceil(seconds * ctx.sampleRate), ctx.sampleRate);
@@ -231,8 +234,11 @@ export function createSound() {
     reverb.connect(gainNode(0.35, master));
 
     const music = gainNode(MUSIC * settings.music, master, reverb);
+    // a do Ragnarök já vem gravada com o próprio eco
+    const dryMusic = gainNode(MUSIC * settings.music, master);
     bus = {
       music,
+      dryMusic,
       output,
       dry: gainNode(DRY * settings.fx, master),
       hall: gainNode(HALL_GAIN * settings.fx, master, reverb),
@@ -240,6 +246,7 @@ export function createSound() {
       calm: gainNode(MOODS[mood].calm, music),
       battle: gainNode(MOODS[mood].battle, music),
       duel: gainNode(MOODS[mood].duel, music),
+      doom: gainNode(MOODS[mood].doom, dryMusic),
     };
   }
 
@@ -429,7 +436,7 @@ export function createSound() {
     if (nextStep < now) nextStep = now + 0.1;
     while (nextStep < now + LOOKAHEAD) {
       if (mood === 'duel') playDuel(nextStep);
-      else playStep(nextStep);
+      else if (mood !== 'doom') playStep(nextStep);
       nextStep += mood === 'duel' ? DUEL_STEP : STEP;
     }
   }
@@ -469,13 +476,32 @@ export function createSound() {
       EFFECTS[name](v, now + 0.005, hall ? rand(0.99, 1.01) : rand(0.93, 1.07));
     },
 
+    // compõe a música do Ragnarök de antemão, só para quem vai ouvir; true quando ela está pronta
+    brew() {
+      if (ctx && !muted && settings.music) recording ??= record().then((buffer) => { song = buffer; }).catch(console.error);
+      return Boolean(song);
+    },
+
     setMood(next) {
       if (next === mood || !Object.hasOwn(MOODS, next)) return;
-      const turn = next === 'duel' || mood === 'duel'; // o duelo entra e sai depressa, sempre do começo
+      const turn = next === 'duel' || mood === 'duel' || next === 'doom'; // o duelo entra e sai depressa, sempre do começo; o Ragnarök entra na trompa
       mood = next;
       if (!ctx) return;
       const now = ctx.currentTime;
       if (next === 'duel') { duelStep = 0; nextStep = now + 0.3; }
+      // o duelo só abafa o Ragnarök, que segue de onde está; fora isso ele acaba e volta do começo
+      if (next === 'doom' && !playing) {
+        fading?.stop(); // quem sai e volta logo não ouve duas ao mesmo tempo
+        playing = ctx.createBufferSource();
+        playing.buffer = song;
+        playing.loop = true;
+        playing.connect(bus.doom);
+        playing.start();
+      } else if (next !== 'duel' && next !== 'doom' && playing) {
+        playing.stop(now + 6);
+        fading = playing;
+        playing = null;
+      }
       drumsUntil = now + 5;
       for (const [name, level] of Object.entries(MOODS[mood])) bus[name].gain.setTargetAtTime(level, now, turn ? 0.3 : 1.3);
     },
@@ -483,7 +509,7 @@ export function createSound() {
     // aplica os volumes das configurações
     mix() {
       if (!ctx) return;
-      for (const [node, value] of [[bus.music, MUSIC * settings.music], [bus.dry, DRY * settings.fx], [bus.hall, HALL_GAIN * settings.fx]]) node.gain.setTargetAtTime(value, ctx.currentTime, 0.03);
+      for (const [node, value] of [[bus.music, MUSIC * settings.music], [bus.dryMusic, MUSIC * settings.music], [bus.dry, DRY * settings.fx], [bus.hall, HALL_GAIN * settings.fx]]) node.gain.setTargetAtTime(value, ctx.currentTime, 0.03);
     },
 
     toggleMute() {

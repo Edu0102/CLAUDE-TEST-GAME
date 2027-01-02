@@ -4,6 +4,8 @@
 
 Cada uma é feita em um branch próprio e só entra na `main` depois de testada e aprovada. O que não agradar é descartado. Decisões de 27/12/2026.
 
+- **Música do Ragnarök** (01/01/2027): entra no Ragnarök definitivo e fica até o fim da partida. Botão rosa "Testar Ragnarök", em `src/testar.js`, sai antes da main.
+
 ## Ideias para depois
 
 - **Marcas de batalha**: a chuva lava o sangue do chão e tinge as poças. Onde já houve muito sangue, as próximas batalhas deixam ossos, machados e escudos largados. Só visual.
