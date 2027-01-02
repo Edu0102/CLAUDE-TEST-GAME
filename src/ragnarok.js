@@ -17,7 +17,7 @@ function compose(ctx) {
   });
 
   const comp = ctx.createDynamicsCompressor();
-  Object.assign(comp.threshold, { value: -14 }); comp.ratio.value = 3; comp.attack.value = 0.012; comp.release.value = 0.18; 
+  Object.assign(comp.threshold, { value: -14 }); comp.ratio.value = 3; comp.attack.value = 0.012; comp.release.value = 0.18;
   const out = gain(1.33, filt('highpass', 28, 0.7, ctx.destination)); // abaixo disso só gasta alto-falante
   out.gain.setValueAtTime(1.33, END - 2.6); out.gain.linearRampToValueAtTime(0, END);
   comp.connect(out);

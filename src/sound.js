@@ -183,7 +183,7 @@ export function createSound() {
   let scale = DORIAN;
   let motif = null;
   let phrase = { steps: [], bowed: false };
-  let recording = null, song = null, playing = null; // Ragnarök: pedido da gravação, a gravação e o que está tocando
+  let recording = null, song = null, playing = null, fading = null; // Ragnarök: pedido da gravação, a gravação, o que toca e o que está sumindo
 
   function makeBuffer(seconds, channels, fill) {
     const buffer = ctx.createBuffer(channels, Math.ceil(seconds * ctx.sampleRate), ctx.sampleRate);
@@ -491,6 +491,7 @@ export function createSound() {
       if (next === 'duel') { duelStep = 0; nextStep = now + 0.3; }
       // o duelo só abafa o Ragnarök, que segue de onde está; fora isso ele acaba e volta do começo
       if (next === 'doom' && !playing) {
+        fading?.stop(); // quem sai e volta logo não ouve duas ao mesmo tempo
         playing = ctx.createBufferSource();
         playing.buffer = song;
         playing.loop = true;
@@ -498,6 +499,7 @@ export function createSound() {
         playing.start();
       } else if (next !== 'duel' && next !== 'doom' && playing) {
         playing.stop(now + 6);
+        fading = playing;
         playing = null;
       }
       drumsUntil = now + 5;
