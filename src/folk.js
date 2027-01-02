@@ -43,10 +43,15 @@ function born(w, t) {
   });
 }
 
+// cidadão não pisa no mar congelado: no degelo ficaria parado na água
+const dry = (map) => ({ ...map, walk: map.region, root: map.coast.map((_, r) => r) });
 // anda de centro em centro de tile; true quando chegou
 function go(w, f) {
-  f.way.field ??= flowField(w.map, f.region, [[f.way.x, f.way.y]]);
-  f.step ??= nextStep(w.map, f.region, f.way.field, f.x | 0, f.y | 0);
+  if (!f.step) {
+    const land = dry(w.map);
+    f.way.field ??= flowField(land, f.region, [[f.way.x, f.way.y]]);
+    f.step = nextStep(land, f.region, f.way.field, f.x | 0, f.y | 0);
+  }
   if (!f.step) return true;
   const dx = f.step[0] + 0.5 - f.x, dy = f.step[1] + 0.5 - f.y, d = Math.hypot(dx, dy), s = SPEED * DT;
   f.moving = true;

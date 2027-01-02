@@ -556,8 +556,8 @@ export function createRenderer(canvas, overlay) {
 
     if (wet && snowed < 0.5 && !calm.matches) drawHits(vx, vy, time);
 
-    // sombras de nuvem
-    g.globalAlpha = 0.11;
+    // sombras de nuvem; no branco da neve a mesma sombra pareceria uma bolha cinza
+    g.globalAlpha = 0.11 - 0.07 * snowed;
     const cx = Math.round(time * 7) % 512, cy = Math.round(time * 2.4) % 384;
     for (let y = Math.floor((vy - cy) / 384) * 384 + cy; y < vy + view.h; y += 384) for (let x = Math.floor((vx - cx) / 512) * 512 + cx; x < vx + view.w; x += 512) g.drawImage(clouds, x, y);
     g.globalAlpha = 1;

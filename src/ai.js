@@ -116,6 +116,7 @@ export function think(w, me) {
     if (free.length < wantShips) return;
     plan.group = fitting(plan.group, free.reduce((s, v) => s + seats(v), 0));
   }
+  if (plan.target.kind === 'camp') return assail(w, plan.group, plan.target);
   if (plan.target.owner !== plan.owner) {
     // mudou de dono sem o clã saber: vai até lá e descobre
     orderMove(w, plan.group, plan.target.x, plan.target.y + 3, { attack: true });
@@ -474,6 +475,8 @@ function enlist(w, me, towns, foes) {
 
 // Acampamentos como o clã os conhece
 const tents = (w, me) => (w.fog ? w.fog[me].camps() : w.camps);
+// o acampamento lembrado pode já ter caído: o bando vai até o lugar e descobre
+const assail = (w, men, c) => ((c.real ?? c).hp > 0 ? orderAttack(w, men, c.real ?? c) : orderMove(w, men, c.x, c.y + 1, { attack: true }));
 // Espaços de tropas para tomar a cidade ou derrubar o acampamento
 function needFor(w, me, t, foes) {
   const near = foes.filter((f) => f.owner === t.owner && f.region === t.region && dist(f, t) < 12);
@@ -497,7 +500,7 @@ function encamp(w, me, st, towns, troops, foes, raids) {
   for (const c of tents(w, me)) {
     if (!foe(w, me, c.owner) || !towns.some((t) => t.region === c.region)) continue;
     const pack = idle.filter((u) => u.region === c.region);
-    if (spaceOf(pack) >= needFor(w, me, c, foes)) orderAttack(w, pack, c.real ?? c);
+    if (spaceOf(pack) >= needFor(w, me, c, foes)) assail(w, pack, c);
   }
   // ataque que perdeu a força longe de casa: o bando larga a cidade e recua para acampar
   const broken = troops.filter((u) => u.order?.type === 'attack' && u.order.target.kind === 'town' && !towns.some((t) => t.region === u.region));
@@ -521,7 +524,7 @@ function encamp(w, me, st, towns, troops, foes, raids) {
     }
     if (bare) {
       const rival = tents(w, me).find((c) => c.region === region && c.owner !== me);
-      if (rival && foe(w, me, rival.owner) && spaceOf(all) >= needFor(w, me, rival, foes)) { orderAttack(w, all, rival.real ?? rival); continue; }
+      if (rival && foe(w, me, rival.owner) && spaceOf(all) >= needFor(w, me, rival, foes)) { assail(w, all, rival); continue; }
       if (camp || (pitch(w, all) && (spaceOf(all) < CAMP.crew || closed(w, me, region)))) orderMove(w, all, towns[0].x, towns[0].y + 3);
       hold();
       continue;

@@ -2,7 +2,7 @@ import {
   DT, W, H, SAND, NEUTRAL, CLANS, UNITS, BONUS, AGGRO, LEVELS, POP_MAX, QUEUE_MAX, SHIP_MAX, SHARE, GUARD_SHARE, FOCUS, RESOURCES, MODES, RAGNAROK, sizeOf, spaceOf, fitting, RESEARCH, PORT,
 } from './config.js';
 import { makeMap, makeRng, idx, inside, nearestCoast, deposits, joined, iced } from './map.js';
-import { flowField, nextStep, lineClear, overWater, spots } from './path.js';
+import { FAR, flowField, nextStep, lineClear, overWater, spots } from './path.js';
 import { lineup, lengthOf } from './formation.js';
 import { think } from './ai.js';
 import { tr } from './lang.js';
@@ -192,6 +192,8 @@ export function afoot(w, u, region, x, y) {
 
 // ---------- ordens (jogador e IA usam as mesmas) ----------
 export function give(u, order, queue) {
+  // drakkar que as tropas estão soltando do gelo sai primeiro: no buraco ele ficaria preso de novo
+  if (u.order?.gentle && !queue) { u.queue = [order]; return; }
   if (queue && u.order) { u.queue.push(order); return; }
   u.queue = [];
   u.order = order;
@@ -325,7 +327,7 @@ export const bound = (units) => units.some((u) => [u.order, ...u.queue].some((o)
 export function orderBoard(w, units, ship, then = null, queue = false) {
   const troops = units.filter((u) => u.type !== 'ship');
   if (!troops.length || later(troops, queue, { ship, x: ship.x, y: ship.y })) return null;
-  if (stuck(ship)) return tr('O drakkar está preso no gelo', 'The longship is stuck in the ice');
+  if (stuck(ship) || ship.order?.gentle) return tr('O drakkar está preso no gelo', 'The longship is stuck in the ice');
   const fleet = [ship, ...w.units.filter((s) => s !== ship && s.type === 'ship' && s.owner === ship.owner && !s.order && !stuck(s)
     && Math.hypot(s.x - ship.x, s.y - ship.y) < 10)];
   let left = troops;
@@ -600,8 +602,8 @@ export function goTo(w, u, o, x, y, fx = Math.floor(x), fy = Math.floor(y)) {
   let step = nextStep(w.map, u.region, o.field, u.x | 0, u.y | 0);
   // na formação, o fim do caminho compartilhado pode ter uma pedra até o lugar: dali segue o próprio caminho
   if (!step && o.exact) step = nextStep(w.map, u.region, (o.field = fieldTo(w, u.region, x | 0, y | 0)), u.x | 0, u.y | 0);
-  // a ponte quebrou no caminho: o buraco fecha logo
-  if (!step) return !(w.ice.holes.length && u.region > 0 && w.map.walk[idx(fx, fy)] !== w.map.root[u.region]);
+  // a ponte quebrou no caminho, ou o drakkar está em um buraco sem saída para o mar: ele fecha logo
+  if (!step) return !(w.ice.holes.length && o.field[idx(u.x | 0, u.y | 0)] === FAR);
   walk(w, u, step[0] + 0.5, step[1] + 0.5);
   return false;
 }
